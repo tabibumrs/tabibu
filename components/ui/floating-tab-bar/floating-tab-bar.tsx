@@ -30,8 +30,8 @@ const SETTINGS_TAB = {
   sfSymbol: "gearshape.fill",
 } as const;
 
-// First 5 tabs shown on mobile
-const MOBILE_TABS = MAIN_TABS.slice(0, 5);
+// First 4 main tabs + settings = 5 tabs on mobile
+const MOBILE_TABS = [...MAIN_TABS.slice(0, 4), SETTINGS_TAB] as const;
 
 // ── Layout constants (exported so _layout.tsx can compute matching padding) ──
 

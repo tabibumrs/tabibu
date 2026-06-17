@@ -19,7 +19,7 @@ import {
   type ParallaxScrollViewContextValue,
 } from "./context";
 
-const EXPANDED_HEIGHT = 250;
+const DEFAULT_expandedHeight = 250;
 const DEFAULT_COLLAPSED_HEIGHT = 80;
 
 type Props = PropsWithChildren<{
@@ -31,10 +31,16 @@ type Props = PropsWithChildren<{
    */
   sticky?: boolean;
   /**
+   * Height of the header when fully expanded.
+   * @default 250
+   */
+  expandedHeight?: number;
+  /**
    * Height of the header when fully collapsed (sticky mode only).
    * @default 80
    */
   collapsedHeight?: number;
+  className?: string;
 }>;
 
 export default function ParallaxScrollView({
@@ -42,14 +48,16 @@ export default function ParallaxScrollView({
   headerImage,
   headerBackgroundColor,
   sticky = false,
+  expandedHeight = DEFAULT_expandedHeight,
   collapsedHeight = DEFAULT_COLLAPSED_HEIGHT,
+  className,
 }: Props) {
   const backgroundColor = useThemeColor({}, "background");
   const colorScheme = useColorScheme() ?? "light";
 
   const scrollY = useSharedValue(0);
 
-  const collapseRange = EXPANDED_HEIGHT - collapsedHeight;
+  const collapseRange = expandedHeight - collapsedHeight;
 
   const progress = useDerivedValue(() =>
     clamp(scrollY.value / collapseRange, 0, 1),
@@ -64,14 +72,14 @@ export default function ParallaxScrollView({
       {
         translateY: interpolate(
           scrollOffset.value,
-          [-EXPANDED_HEIGHT, 0, EXPANDED_HEIGHT],
-          [-EXPANDED_HEIGHT / 2, 0, EXPANDED_HEIGHT * 0.75],
+          [-expandedHeight, 0, expandedHeight],
+          [-expandedHeight / 2, 0, expandedHeight * 0.75],
         ),
       },
       {
         scale: interpolate(
           scrollOffset.value,
-          [-EXPANDED_HEIGHT, 0, EXPANDED_HEIGHT],
+          [-expandedHeight, 0, expandedHeight],
           [2, 1, 1],
         ),
       },
@@ -87,7 +95,7 @@ export default function ParallaxScrollView({
     const height = interpolate(
       progress.value,
       [0, 1],
-      [EXPANDED_HEIGHT, collapsedHeight],
+      [expandedHeight, collapsedHeight],
     );
     return { height };
   });
@@ -96,7 +104,7 @@ export default function ParallaxScrollView({
   const contextValue: ParallaxScrollViewContextValue = {
     scrollY,
     progress,
-    expandedHeight: EXPANDED_HEIGHT,
+    expandedHeight: expandedHeight,
     collapsedHeight,
     isSticky: sticky,
   };
@@ -104,7 +112,7 @@ export default function ParallaxScrollView({
   if (sticky) {
     return (
       <ParallaxScrollViewContext.Provider value={contextValue}>
-        <View style={styles.stickyContainer}>
+        <View style={styles.stickyContainer} className={className}>
           <Animated.View
             style={[
               styles.stickyHeader,
@@ -116,7 +124,7 @@ export default function ParallaxScrollView({
           </Animated.View>
           <Animated.ScrollView
             style={{ backgroundColor, flex: 1 }}
-            contentContainerStyle={{ paddingTop: EXPANDED_HEIGHT }}
+            contentContainerStyle={{ paddingTop: expandedHeight }}
             scrollEventThrottle={16}
             onScroll={scrollHandler}
           >
@@ -133,11 +141,15 @@ export default function ParallaxScrollView({
         ref={scrollRef}
         style={{ backgroundColor, flex: 1 }}
         scrollEventThrottle={16}
+        className={className}
       >
         <Animated.View
           style={[
             styles.header,
-            { backgroundColor: headerBackgroundColor[colorScheme] },
+            {
+              height: expandedHeight,
+              backgroundColor: headerBackgroundColor[colorScheme],
+            },
             parallaxHeaderStyle,
           ]}
         >
@@ -162,7 +174,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   header: {
-    height: EXPANDED_HEIGHT,
     overflow: "hidden",
   },
   content: {

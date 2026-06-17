@@ -1,0 +1,170 @@
+import { useState } from "react";
+import { View, TextInput, Pressable, StyleSheet } from "react-native";
+import { ThemedText } from "@/components/ui/themed-text/themed-text";
+import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
+import { Button } from "@/components/ui/button/button";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import type { ScreenActionConfig, TopBarRightSlot } from "./types";
+
+export const TOP_BAR_H = 56;
+
+interface ScreenTopBarProps {
+  title: string;
+  action?: ScreenActionConfig;
+  topBarRight?: TopBarRightSlot;
+}
+
+function CalendarChip() {
+  const textColor = useThemeColor({}, "text");
+  const today = new Date();
+  const label = today.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  return (
+    <View style={styles.calendarChip}>
+      <IconSymbol name="calendar" size={16} color={textColor} />
+      <ThemedText type="default" style={styles.calendarText}>
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
+function SearchInput({
+  placeholder,
+  onSearch,
+}: {
+  placeholder?: string;
+  onSearch: (q: string) => void;
+}) {
+  const textColor = useThemeColor({}, "text");
+  const borderColor = useThemeColor({}, "border" as any);
+  return (
+    <View
+      style={[styles.searchPill, { borderColor: borderColor ?? "#e5e7eb" }]}
+    >
+      <IconSymbol name="magnifyingglass" size={14} color="#9ca3af" />
+      <TextInput
+        style={[styles.searchInput, { color: textColor }]}
+        placeholder={placeholder ?? "Search…"}
+        placeholderTextColor="#9ca3af"
+        onChangeText={onSearch}
+        returnKeyType="search"
+      />
+    </View>
+  );
+}
+
+export function ScreenTopBar({
+  title,
+  action,
+  topBarRight,
+}: ScreenTopBarProps) {
+  const [starred, setStarred] = useState(false);
+  const textColor = useThemeColor({}, "text");
+
+  return (
+    <View style={styles.bar}>
+      <View style={styles.left}>
+        <ThemedText
+          type="defaultSemiBold"
+          style={styles.title}
+          numberOfLines={1}
+        >
+          {title}
+        </ThemedText>
+        <Pressable onPress={() => setStarred((v) => !v)} hitSlop={8}>
+          <IconSymbol
+            name={starred ? "star.fill" : "star"}
+            size={18}
+            color={starred ? "#f59e0b" : textColor}
+          />
+        </Pressable>
+      </View>
+
+      <View style={styles.right}>
+        {action ? (
+          <Button size="sm" onPress={action.onPress}>
+            {action.label}
+          </Button>
+        ) : null}
+
+        {topBarRight?.type === "calendar" ? (
+          <CalendarChip />
+        ) : topBarRight?.type === "search" ? (
+          <SearchInput
+            placeholder={topBarRight.placeholder}
+            onSearch={topBarRight.onSearch}
+          />
+        ) : topBarRight?.type === "both" ? (
+          <>
+            <CalendarChip />
+            <SearchInput
+              placeholder={topBarRight.placeholder}
+              onSearch={topBarRight.onSearch}
+            />
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    height: TOP_BAR_H,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  left: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  title: {
+    fontSize: 18,
+    flexShrink: 1,
+  },
+  right: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  calendarChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.08)",
+  },
+  calendarText: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  searchPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    minWidth: 120,
+    maxWidth: 200,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    padding: 0,
+    margin: 0,
+  },
+});
