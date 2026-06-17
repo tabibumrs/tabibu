@@ -23,6 +23,16 @@ const MAPPING = {
   "chevron.right": "chevron-right",
   "eye.fill": "visibility",
   "eye.slash": "visibility-off",
+  "magnifyingglass": "search",
+  "xmark": "close",
+  "square.grid.2x2.fill": "apps",
+  "person.2.fill": "group",
+  "waveform.path.ecg": "timeline",
+  "cross.case.fill": "medical-services",
+  "pills.fill": "local-pharmacy",
+  "testtube.2": "science",
+  "chart.xyaxis.line": "show-chart",
+  "gearshape.fill": "settings",
 } as IconMapping;
 
 /**

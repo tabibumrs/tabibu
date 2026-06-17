@@ -18,6 +18,7 @@ import Animated, {
   runOnJS,
 } from "react-native-reanimated";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { MASK_CORNER_RADIUS } from "./constants";
 import type { MaskedTextProps } from "./types";
@@ -31,6 +32,8 @@ const particleMaskSource = Skia.RuntimeEffect.Make(`
   uniform float cornerRadius;
   uniform float seed;
   uniform float particleCount;
+  uniform float3 bgColorRGB;
+  uniform float3 particleColorRGB;
 
   float hash(float n) {
     return fract(sin(n) * 43758.5453123);
@@ -49,7 +52,7 @@ const particleMaskSource = Skia.RuntimeEffect.Make(`
       return half4(0.0, 0.0, 0.0, 0.0);
     }
 
-    half4 bgColor = half4(0.109, 0.109, 0.109, 1.0);
+    half4 bgColor = half4(bgColorRGB, 1.0);
 
     float dotAccum = 0.0;
 
@@ -93,7 +96,7 @@ const particleMaskSource = Skia.RuntimeEffect.Make(`
 
     dotAccum = clamp(dotAccum, 0.0, 1.0);
 
-    half4 result = mix(bgColor, half4(0.85, 0.85, 0.85, 1.0), dotAccum * 0.9);
+    half4 result = mix(bgColor, half4(particleColorRGB, 1.0), dotAccum * 0.9);
     return result;
   }
 `)!;
@@ -113,7 +116,8 @@ const LineMask: React.FC<{
   index: number;
   revealed: boolean;
   onFadeComplete: () => void;
-}> = ({ line, index, revealed, onFadeComplete }) => {
+  isDark: boolean;
+}> = ({ line, index, revealed, onFadeComplete, isDark }) => {
   const time = useSharedValue(0);
   const opacity = useSharedValue(1);
 
@@ -151,12 +155,24 @@ const LineMask: React.FC<{
 
   const pCount = Math.min(Math.round(maskWidth * PARTICLES_PER_PIXEL), 400);
 
+  // TODO: replace bgColorRGB with your finalized surface/card background color
+  // in both dark and light variants once the design is settled.
+  const bgColorRGB = isDark
+    ? [0.109, 0.109, 0.109] // dark mode background
+    : [0.94, 0.94, 0.94]; // light mode background — update to match your design
+
+  const particleColorRGB = isDark
+    ? [0.85, 0.85, 0.85] // light particles on dark bg
+    : [0.08, 0.08, 0.08]; // dark particles on light bg
+
   const uniforms = useDerivedValue(() => ({
     time: time.value,
     resolution: [maskWidth, maskHeight],
     cornerRadius: MASK_CORNER_RADIUS,
     seed: (index + 1) * 100.0,
     particleCount: pCount,
+    bgColorRGB,
+    particleColorRGB,
   }));
 
   return (
@@ -191,6 +207,8 @@ export const MaskedText: React.FC<MaskedTextProps> = ({
   const [lines, setLines] = useState<LineInfo[]>([]);
   const [revealed, setRevealed] = useState(false);
   const [masksVisible, setMasksVisible] = useState(true);
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
   const color = useThemeColor({ light: lightColor, dark: darkColor }, "text");
   const iconColor = useThemeColor({}, "icon");
 
@@ -256,6 +274,7 @@ export const MaskedText: React.FC<MaskedTextProps> = ({
               index={index}
               revealed={revealed}
               onFadeComplete={handleFadeComplete}
+              isDark={isDark}
             />
           ))}
       </Pressable>

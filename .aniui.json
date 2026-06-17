@@ -15,6 +15,21 @@
       "version": "0.3.0",
       "hash": "ddacc252",
       "addedAt": "2026-06-17T13:21:28.980Z"
+    },
+    "command-menu": {
+      "version": "0.3.0",
+      "hash": "c6825019",
+      "addedAt": "2026-06-17T15:45:15.616Z"
+    },
+    "button": {
+      "version": "0.3.0",
+      "hash": "a949db07",
+      "addedAt": "2026-06-17T15:49:27.155Z"
+    },
+    "grid": {
+      "version": "0.3.0",
+      "hash": "5c861000",
+      "addedAt": "2026-06-17T17:39:56.770Z"
     }
   }
 }
