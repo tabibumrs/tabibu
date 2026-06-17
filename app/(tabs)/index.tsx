@@ -1,15 +1,12 @@
 import { Image } from "expo-image";
-import { Platform, StyleSheet } from "react-native";
-import { Button, useToast } from "heroui-native";
-import { HelloWave } from "@/components/hello-wave";
-import ParallaxScrollView from "@/components/parallax-scroll-view";
+import { Platform, Pressable, StyleSheet } from "react-native";
+import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
 import { ThemedText } from "@/components/ui/themed-text/themed-text";
-import { ThemedView } from "@/components/themed-view";
+import { ThemedView } from "@/components/ui/themed-view/themed-view";
 import { Link } from "expo-router";
 import { MaskedText } from "@/components/ui/masked-text";
 
 export default function HomeScreen() {
-  const { toast } = useToast();
   return (
     <ParallaxScrollView
       headerBackgroundColor={{ light: "#A1CEDC", dark: "#1D3D47" }}
@@ -24,7 +21,6 @@ export default function HomeScreen() {
         <MaskedText type="title" toggle>
           Welcome to Tabibu!
         </MaskedText>
-        <HelloWave />
       </ThemedView>
       <ThemedView style={styles.stepContainer}>
         <ThemedText type="subtitle">Step 1: Try it</ThemedText>
@@ -80,19 +76,9 @@ export default function HomeScreen() {
           Hit the button below to see a toast notification. You can customize
           the
         </ThemedText>
-        <Button
-          onPress={() =>
-            toast.show({
-              variant: "success",
-              label: "You have upgraded your plan",
-              description: "You can continue using HeroUI Chat",
-              actionLabel: "Close",
-              onActionPress: ({ hide }) => hide(),
-            })
-          }
-        >
-          Show Success Toast
-        </Button>
+        <Pressable onPress={() => {}}>
+          <ThemedText>Show Success Toast</ThemedText>
+        </Pressable>
       </ThemedView>
     </ParallaxScrollView>
   );

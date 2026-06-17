@@ -1,9 +1,9 @@
-import { Platform, StyleSheet } from "react-native";
-import { Accordion, PressableFeedback } from "heroui-native";
-import ParallaxScrollView from "@/components/parallax-scroll-view";
+import { StyleSheet } from "react-native";
+import { Accordion, AccordionItem } from "@/components/ui/accordion/accordion";
+import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
 import { ThemedText } from "@/components/ui/themed-text/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import { ThemedView } from "@/components/ui/themed-view/themed-view";
+import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { Fonts } from "@/constants/theme";
 
 const accordionData = [
@@ -54,17 +54,11 @@ export default function TabTwoScreen() {
         This app includes example code to help you get started.
       </ThemedText>
 
-      <Accordion selectionMode="single" variant="surface" defaultValue="2">
+      <Accordion defaultValue="1" type="multiple">
         {accordionData.map((item) => (
-          <Accordion.Item key={item.id} value={item.id}>
-            <Accordion.Trigger>
-              <ThemedText>{item.title}</ThemedText>
-              <Accordion.Indicator />
-            </Accordion.Trigger>
-            <Accordion.Content>
-              <ThemedText>{item.content}</ThemedText>
-            </Accordion.Content>
-          </Accordion.Item>
+          <AccordionItem key={item.id} value={item.id} trigger={item.title}>
+            <ThemedText>{item.content}</ThemedText>
+          </AccordionItem>
         ))}
       </Accordion>
     </ParallaxScrollView>

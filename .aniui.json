@@ -1,0 +1,20 @@
+{
+  "componentsDir": "components/ui",
+  "utilPath": "lib/utils.ts",
+  "theme": "default",
+  "style": "uniwind",
+  "tsx": true,
+  "sdkGeneration": "v5",
+  "installed": {
+    "accordion": {
+      "version": "0.3.0",
+      "hash": "28edee51",
+      "addedAt": "2026-06-17T13:21:28.978Z"
+    },
+    "animate": {
+      "version": "0.3.0",
+      "hash": "ddacc252",
+      "addedAt": "2026-06-17T13:21:28.980Z"
+    }
+  }
+}
