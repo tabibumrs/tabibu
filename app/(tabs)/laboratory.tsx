@@ -13,16 +13,40 @@ const LABORATORY_CONFIG: ScreenLayoutConfig = {
     onSearch: () => {},
   },
   summaryCards: [
-    { id: "orders",   title: "Test Orders",     value: "156", subtitle: "Today",         change: 12 },
-    { id: "pending",  title: "Pending",         value: "48",  subtitle: "Processing",    change: -5 },
-    { id: "resulted", title: "Resulted",        value: "104", subtitle: "Ready",         change: 18 },
-    { id: "critical", title: "Critical Values", value: "2",   subtitle: "Needs review",  change: 1  },
+    {
+      id: "orders",
+      title: "Test Orders",
+      value: "156",
+      subtitle: "Today",
+      change: 12,
+    },
+    {
+      id: "pending",
+      title: "Pending",
+      value: "48",
+      subtitle: "Processing",
+      change: -5,
+    },
+    {
+      id: "resulted",
+      title: "Resulted",
+      value: "104",
+      subtitle: "Ready",
+      change: 18,
+    },
+    {
+      id: "critical",
+      title: "Critical Values",
+      value: "2",
+      subtitle: "Needs review",
+      change: 1,
+    },
   ],
   tabs: [
-    { id: "pending",   label: "Pending"     },
-    { id: "progress",  label: "In Progress" },
-    { id: "resulted",  label: "Resulted"    },
-    { id: "stats",     label: "Stats"       },
+    { id: "pending", label: "Pending" },
+    { id: "progress", label: "In Progress" },
+    { id: "resulted", label: "Resulted" },
+    { id: "stats", label: "Stats" },
   ],
 };
 

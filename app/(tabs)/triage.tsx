@@ -13,16 +13,40 @@ const TRIAGE_CONFIG: ScreenLayoutConfig = {
     onSearch: () => {},
   },
   summaryCards: [
-    { id: "active",   title: "Active Cases", value: "18",  subtitle: "Right now",  change: 5  },
-    { id: "critical", title: "Critical",     value: "3",   subtitle: "Immediate",  change: 1  },
-    { id: "awaiting", title: "Awaiting",     value: "11",  subtitle: "In queue",   change: -2 },
-    { id: "avgwait",  title: "Avg Wait",     value: "24m", subtitle: "Today",      change: 0  },
+    {
+      id: "active",
+      title: "Active Cases",
+      value: "18",
+      subtitle: "Right now",
+      change: 5,
+    },
+    {
+      id: "critical",
+      title: "Critical",
+      value: "3",
+      subtitle: "Immediate",
+      change: 1,
+    },
+    {
+      id: "awaiting",
+      title: "Awaiting",
+      value: "11",
+      subtitle: "In queue",
+      change: -2,
+    },
+    {
+      id: "avgwait",
+      title: "Avg Wait",
+      value: "24m",
+      subtitle: "Today",
+      change: 0,
+    },
   ],
   tabs: [
-    { id: "all",      label: "All"      },
+    { id: "all", label: "All" },
     { id: "critical", label: "Critical" },
     { id: "moderate", label: "Moderate" },
-    { id: "mild",     label: "Mild"     },
+    { id: "mild", label: "Mild" },
   ],
 };
 

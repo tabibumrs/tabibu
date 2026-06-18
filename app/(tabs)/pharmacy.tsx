@@ -13,16 +13,40 @@ const PHARMACY_CONFIG: ScreenLayoutConfig = {
     onSearch: () => {},
   },
   summaryCards: [
-    { id: "prescriptions", title: "Prescriptions",  value: "93",  subtitle: "Today",       change: 7  },
-    { id: "pending",       title: "Pending",         value: "21",  subtitle: "Awaiting",    change: 3  },
-    { id: "dispensed",     title: "Dispensed",       value: "72",  subtitle: "Today",       change: 9  },
-    { id: "lowstock",      title: "Low Stock",       value: "5",   subtitle: "Items",       change: -2 },
+    {
+      id: "prescriptions",
+      title: "Prescriptions",
+      value: "93",
+      subtitle: "Today",
+      change: 7,
+    },
+    {
+      id: "pending",
+      title: "Pending",
+      value: "21",
+      subtitle: "Awaiting",
+      change: 3,
+    },
+    {
+      id: "dispensed",
+      title: "Dispensed",
+      value: "72",
+      subtitle: "Today",
+      change: 9,
+    },
+    {
+      id: "lowstock",
+      title: "Low Stock",
+      value: "5",
+      subtitle: "Items",
+      change: -2,
+    },
   ],
   tabs: [
-    { id: "queue",     label: "Queue"     },
+    { id: "queue", label: "Queue" },
     { id: "dispensed", label: "Dispensed" },
     { id: "inventory", label: "Inventory" },
-    { id: "orders",    label: "Orders"    },
+    { id: "orders", label: "Orders" },
   ],
 };
 

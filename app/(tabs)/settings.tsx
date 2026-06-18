@@ -8,10 +8,10 @@ const SETTINGS_CONFIG: ScreenLayoutConfig = {
   title: "Settings",
   headerBackgroundColor: { light: "#6b7280", dark: "#111827" },
   tabs: [
-    { id: "profile",       label: "Profile"       },
+    { id: "profile", label: "Profile" },
     { id: "notifications", label: "Notifications" },
-    { id: "security",      label: "Security"      },
-    { id: "about",         label: "About"         },
+    { id: "security", label: "Security" },
+    { id: "about", label: "About" },
   ],
 };
 

@@ -8,16 +8,40 @@ const REPORTS_CONFIG: ScreenLayoutConfig = {
   title: "Reports",
   topBarRight: { type: "calendar" },
   summaryCards: [
-    { id: "total",    title: "Total Reports",  value: "340",  subtitle: "All time",      change: 0  },
-    { id: "monthly",  title: "This Month",     value: "62",   subtitle: "Generated",     change: 8  },
-    { id: "weekly",   title: "This Week",      value: "17",   subtitle: "Generated",     change: -3 },
-    { id: "review",   title: "Pending Review", value: "9",    subtitle: "Awaiting sign", change: 2  },
+    {
+      id: "total",
+      title: "Total Reports",
+      value: "340",
+      subtitle: "All time",
+      change: 0,
+    },
+    {
+      id: "monthly",
+      title: "This Month",
+      value: "62",
+      subtitle: "Generated",
+      change: 8,
+    },
+    {
+      id: "weekly",
+      title: "This Week",
+      value: "17",
+      subtitle: "Generated",
+      change: -3,
+    },
+    {
+      id: "review",
+      title: "Pending Review",
+      value: "9",
+      subtitle: "Awaiting sign",
+      change: 2,
+    },
   ],
   tabs: [
-    { id: "overview",   label: "Overview"   },
-    { id: "clinical",   label: "Clinical"   },
-    { id: "financial",  label: "Financial"  },
-    { id: "custom",     label: "Custom"     },
+    { id: "overview", label: "Overview" },
+    { id: "clinical", label: "Clinical" },
+    { id: "financial", label: "Financial" },
+    { id: "custom", label: "Custom" },
   ],
 };
 
