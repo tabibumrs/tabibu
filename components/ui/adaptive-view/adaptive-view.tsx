@@ -20,6 +20,7 @@ export interface AdaptiveViewProps extends React.ComponentPropsWithoutRef<
   blurTint?: BlurTint | "default" | "light" | "dark";
   glassEffect?: GlassStyle | "clear" | "regular" | "none";
   children?: React.ReactNode;
+  disableGlassEffect?: boolean;
 }
 
 /**
@@ -62,6 +63,7 @@ export const AdaptiveView = forwardRef<View, AdaptiveViewProps>(
       opacity = 0,
       blurTint = "default",
       glassEffect = "clear",
+      disableGlassEffect = true,
       children,
       ...props
     },
@@ -80,8 +82,7 @@ export const AdaptiveView = forwardRef<View, AdaptiveViewProps>(
         opacity: opacity > 0 ? opacity : defaultOpacity,
       },
     });
-
-    if (isLiquidGlassAvailable() && activate) {
+    if (isLiquidGlassAvailable() && activate && !disableGlassEffect) {
       return (
         <View
           ref={ref}

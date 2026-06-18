@@ -5,8 +5,6 @@ import Animated, {
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
-  useAnimatedRef,
-  useScrollOffset,
   useSharedValue,
   useDerivedValue,
 } from "react-native-reanimated";
@@ -63,33 +61,29 @@ export default function ParallaxScrollView({
     clamp(scrollY.value / collapseRange, 0, 1),
   );
 
-  // ─── Non-sticky (classic parallax) ───────────────────────────────────────
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const scrollOffset = useScrollOffset(scrollRef);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
 
+  // ─── Non-sticky (classic parallax) ───────────────────────────────────────
   const parallaxHeaderStyle = useAnimatedStyle(() => ({
     transform: [
       {
         translateY: interpolate(
-          scrollOffset.value,
+          scrollY.value,
           [-expandedHeight, 0, expandedHeight],
           [-expandedHeight / 2, 0, expandedHeight * 0.75],
         ),
       },
       {
         scale: interpolate(
-          scrollOffset.value,
+          scrollY.value,
           [-expandedHeight, 0, expandedHeight],
           [2, 1, 1],
         ),
       },
     ],
   }));
-
-  // ─── Sticky mode ─────────────────────────────────────────────────────────
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    scrollY.value = event.contentOffset.y;
-  });
 
   const stickyHeaderStyle = useAnimatedStyle(() => {
     const height = interpolate(
@@ -146,9 +140,9 @@ export default function ParallaxScrollView({
   return (
     <ParallaxScrollViewContext.Provider value={contextValue}>
       <Animated.ScrollView
-        ref={scrollRef}
         style={{ backgroundColor, flex: 1 }}
         scrollEventThrottle={16}
+        onScroll={scrollHandler}
         className={className}
       >
         <Animated.View

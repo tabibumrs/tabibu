@@ -17,6 +17,13 @@ export interface ScreenLayoutContextValue {
   selectedDate: Date;
   /** Set the selected date (called by the calendar picker when ready). */
   setSelectedDate: (date: Date) => void;
+  /**
+   * Value currently selected in the top-bar Select chip.
+   * Empty string when the screen has no select slot or nothing is chosen.
+   */
+  selectedOption: string;
+  /** Updated on every selection change in the top-bar Select chip. */
+  setSelectedOption: (value: string) => void;
 }
 
 export const ScreenLayoutContext =

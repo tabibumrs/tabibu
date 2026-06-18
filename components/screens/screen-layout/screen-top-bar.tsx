@@ -4,6 +4,8 @@ import { ThemedText } from "@/components/ui/themed-text/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { Button } from "@/components/ui/button/button";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import { Select } from "@/components/ui/select";
+import type { SelectOption } from "@/components/ui/select";
 import type { ScreenActionConfig, TopBarRightSlot } from "./types";
 
 export const TOP_BAR_H = 56;
@@ -14,6 +16,8 @@ interface ScreenTopBarProps {
   topBarRight?: TopBarRightSlot;
   /** Called on every keystroke in the search input; updates the ScreenLayout context. */
   onSearchChange?: (q: string) => void;
+  /** Called on every selection change in the select chip; updates the ScreenLayout context. */
+  onSelectChange?: (value: string) => void;
 }
 
 function CalendarChip() {
@@ -30,6 +34,38 @@ function CalendarChip() {
         {label}
       </ThemedText>
     </View>
+  );
+}
+
+const NO_OPTIONS: SelectOption[] = [
+  { label: "No options available", value: "" },
+];
+
+function SelectChip({
+  options,
+  onSelect,
+  onSelectChange,
+}: {
+  options?: SelectOption[];
+  onSelect?: (value: string) => void;
+  onSelectChange?: (value: string) => void;
+}) {
+  const resolved = options && options.length > 0 ? options : NO_OPTIONS;
+  const [value, setValue] = useState(resolved[0].value);
+
+  function handleChange(next: string) {
+    setValue(next);
+    onSelect?.(next);
+    onSelectChange?.(next);
+  }
+
+  return (
+    <Select
+      options={resolved}
+      value={value}
+      onValueChange={handleChange}
+      className="min-w-30 max-w-40 h-9"
+    />
   );
 }
 
@@ -68,6 +104,7 @@ export function ScreenTopBar({
   action,
   topBarRight,
   onSearchChange,
+  onSelectChange,
 }: ScreenTopBarProps) {
   const [starred, setStarred] = useState(false);
   const textColor = useThemeColor({}, "text");
@@ -115,6 +152,12 @@ export function ScreenTopBar({
               onSearchChange={onSearchChange}
             />
           </>
+        ) : topBarRight?.type === "select" ? (
+          <SelectChip
+            options={topBarRight.options}
+            onSelect={topBarRight.onSelect}
+            onSelectChange={onSelectChange}
+          />
         ) : null}
       </View>
     </View>

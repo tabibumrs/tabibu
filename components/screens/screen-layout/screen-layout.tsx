@@ -35,6 +35,11 @@ export function ScreenLayout({
   const [internalTab, setInternalTab] = useState(config.tabs?.[0]?.id ?? "");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [selectedOption, setSelectedOption] = useState(
+    config.topBarRight?.type === "select"
+      ? (config.topBarRight.options?.[0]?.value ?? "")
+      : "",
+  );
   const insets = useSafeAreaInsets();
 
   const activeTab = controlledTab ?? internalTab;
@@ -72,6 +77,8 @@ export function ScreenLayout({
     searchQuery,
     selectedDate,
     setSelectedDate,
+    selectedOption,
+    setSelectedOption,
   };
 
   return (
@@ -88,6 +95,7 @@ export function ScreenLayout({
             activeTab={activeTab}
             onTabChange={onTabChange}
             onSearchChange={setSearchQuery}
+            onSelectChange={setSelectedOption}
           />
         }
       >

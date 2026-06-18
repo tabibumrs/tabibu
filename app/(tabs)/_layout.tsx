@@ -19,7 +19,6 @@ export default function TabLayout() {
         <Tabs.Screen name="settings" />
         {/* Routes that exist but are not tab entries */}
         <Tabs.Screen name="search" options={{ href: null }} />
-        <Tabs.Screen name="explore" options={{ href: null }} />
       </Tabs>
 
       <FloatingTabBar onSearchPress={() => setSearchOpen(true)} />

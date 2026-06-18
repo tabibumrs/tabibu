@@ -20,6 +20,7 @@ interface ScreenHeaderProps {
   activeTab: string;
   onTabChange: (id: string) => void;
   onSearchChange?: (q: string) => void;
+  onSelectChange?: (value: string) => void;
 }
 
 export function ScreenHeader({
@@ -28,6 +29,7 @@ export function ScreenHeader({
   activeTab,
   onTabChange,
   onSearchChange,
+  onSelectChange,
 }: ScreenHeaderProps) {
   const { progress } = useParallaxScrollView();
   const { md } = useBreakpoint();
@@ -61,6 +63,7 @@ export function ScreenHeader({
         action={config.action}
         topBarRight={config.topBarRight}
         onSearchChange={onSearchChange}
+        onSelectChange={onSelectChange}
       />
 
       {(config.summaryCards?.length ?? 0) > 0 ? (

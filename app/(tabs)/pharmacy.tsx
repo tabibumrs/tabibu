@@ -1,6 +1,9 @@
 import { View, StyleSheet } from "react-native";
 import { ThemedText } from "@/components/ui/themed-text/themed-text";
-import { ScreenLayout } from "@/components/screens/screen-layout";
+import {
+  ScreenLayout,
+  useScreenLayout,
+} from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
 
 const PHARMACY_CONFIG: ScreenLayoutConfig = {
@@ -8,9 +11,13 @@ const PHARMACY_CONFIG: ScreenLayoutConfig = {
   title: "Pharmacy",
   action: { label: "New Rx", onPress: () => {} },
   topBarRight: {
-    type: "search",
-    placeholder: "Search drugs or Rx…",
-    onSearch: () => {},
+    type: "select",
+    options: [
+      { label: "All Wards", value: "all" },
+      { label: "ICU", value: "icu" },
+      { label: "Outpatient", value: "opd" },
+      { label: "Emergency", value: "er" },
+    ],
   },
   summaryCards: [
     {
@@ -50,15 +57,25 @@ const PHARMACY_CONFIG: ScreenLayoutConfig = {
   ],
 };
 
+function PharmacyBody() {
+  const { selectedOption } = useScreenLayout();
+  return (
+    <View style={styles.placeholder}>
+      <ThemedText type="subtitle">Dispensing Queue</ThemedText>
+      <ThemedText type="default" style={styles.sub}>
+        Prescription fulfilment and stock management will appear here.
+      </ThemedText>
+      <ThemedText type="default" style={styles.sub}>
+        Selected ward: {selectedOption || "—"}
+      </ThemedText>
+    </View>
+  );
+}
+
 export default function PharmacyScreen() {
   return (
     <ScreenLayout config={PHARMACY_CONFIG}>
-      <View style={styles.placeholder}>
-        <ThemedText type="subtitle">Dispensing Queue</ThemedText>
-        <ThemedText type="default" style={styles.sub}>
-          Prescription fulfilment and stock management will appear here.
-        </ThemedText>
-      </View>
+      <PharmacyBody />
     </ScreenLayout>
   );
 }
