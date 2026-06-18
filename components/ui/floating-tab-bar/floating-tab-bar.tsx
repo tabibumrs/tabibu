@@ -135,6 +135,7 @@ export function FloatingTabBar({ onSearchPress }: FloatingTabBarProps) {
               width: SIDEBAR_W,
             },
           ]}
+          className="border border-border"
         >
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}
@@ -175,6 +176,7 @@ export function FloatingTabBar({ onSearchPress }: FloatingTabBarProps) {
           ]}
           accessibilityRole="button"
           accessibilityLabel="Search"
+          className="border border-border"
         >
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}

@@ -5,7 +5,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { useParallaxScrollView } from "@/components/ui/parallax-scroll-view/context";
-import { ScreenTopBar, TOP_BAR_H } from "./screen-top-bar";
+import { ScreenTopBar } from "./screen-top-bar";
 import { ScreenSummaryCards } from "./screen-summary-cards";
 import { ScreenTabStrip } from "./screen-tab-strip";
 import type { ScreenLayoutConfig } from "./types";
@@ -19,6 +19,7 @@ interface ScreenHeaderProps {
   cardsAreaHeight: number;
   activeTab: string;
   onTabChange: (id: string) => void;
+  onSearchChange?: (q: string) => void;
 }
 
 export function ScreenHeader({
@@ -26,6 +27,7 @@ export function ScreenHeader({
   cardsAreaHeight,
   activeTab,
   onTabChange,
+  onSearchChange,
 }: ScreenHeaderProps) {
   const { progress } = useParallaxScrollView();
   const { md } = useBreakpoint();
@@ -34,26 +36,19 @@ export function ScreenHeader({
   const collapsibleStyle = useAnimatedStyle(() => ({
     height: interpolate(progress.value, [0, 1], [cardsAreaHeight, 0]),
     opacity: interpolate(progress.value, [0, 0.55], [1, 0]),
-    overflow: "hidden",
   }));
 
   const hasTabs = (config.tabs?.length ?? 0) > 0;
 
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      overflow: "hidden",
-      paddingLeft: md ? 72 : 0,
-      paddingTop: insets.top + 10,
-    },
-    cardsContainer: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-    },
-  });
-
   return (
-    <View style={styles.container}>
+    // No overflow:"hidden" here — the stickyHeader parent already clips externally.
+    // Removing it prevents the tab-strip indicator from being cut off at the bottom edge.
+    <View
+      style={[
+        styles.container,
+        { paddingLeft: md ? 72 : 0, paddingTop: insets.top + 10 },
+      ]}
+    >
       <Image
         source={config.headerImage ?? DEFAULT_HEADER_IMAGE}
         style={StyleSheet.absoluteFillObject}
@@ -65,10 +60,13 @@ export function ScreenHeader({
         title={config.title}
         action={config.action}
         topBarRight={config.topBarRight}
+        onSearchChange={onSearchChange}
       />
 
       {(config.summaryCards?.length ?? 0) > 0 ? (
-        <Animated.View style={collapsibleStyle}>
+        // overflow:"hidden" as a static style (not in the worklet) so iOS doesn't create
+        // a compositing layer that clips the adjacent tab-strip sibling.
+        <Animated.View style={[styles.collapsible, collapsibleStyle]}>
           <View style={styles.cardsContainer}>
             <ScreenSummaryCards cards={config.summaryCards!} />
           </View>
@@ -85,3 +83,16 @@ export function ScreenHeader({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  collapsible: {
+    overflow: "hidden",
+  },
+  cardsContainer: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+});

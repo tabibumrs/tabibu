@@ -7,8 +7,17 @@ import { TOP_BAR_H } from "./screen-top-bar";
 import { TAB_STRIP_H } from "./screen-tab-strip";
 import type { ScreenLayoutConfig } from "./types";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  ScreenLayoutContext,
+  type ScreenLayoutContextValue,
+} from "./screen-layout-context";
 
-const CARD_ROW_H = 120;
+// Derived from SummaryCard: padding(28) + header(24) + 2×gap(6) + value(28) + footer(16) = 108
+const CARD_H = 120;
+const CARD_GAP = 12; // row gap passed to Grid (gap={12})
+const CARDS_PADDING = 16; // cardsContainer paddingVertical:8 × 2
+// Matches the +10 in ScreenHeader's paddingTop so content never overflows the sticky header.
+const HEADER_TOP_EXTRA = 10;
 
 interface ScreenLayoutProps {
   config: ScreenLayoutConfig;
@@ -25,6 +34,8 @@ export function ScreenLayout({
 }: ScreenLayoutProps) {
   const { select, md } = useBreakpoint();
   const [internalTab, setInternalTab] = useState(config.tabs?.[0]?.id ?? "");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
   const insets = useSafeAreaInsets();
 
   const activeTab = controlledTab ?? internalTab;
@@ -35,34 +46,56 @@ export function ScreenLayout({
   const columns = select({ xs: 2, md: 4 }) ?? 2;
   const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
 
-  const cardsAreaHeight = cardRows * CARD_ROW_H + (cardRows > 0 ? 16 : 0);
+  // n cards × CARD_H + (n−1) gaps + container padding.
+  // The last row has no trailing gap, so total = n×120 + 4, not n×120 + 16.
+  const cardsAreaHeight =
+    cardRows > 0
+      ? CARDS_PADDING + cardRows * CARD_H + (cardRows - 1) * CARD_GAP
+      : 0;
+
   const expandedHeight =
-    TOP_BAR_H + cardsAreaHeight + (hasTabs ? TAB_STRIP_H : 0) + insets.top;
-  const collapsedHeight = TOP_BAR_H + (hasTabs ? TAB_STRIP_H : 0) + insets.top;
+    TOP_BAR_H +
+    cardsAreaHeight +
+    (hasTabs ? TAB_STRIP_H : 0) +
+    insets.top +
+    HEADER_TOP_EXTRA;
+  const collapsedHeight =
+    TOP_BAR_H + (hasTabs ? TAB_STRIP_H : 0) + insets.top + HEADER_TOP_EXTRA;
 
   const headerBackgroundColor = config.headerBackgroundColor ?? {
     light: "#A1CEDC",
     dark: "#1D3D47",
   };
 
+  const ctx: ScreenLayoutContextValue = {
+    activeTab,
+    onTabChange,
+    searchQuery,
+    selectedDate,
+    setSelectedDate,
+  };
+
   return (
-    <ParallaxScrollView
-      sticky
-      expandedHeight={expandedHeight}
-      collapsedHeight={collapsedHeight}
-      headerBackgroundColor={headerBackgroundColor}
-      headerImage={
-        <ScreenHeader
-          config={config}
-          cardsAreaHeight={cardsAreaHeight}
-          activeTab={activeTab}
-          onTabChange={onTabChange}
-        />
-      }
-    >
-      <View style={{ flex: 1, paddingLeft: md ? 72 : 0, height: 1200 }}>
-        {children}
-      </View>
-    </ParallaxScrollView>
+    <ScreenLayoutContext.Provider value={ctx}>
+      <ParallaxScrollView
+        sticky
+        expandedHeight={expandedHeight}
+        collapsedHeight={collapsedHeight}
+        headerBackgroundColor={headerBackgroundColor}
+        headerImage={
+          <ScreenHeader
+            config={config}
+            cardsAreaHeight={cardsAreaHeight}
+            activeTab={activeTab}
+            onTabChange={onTabChange}
+            onSearchChange={setSearchQuery}
+          />
+        }
+      >
+        <View style={{ flex: 1, paddingLeft: md ? 72 : 0, height: 1200 }}>
+          {children}
+        </View>
+      </ParallaxScrollView>
+    </ScreenLayoutContext.Provider>
   );
 }

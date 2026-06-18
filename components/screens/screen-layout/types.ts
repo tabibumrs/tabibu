@@ -40,8 +40,8 @@ export interface ScreenActionConfig {
  */
 export type TopBarRightSlot =
   | { type: "calendar" }
-  | { type: "search"; placeholder?: string; onSearch: (q: string) => void }
-  | { type: "both"; placeholder?: string; onSearch: (q: string) => void };
+  | { type: "search"; placeholder?: string; onSearch?: (q: string) => void }
+  | { type: "both"; placeholder?: string; onSearch?: (q: string) => void };
 
 export interface ScreenLayoutConfig {
   module: ScreenModule;

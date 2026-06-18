@@ -12,6 +12,8 @@ interface ScreenTopBarProps {
   title: string;
   action?: ScreenActionConfig;
   topBarRight?: TopBarRightSlot;
+  /** Called on every keystroke in the search input; updates the ScreenLayout context. */
+  onSearchChange?: (q: string) => void;
 }
 
 function CalendarChip() {
@@ -34,9 +36,11 @@ function CalendarChip() {
 function SearchInput({
   placeholder,
   onSearch,
+  onSearchChange,
 }: {
   placeholder?: string;
-  onSearch: (q: string) => void;
+  onSearch?: (q: string) => void;
+  onSearchChange?: (q: string) => void;
 }) {
   const textColor = useThemeColor({}, "text");
   const borderColor = useThemeColor({}, "border" as any);
@@ -49,7 +53,10 @@ function SearchInput({
         style={[styles.searchInput, { color: textColor }]}
         placeholder={placeholder ?? "Search…"}
         placeholderTextColor="#9ca3af"
-        onChangeText={onSearch}
+        onChangeText={(q) => {
+          onSearch?.(q);
+          onSearchChange?.(q);
+        }}
         returnKeyType="search"
       />
     </View>
@@ -60,6 +67,7 @@ export function ScreenTopBar({
   title,
   action,
   topBarRight,
+  onSearchChange,
 }: ScreenTopBarProps) {
   const [starred, setStarred] = useState(false);
   const textColor = useThemeColor({}, "text");
@@ -96,6 +104,7 @@ export function ScreenTopBar({
           <SearchInput
             placeholder={topBarRight.placeholder}
             onSearch={topBarRight.onSearch}
+            onSearchChange={onSearchChange}
           />
         ) : topBarRight?.type === "both" ? (
           <>
@@ -103,6 +112,7 @@ export function ScreenTopBar({
             <SearchInput
               placeholder={topBarRight.placeholder}
               onSearch={topBarRight.onSearch}
+              onSearchChange={onSearchChange}
             />
           </>
         ) : null}

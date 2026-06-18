@@ -113,7 +113,10 @@ const SearchInputRow = React.memo(function SearchInputRow({
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
     >
       <View
-        className="flex-row items-center gap-3 px-4 transparent relative rounded-2xl  overflow-hidden"
+        className={cn(
+          "flex-row items-center gap-3 px-4 transparent relative rounded-full  overflow-hidden ",
+          isNative && "border border-border",
+        )}
         style={{
           height: 52,
           width: containerWidth - (isNative ? 60 : 0),
@@ -182,7 +185,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
         <Pressable
           onPress={onClose}
           hitSlop={8}
-          className="rounded-full transparent relative flex-row items-center justify-center overflow-hidden"
+          className="rounded-full transparent relative flex-row items-center justify-center overflow-hidden border border-border"
           style={{ height: 52, width: 52 }}
         >
           <AdaptiveView
@@ -578,7 +581,10 @@ export function CommandMenu({
   const Results = isLoading ? (
     <View
       style={{ height: 80, alignItems: "center", justifyContent: "center" }}
-      className="transparent relative rounded-2xl overflow-hidden"
+      className={cn(
+        "transparent relative rounded-2xl overflow-hidden",
+        isNative && "border border-border",
+      )}
     >
       <AdaptiveView
         style={StyleSheet.absoluteFillObject}

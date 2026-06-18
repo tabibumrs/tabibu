@@ -11,7 +11,11 @@ interface ScreenTabStripProps {
   onTabChange: (id: string) => void;
 }
 
-export function ScreenTabStrip({ tabs, activeTab, onTabChange }: ScreenTabStripProps) {
+export function ScreenTabStrip({
+  tabs,
+  activeTab,
+  onTabChange,
+}: ScreenTabStripProps) {
   const primaryColor = useThemeColor({}, "primary" as any) ?? "#0a7ea4";
   const mutedColor = useThemeColor({}, "mutedForeground" as any) ?? "#6b7280";
 
@@ -41,7 +45,9 @@ export function ScreenTabStrip({ tabs, activeTab, onTabChange }: ScreenTabStripP
               {tab.label}
             </ThemedText>
             {isActive ? (
-              <View style={[styles.indicator, { backgroundColor: primaryColor }]} />
+              <View
+                style={[styles.indicator, { backgroundColor: primaryColor }]}
+              />
             ) : null}
           </Pressable>
         );
