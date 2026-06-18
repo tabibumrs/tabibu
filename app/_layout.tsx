@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Uniwind } from "uniwind";
 import "react-native-reanimated";
 import "../global.css";
+import { PortalHost } from "@rn-primitives/portal";
 
 export const unstable_settings = {
   anchor: "(tabs)",
@@ -31,6 +32,7 @@ export default function RootLayout() {
         </Stack>
         <StatusBar style="auto" />
       </ThemeProvider>
+      <PortalHost />
     </GestureHandlerRootView>
   );
 }

@@ -17,6 +17,8 @@
     "@react-navigation/elements": "^2.6.3",
     "@react-navigation/native": "^7.1.8",
     "@rn-primitives/accordion": "^1.4.0",
+    "@rn-primitives/portal": "^1.4.0",
+    "@rn-primitives/tooltip": "^1.4.0",
     "@shopify/react-native-skia": "2.2.12",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

@@ -1,14 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
-
-export type ScreenModule =
-  | "dashboard"
-  | "patients"
-  | "triage"
-  | "clinical-operations"
-  | "pharmacy"
-  | "laboratory"
-  | "reports"
-  | "settings";
+// ScreenModule is derived from the central registry — not defined here.
+export type { ScreenModule } from "@/lib/modules";
+import type { ScreenModule } from "@/lib/modules";
 
 export interface SummaryCardConfig {
   id: string;
