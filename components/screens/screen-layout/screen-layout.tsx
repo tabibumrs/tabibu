@@ -14,9 +14,8 @@ import {
 
 // Derived from SummaryCard: padding(28) + header(24) + 2×gap(6) + value(28) + footer(16) = 108
 const CARD_H = 120;
-const CARD_GAP = 12; // row gap passed to Grid (gap={12})
-const CARDS_PADDING = 16; // cardsContainer paddingVertical:8 × 2
-// Matches the +10 in ScreenHeader's paddingTop so content never overflows the sticky header.
+const CARD_GAP = 12;
+const CARDS_PADDING = 16;
 const HEADER_TOP_EXTRA = 10;
 
 interface ScreenLayoutProps {

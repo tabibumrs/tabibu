@@ -43,7 +43,7 @@ export default function HomeScreen() {
   return (
     <ScreenLayout config={DASHBOARD_CONFIG}>
       <Text className="text-muted-foreground text-sm">
-        Patient list coming soon.
+        Graphs, charts, and tables will appear here.
       </Text>
     </ScreenLayout>
   );

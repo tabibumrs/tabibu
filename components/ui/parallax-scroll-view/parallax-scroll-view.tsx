@@ -97,7 +97,15 @@ export default function ParallaxScrollView({
       [0, 1],
       [expandedHeight, collapsedHeight],
     );
-    return { height };
+    // Scale the header container upward when the user overscrolls (pulls down).
+    // translateY is intentionally absent — the header is position:absolute at top:0
+    // and translating it would move it off-screen during normal scroll.
+    const scale = interpolate(
+      clamp(scrollY.value, -80, 0),
+      [-80, 0],
+      [1.08, 1],
+    );
+    return { height, transform: [{ scale }] };
   });
 
   // Shared context value for child elements to consume via useParallaxScrollView().
