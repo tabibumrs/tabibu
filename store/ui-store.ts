@@ -20,6 +20,10 @@ interface UIState extends UISettings {
 
   setDepartment: (code: DepartmentCode) => void;
   resetToPreset: () => void;
+
+  // Ephemeral — not persisted
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -28,6 +32,7 @@ export const useUIStore = create<UIState>()(
       sidebarPinned: false,
       starred: [...presetModules(DEFAULT_DEPARTMENT)],
       department: DEFAULT_DEPARTMENT,
+      searchOpen: false,
 
       setSidebarPinned: (pinned) => set({ sidebarPinned: pinned }),
       toggleSidebarPinned: () =>
@@ -40,17 +45,27 @@ export const useUIStore = create<UIState>()(
       unstar: (module) =>
         set((s) => ({ starred: s.starred.filter((m) => m !== module) })),
       toggleStar: (module) =>
-        get().starred.includes(module) ? get().unstar(module) : get().star(module),
+        get().starred.includes(module)
+          ? get().unstar(module)
+          : get().star(module),
       isStarred: (module) => get().starred.includes(module),
 
       setDepartment: (code) =>
         set({ department: code, starred: [...presetModules(code)] }),
       resetToPreset: () =>
         set((s) => ({ starred: [...presetModules(s.department)] })),
+
+      setSearchOpen: (open) => set({ searchOpen: open }),
     }),
     {
       name: "tabibu-ui-settings",
       storage: createJSONStorage(() => AsyncStorage),
+      // Only persist the UISettings fields — searchOpen is ephemeral
+      partialize: (state): UISettings => ({
+        sidebarPinned: state.sidebarPinned,
+        starred: state.starred,
+        department: state.department,
+      }),
     },
   ),
 );

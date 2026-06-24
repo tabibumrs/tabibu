@@ -1,11 +1,11 @@
 import { Tabs } from "expo-router";
 import { SearchModal } from "@/components/search";
 import { FloatingTabBar } from "@/components/ui/floating-tab-bar";
-import { useSearchStore } from "@/store/search-store";
+import { useUIStore } from "@/store/ui-store";
 
 export default function TabLayout() {
-  const searchOpen = useSearchStore((s) => s.open);
-  const setSearchOpen = useSearchStore((s) => s.setOpen);
+  const searchOpen = useUIStore((s) => s.searchOpen);
+  const setSearchOpen = useUIStore((s) => s.setSearchOpen);
 
   return (
     <>

@@ -35,6 +35,10 @@ interface UIState extends UISettings {
 
   setDepartment: (code: DepartmentCode) => void;
   resetToPreset: () => void;
+
+  // Ephemeral — not persisted
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
 }
 
 const saved = loadSettings();
@@ -44,6 +48,7 @@ export const useUIStore = create<UIState>()((set, get) => ({
   sidebarPinned: saved.sidebarPinned ?? false,
   starred: saved.starred ?? [...presetModules(initialDepartment)],
   department: initialDepartment,
+  searchOpen: false,
 
   setSidebarPinned: (pinned) =>
     set((s) => {
@@ -86,4 +91,6 @@ export const useUIStore = create<UIState>()((set, get) => ({
       saveSettings({ sidebarPinned: s.sidebarPinned, starred, department: s.department });
       return { starred };
     }),
+
+  setSearchOpen: (open) => set({ searchOpen: open }),
 }));

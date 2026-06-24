@@ -21,7 +21,6 @@ import {
 import { MODULE_SUBJECT } from "@/lib/ability";
 import { useAbilityStore } from "@/store/ability-store";
 import { useUIStore } from "@/store/ui-store";
-import { useSearchStore } from "@/store/search-store";
 
 // ── Layout constants (exported so _layout.tsx can compute matching padding) ──
 // SIDEBAR_W is the COLLAPSED width — content padding never shifts when the rail
@@ -146,7 +145,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const [hovered, setHovered] = useState(false);
   const pinned = useUIStore((s) => s.sidebarPinned);
   const toggleSidebarPinned = useUIStore((s) => s.toggleSidebarPinned);
-  const setSearchOpen = useSearchStore((s) => s.setOpen);
+  const setSearchOpen = useUIStore((s) => s.setSearchOpen);
   const expanded = md && (hovered || pinned);
 
   const widthSV = useSharedValue(SIDEBAR_W);
