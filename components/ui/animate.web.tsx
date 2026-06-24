@@ -1,0 +1,86 @@
+import { useCallback } from "react";
+import {
+  Easing,
+  FadeIn, FadeOut,
+  FadeInUp, FadeInDown, FadeOutUp, FadeOutDown,
+  SlideInUp, SlideInDown, SlideInLeft, SlideInRight,
+  SlideOutUp, SlideOutDown, SlideOutLeft, SlideOutRight,
+  ZoomIn, ZoomOut,
+  BounceIn,
+  FlipInXUp,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  withDelay,
+  type WithSpringConfig,
+} from "react-native-reanimated";
+
+export const springs: Record<string, WithSpringConfig> = {
+  bouncy:  { damping: 12, stiffness: 150, mass: 0.5 },
+  snappy:  { damping: 18, stiffness: 250, mass: 0.8 },
+  gentle:  { damping: 20, stiffness: 120, mass: 1 },
+  stiff:   { damping: 26, stiffness: 350, mass: 1 },
+  default: { damping: 15, stiffness: 180, mass: 0.8 },
+};
+
+// Reanimated web does not support .easing() or .springify() on layout animations.
+// Duration-only variants are used here; native gets cubic easing via animate.tsx.
+export const entering = {
+  fadeIn:       FadeIn.duration(200),
+  fadeInUp:     FadeInUp.duration(220),
+  fadeInDown:   FadeInDown.duration(220),
+  slideInUp:    SlideInUp.duration(300),
+  slideInDown:  SlideInDown.duration(300),
+  slideInLeft:  SlideInLeft.duration(300),
+  slideInRight: SlideInRight.duration(300),
+  zoomIn:       ZoomIn.duration(200),
+  bounceIn:     BounceIn.duration(400),
+  flipInX:      FlipInXUp.duration(400),
+};
+
+export const exiting = {
+  fadeOut:       FadeOut.duration(150),
+  fadeOutUp:     FadeOutUp.duration(200),
+  fadeOutDown:   FadeOutDown.duration(200),
+  slideOutUp:    SlideOutUp.duration(200),
+  slideOutDown:  SlideOutDown.duration(200),
+  slideOutLeft:  SlideOutLeft.duration(200),
+  slideOutRight: SlideOutRight.duration(200),
+  zoomOut:       ZoomOut.duration(200),
+};
+
+export const duration = {
+  fast:   150,
+  /** Shell transitions: sidebar width, content padding shift. */
+  ui:     180,
+  normal: 250,
+  slow:   400,
+  slower: 600,
+};
+
+export const easing = {
+  easeOut:   Easing.out(Easing.cubic),
+  easeIn:    Easing.in(Easing.cubic),
+  easeInOut: Easing.inOut(Easing.cubic),
+  spring:    Easing.bezier(0.175, 0.885, 0.32, 1.275),
+  bounce:    Easing.bounce,
+};
+
+export function usePressAnimation(scale = 0.96) {
+  const pressed = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressed.value }],
+  }));
+  const onPressIn = useCallback(() => {
+    pressed.value = withSpring(scale, springs.snappy);
+  }, [scale, pressed]);
+  const onPressOut = useCallback(() => {
+    pressed.value = withSpring(1, springs.snappy);
+  }, [pressed]);
+  return { animatedStyle, onPressIn, onPressOut };
+}
+
+export function stagger(index: number, interval = 50) {
+  return withDelay(index * interval, withTiming(1, { duration: duration.normal }));
+}

@@ -23,8 +23,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { MASK_CORNER_RADIUS } from "./constants";
 import type { MaskedTextProps } from "./types";
 import { styles } from "./styles";
-
-const FADE_DURATION = 400;
+import { duration } from "@/components/ui/animate";
 
 const particleMaskSource = Skia.RuntimeEffect.Make(`
   uniform float time;
@@ -139,13 +138,13 @@ const LineMask: React.FC<{
 
   useEffect(() => {
     if (revealed) {
-      opacity.value = withTiming(0, { duration: FADE_DURATION }, (finished) => {
+      opacity.value = withTiming(0, { duration: duration.slow }, (finished) => {
         if (finished) {
           runOnJS(onFadeComplete)();
         }
       });
     } else {
-      opacity.value = withTiming(1, { duration: FADE_DURATION });
+      opacity.value = withTiming(1, { duration: duration.slow });
     }
   }, [revealed]);
 

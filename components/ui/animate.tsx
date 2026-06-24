@@ -58,6 +58,8 @@ export const exiting = {
 // ── Duration Presets (ms) ─────────────────────────────────────
 export const duration = {
   fast:   150,
+  /** Shell transitions: sidebar width, content padding shift. */
+  ui:     180,
   normal: 250,
   slow:   400,
   slower: 600,

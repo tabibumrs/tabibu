@@ -1,9 +1,12 @@
 import React from "react";
-import { View, Pressable, Text } from "react-native";
+import { View, Pressable } from "react-native";
 import * as AccordionPrimitive from "@rn-primitives/accordion";
 import Animated from "react-native-reanimated";
 import { entering, exiting } from "../animate";
 import { cn } from "@/lib/utils";
+
+/** Access the expanded state of the enclosing AccordionItem from any child component. */
+export const useAccordionItem = AccordionPrimitive.useItemContext;
 
 export interface AccordionProps extends React.ComponentPropsWithoutRef<
   typeof View
@@ -21,11 +24,21 @@ export function Accordion({
   type = "single",
   ...props
 }: AccordionProps) {
+  // Own the value state so the primitive always receives a defined value on web.
+  // Passing defaultValue and letting the primitive manage state causes the
+  // Radix web layer to flip value between undefined and a string, which triggers
+  // "changing from uncontrolled to controlled" warnings.
+  const [single, setSingle] = React.useState<string>(defaultValue ?? "");
+  const [multi, setMulti] = React.useState<string[]>(
+    defaultValue ? [defaultValue] : [],
+  );
+
   if (type === "multiple") {
     return (
       <AccordionPrimitive.Root
         type="multiple"
-        defaultValue={defaultValue ? [defaultValue] : undefined}
+        value={multi}
+        onValueChange={setMulti}
         asChild
       >
         <View className={cn("", className)} {...props}>
@@ -36,7 +49,14 @@ export function Accordion({
   }
 
   return (
-    <AccordionPrimitive.Root type="single" defaultValue={defaultValue} asChild>
+    // collapsible allows clicking the open trigger to close it (Radix default is false).
+    <AccordionPrimitive.Root
+      type="single"
+      collapsible
+      value={single}
+      onValueChange={(v) => setSingle(v ?? "")}
+      asChild
+    >
       <View className={cn("", className)} {...props}>
         {children}
       </View>
@@ -49,13 +69,23 @@ export interface AccordionItemProps extends React.ComponentPropsWithoutRef<
 > {
   className?: string;
   value: string;
-  trigger: string;
+  /**
+   * Trigger content. Accepts any ReactNode — including a component that calls
+   * `useAccordionItem()` to read `isExpanded` and swap icons/labels accordingly.
+   */
+  trigger?: React.ReactNode;
+  /** Extra className applied to the trigger Pressable. */
+  triggerClassName?: string;
+  /** Extra className applied to the content wrapper View. */
+  contentClassName?: string;
   children?: React.ReactNode;
 }
 
 export function AccordionItem({
   value,
   trigger,
+  triggerClassName,
+  contentClassName,
   className,
   children,
   ...props
@@ -65,14 +95,14 @@ export function AccordionItem({
       <View className={cn("border-b border-border", className)} {...props}>
         <AccordionPrimitive.Trigger asChild>
           <Pressable
-            className="flex-row items-center justify-between px-4 py-4 min-h-12"
+            className={cn(
+              "flex-row items-center justify-between px-4 py-4 min-h-12",
+              triggerClassName,
+            )}
             accessible={true}
             accessibilityRole="button"
           >
-            <Text className="text-base font-medium text-foreground flex-1">
-              {trigger}
-            </Text>
-            <Text className="text-muted-foreground text-lg">+</Text>
+            {trigger}
           </Pressable>
         </AccordionPrimitive.Trigger>
         <AccordionPrimitive.Content>
@@ -80,7 +110,9 @@ export function AccordionItem({
             entering={entering.fadeInDown}
             exiting={exiting.fadeOutUp}
           >
-            <View className="px-4 pb-4">{children}</View>
+            <View className={cn("px-4 pb-4", contentClassName)}>
+              {children}
+            </View>
           </Animated.View>
         </AccordionPrimitive.Content>
       </View>

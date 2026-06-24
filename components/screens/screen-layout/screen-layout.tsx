@@ -11,6 +11,7 @@ import {
   type ScreenLayoutContextValue,
 } from "./screen-layout-context";
 import { useUIStore } from "@/store/ui-store";
+import { duration } from "@/components/ui/animate";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -82,7 +83,7 @@ export function ScreenLayout({
   const targetPaddingLeft = md ? (pinned ? 230 : 72) : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
-    paddingLeftSV.value = withTiming(targetPaddingLeft, { duration: 180 });
+    paddingLeftSV.value = withTiming(targetPaddingLeft, { duration: duration.ui });
   }, [targetPaddingLeft, paddingLeftSV]);
 
   const contentStyle = useAnimatedStyle(() => ({

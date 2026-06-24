@@ -21,6 +21,7 @@ import {
 import { MODULE_SUBJECT } from "@/lib/ability";
 import { useAbilityStore } from "@/store/ability-store";
 import { useUIStore } from "@/store/ui-store";
+import { duration } from "@/components/ui/animate";
 
 // ── Layout constants (exported so _layout.tsx can compute matching padding) ──
 // SIDEBAR_W is the COLLAPSED width — content padding never shifts when the rail
@@ -151,7 +152,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const widthSV = useSharedValue(SIDEBAR_W);
   useEffect(() => {
     widthSV.value = withTiming(expanded ? SIDEBAR_EXPANDED_W : SIDEBAR_W, {
-      duration: 180,
+      duration: duration.ui,
     });
   }, [expanded, widthSV]);
   const railAnimStyle = useAnimatedStyle(() => ({ width: widthSV.value }));
