@@ -33,8 +33,8 @@ export const MOBILE_PILL_H = 60;
 export const SEARCH_SIZE = 56;
 const SIDEBAR_RADIUS = 30;
 const SIDEBAR_RADIUS_EXPANDED = 24;
-const MOBILE_RADIUS = 24;
 const ICON_SIZE = 24;
+const IsAndroid = Platform.OS === "android";
 
 const GROUP_ORDER: ModuleGroup[] = [
   "Clinical",
@@ -236,6 +236,8 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
             glassEffect="regular"
+            activate={!IsAndroid}
+            className="bg-card"
           />
 
           <View style={s.sidebarContent}>
@@ -328,6 +330,8 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
             glassEffect="regular"
+            activate={!IsAndroid}
+            className="bg-card"
           />
           <HapticPressable
             onPress={() => setSearchOpen(true)}
@@ -347,9 +351,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const mobileModules = pinnedModules.slice(0, 4);
 
   return (
-    <View
-      style={[StyleSheet.absoluteFillObject, { pointerEvents: "box-none" }]}
-    >
+    <View style={{ pointerEvents: "box-none" }}>
       <View
         style={[
           s.mobileRow,
@@ -361,10 +363,12 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
           },
         ]}
       >
-        <View style={s.mobilePill}>
+        <View style={s.mobilePill} className="border border-border">
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
+            activate={!IsAndroid}
+            className="bg-card"
           />
           <View style={s.mobileTabRow}>
             {mobileModules.map((id) => (
@@ -403,7 +407,12 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
 
         {/* Search button — sits to the right of the tab pill */}
         <View style={s.searchButton} className="border border-border">
-          <AdaptiveView style={StyleSheet.absoluteFillObject} blurIntensity={80} />
+          <AdaptiveView
+            style={StyleSheet.absoluteFillObject}
+            blurIntensity={80}
+            activate={!IsAndroid}
+            className="bg-card"
+          />
           <HapticPressable
             onPress={() => setSearchOpen(true)}
             style={StyleSheet.absoluteFillObject}
@@ -468,10 +477,10 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  mobilePill: { flex: 1, overflow: "hidden", borderRadius: MOBILE_RADIUS },
+  mobilePill: { flex: 1, overflow: "hidden", borderRadius: SIDEBAR_RADIUS },
   mobileTabRow: {
     flexDirection: "row",
-    paddingVertical: 8,
+    paddingVertical: 4,
     paddingHorizontal: 4,
   },
   mobileTabFlex: { flex: 1 },

@@ -705,12 +705,12 @@ export function CommandMenu({
       style={{ width: "100%" }}
     >
       <Pressable
-        className="flex-1 flex flex-col items-center bg-black/50 justify-start pt-24"
+        className="flex-1 flex flex-col items-center bg-black/50 justify-start pt-24 px-4"
         onPress={close}
       >
         <Pressable
           className={cn(
-            "mx-4 rounded-xl border border-border shadow-lg overflow-hidden max-h-[70%] max-w-5xl w-full",
+            "px-2 rounded-xl border border-border shadow-lg overflow-hidden max-h-[70%] max-w-5xl w-full ",
             isNative ? "transparent" : "bg-card",
             className,
           )}
