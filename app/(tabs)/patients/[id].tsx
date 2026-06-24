@@ -1,7 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { View, Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { ScreenLayout, useScreenLayout } from "@/components/screens/screen-layout";
+import {
+  ScreenLayout,
+  useScreenLayout,
+} from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
 import { PatientHeaderCard } from "@/components/clinic/patient-header-card";
 import { Avatar } from "@/components/clinic/avatar";
@@ -12,7 +15,12 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { useClinicStore, type ClinicalOrder, type VitalsRecord, type ClinicPatient } from "@/store/clinic-store";
+import {
+  useClinicStore,
+  type ClinicalOrder,
+  type VitalsRecord,
+  type ClinicPatient,
+} from "@/store/clinic-store";
 import { formatDate, fullName, ageFromBirthdate } from "@/lib/format";
 
 const TABS = [
@@ -34,11 +42,18 @@ const TABS = [
 /** Compact persistent strip in the hero showing key patient identity facts. */
 function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
   const age = ageFromBirthdate(patient.birthdate);
-  const sexLabel = patient.sex === "male" ? "Male" : patient.sex === "female" ? "Female" : "Other";
+  const sexLabel =
+    patient.sex === "male"
+      ? "Male"
+      : patient.sex === "female"
+        ? "Female"
+        : "Other";
 
   const facts = [
     patient.mrn,
-    patient.birthdate ? `DOB ${formatDate(patient.birthdate)}${age !== null ? ` (${age} yrs)` : ""}` : null,
+    patient.birthdate
+      ? `DOB ${formatDate(patient.birthdate)}${age !== null ? ` (${age} yrs)` : ""}`
+      : null,
     sexLabel,
     patient.phone ?? null,
   ].filter(Boolean) as string[];
@@ -47,7 +62,7 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
     <View className="flex-row items-center gap-3 px-6 pb-2 pt-1">
       <Avatar given={patient.givenName} family={patient.familyName} size={36} />
       <View className="flex-1 min-w-0">
-        <View className="flex-row flex-wrap gap-x-2 gap-y-0.5">
+        <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">
           {facts.map((f, i) => (
             <View key={f} className="flex-row items-center gap-2">
               {i > 0 ? <View className="h-3 w-px bg-border" /> : null}
@@ -61,14 +76,19 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
           ))}
         </View>
         {patient.complaint ? (
-          <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>
+          <Text
+            className="mt-0.5 text-xs text-muted-foreground"
+            numberOfLines={1}
+          >
             {patient.complaint}
           </Text>
         ) : null}
       </View>
       {patient.hasActiveVisit ? (
         <View className="rounded-full bg-success-soft px-2.5 py-1">
-          <Text className="text-[10px] font-semibold text-success">Visit active</Text>
+          <Text className="text-[10px] font-semibold text-success">
+            Visit active
+          </Text>
         </View>
       ) : null}
     </View>
@@ -79,19 +99,26 @@ export default function PatientDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const patient = useClinicStore((s) => s.patients.find((p) => p.id === id));
   const setActions = useChartWorkspace((s) => s.setActions);
+  const { md } = useBreakpoint();
 
   const config: ScreenLayoutConfig = {
     module: "patients",
-    title: patient ? fullName(patient.givenName, patient.familyName) : "Patient",
+    title: patient
+      ? fullName(patient.givenName, patient.familyName)
+      : "Patient",
     headerExtra: patient ? <PatientBioStrip patient={patient} /> : undefined,
-    headerExtraHeight: 60,
-    action: patient ? { label: "Actions", icon: "ellipsis", onPress: () => setActions(true) } : undefined,
+    headerExtraHeight: md ? 60 : 90,
+    action: patient
+      ? { label: "Actions", icon: "ellipsis", onPress: () => setActions(true) }
+      : undefined,
     tabs: TABS,
   };
 
   return (
     <View style={{ flex: 1 }}>
-      <ScreenLayout config={config}>{patient ? <Body /> : <NotFound />}</ScreenLayout>
+      <ScreenLayout config={config}>
+        {patient ? <Body /> : <NotFound />}
+      </ScreenLayout>
       {patient ? <PatientWorkspace patientId={patient.id} /> : null}
     </View>
   );
@@ -101,7 +128,12 @@ function NotFound() {
   return (
     <View className="items-center gap-3 px-4 py-16">
       <Text className="text-sm text-muted-foreground">Patient not found.</Text>
-      <Button variant="outline" size="sm" className="rounded-full px-4" onPress={() => router.back()}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="rounded-full px-4"
+        onPress={() => router.back()}
+      >
         Go back
       </Button>
     </View>
@@ -129,19 +161,37 @@ function Body() {
     case "":
       return <Summary />;
     default:
-      return <EmptyTab label={TABS.find((t) => t.id === activeTab)?.label ?? "Section"} />;
+      return (
+        <EmptyTab
+          label={TABS.find((t) => t.id === activeTab)?.label ?? "Section"}
+        />
+      );
   }
 }
 
 // ── Shared bits ──────────────────────────────────────────────────────────────
 
-function Card({ title, icon, children, action }: { title: string; icon?: string; children: ReactNode; action?: ReactNode }) {
+function Card({
+  title,
+  icon,
+  children,
+  action,
+}: {
+  title: string;
+  icon?: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <View className="gap-3 rounded-2xl border border-border bg-card p-5">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
-          {icon ? <IconSymbol name={icon as any} size={16} color="#7C3AED" /> : null}
-          <Text className="text-base font-semibold text-foreground">{title}</Text>
+          {icon ? (
+            <IconSymbol name={icon as any} size={16} color="#7C3AED" />
+          ) : null}
+          <Text className="text-base font-semibold text-foreground">
+            {title}
+          </Text>
         </View>
         {action}
       </View>
@@ -154,7 +204,9 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
   return (
     <View className="gap-0.5">
       <Text className="text-xs text-muted-foreground">{label}</Text>
-      <Text className="text-sm font-medium text-foreground">{value || "—"}</Text>
+      <Text className="text-sm font-medium text-foreground">
+        {value || "—"}
+      </Text>
     </View>
   );
 }
@@ -164,7 +216,9 @@ function EmptyTab({ label }: { label: string }) {
     <View className="px-3 pt-2">
       <View className="items-center rounded-2xl border border-border bg-card px-4 py-12">
         <Text className="text-sm font-medium text-foreground">{label}</Text>
-        <Text className="mt-1 text-sm text-muted-foreground">No records yet.</Text>
+        <Text className="mt-1 text-sm text-muted-foreground">
+          No records yet.
+        </Text>
       </View>
     </View>
   );
@@ -204,20 +258,31 @@ function Summary() {
             <View className="flex-row flex-wrap gap-x-12 gap-y-3">
               <Detail label="Primary Complaint" value={patient.complaint} />
               <Detail label="Referring Physician" value="None" />
-              <Detail label="Last Visit" value={patient.lastVisit ? formatDate(patient.lastVisit) : "Never"} />
+              <Detail
+                label="Last Visit"
+                value={
+                  patient.lastVisit ? formatDate(patient.lastVisit) : "Never"
+                }
+              />
             </View>
           </Card>
           <Card title="Recent Visits" icon="doc.text">
             {patient.lastVisit ? (
               <View className="gap-2 rounded-xl border border-border p-3">
                 <View className="flex-row items-center justify-between">
-                  <Text className="font-semibold text-foreground">{patient.complaint ?? "Consultation"}</Text>
+                  <Text className="font-semibold text-foreground">
+                    {patient.complaint ?? "Consultation"}
+                  </Text>
                   <StatusPill status="completed" size="sm" />
                 </View>
-                <Text className="text-xs text-muted-foreground">{formatDate(patient.lastVisit)} · Dr. James Wilson</Text>
+                <Text className="text-xs text-muted-foreground">
+                  {formatDate(patient.lastVisit)} · Dr. James Wilson
+                </Text>
               </View>
             ) : (
-              <Text className="text-sm text-muted-foreground">No visits recorded yet.</Text>
+              <Text className="text-sm text-muted-foreground">
+                No visits recorded yet.
+              </Text>
             )}
           </Card>
         </View>
@@ -244,14 +309,34 @@ function bmi(rec: VitalsRecord): string {
   return (w / (h / 100) ** 2).toFixed(1);
 }
 
-function StatBox({ label, value, unit, tone }: { label: string; value?: string; unit?: string; tone?: "danger" | "warning" }) {
-  const box = tone === "danger" ? "border-danger bg-danger-soft" : tone === "warning" ? "border-warning bg-warning-soft" : "border-transparent";
+function StatBox({
+  label,
+  value,
+  unit,
+  tone,
+}: {
+  label: string;
+  value?: string;
+  unit?: string;
+  tone?: "danger" | "warning";
+}) {
+  const box =
+    tone === "danger"
+      ? "border-danger bg-danger-soft"
+      : tone === "warning"
+        ? "border-warning bg-warning-soft"
+        : "border-transparent";
   return (
     <View className={`min-w-24 gap-0.5 rounded-lg border px-3 py-2 ${box}`}>
       <Text className="text-xs text-muted-foreground">{label}</Text>
       <Text className="text-base font-bold text-foreground">
         {value ?? "--"}
-        {value && unit ? <Text className="text-xs font-normal text-muted-foreground"> {unit}</Text> : null}
+        {value && unit ? (
+          <Text className="text-xs font-normal text-muted-foreground">
+            {" "}
+            {unit}
+          </Text>
+        ) : null}
       </Text>
     </View>
   );
@@ -271,7 +356,10 @@ function Vitals() {
   const [open, setOpen] = useState(false);
 
   const list = useMemo(
-    () => records.filter((r) => r.patientId === patient.id).sort((a, b) => b.recordedAt - a.recordedAt),
+    () =>
+      records
+        .filter((r) => r.patientId === patient.id)
+        .sort((a, b) => b.recordedAt - a.recordedAt),
     [records, patient.id],
   );
   const latest = list[0];
@@ -284,7 +372,12 @@ function Vitals() {
         <StatBox label="Heart rate" value={latest?.hr} unit="bpm" />
         <StatBox label="R. rate" value={latest?.rr} unit="/min" />
         <StatBox label="SpO₂" value={latest?.spo2} unit="%" />
-        <StatBox label="Temp" value={latest?.temp} unit="°C" tone={tempTone(latest?.temp)} />
+        <StatBox
+          label="Temp"
+          value={latest?.temp}
+          unit="°C"
+          tone={tempTone(latest?.temp)}
+        />
         <StatBox label="Weight" value={latest?.weight} unit="kg" />
         <StatBox label="BMI" value={latest ? bmi(latest) : undefined} />
       </View>
@@ -299,51 +392,90 @@ function Vitals() {
             className="h-9 min-h-0 rounded-full px-4"
             textClassName="text-sm"
             onPress={() => setOpen(true)}
-            icon={<IconSymbol name="heart.text.square" size={15} color="#7C3AED" />}
+            icon={
+              <IconSymbol name="heart.text.square" size={15} color="#7C3AED" />
+            }
           >
             Record vitals
           </Button>
         }
       >
         {list.length === 0 ? (
-          <Text className="text-sm text-muted-foreground">No vitals recorded.</Text>
+          <Text className="text-sm text-muted-foreground">
+            No vitals recorded.
+          </Text>
         ) : (
           <View>
             <View className="flex-row border-b border-border bg-muted/50 px-1 py-2">
-              {["Date / time", "Temp", "BP", "Pulse", "R. Rate", "SpO₂"].map((h, i) => (
-                <Text key={h} className={`text-xs font-semibold uppercase tracking-wider text-muted-foreground ${i === 0 ? "flex-1" : "w-16"}`}>
-                  {h}
-                </Text>
-              ))}
+              {["Date / time", "Temp", "BP", "Pulse", "R. Rate", "SpO₂"].map(
+                (h, i) => (
+                  <Text
+                    key={h}
+                    className={`text-xs font-semibold uppercase tracking-wider text-muted-foreground ${i === 0 ? "flex-1" : "w-16"}`}
+                  >
+                    {h}
+                  </Text>
+                ),
+              )}
             </View>
             {list.map((r) => (
-              <View key={r.id} className="flex-row items-center border-b border-border px-1 py-2.5">
+              <View
+                key={r.id}
+                className="flex-row items-center border-b border-border px-1 py-2.5"
+              >
                 <Text className="flex-1 text-sm text-foreground">
-                  {formatDate(r.recordedAt ? new Date(r.recordedAt).toISOString() : null)}
+                  {formatDate(
+                    r.recordedAt ? new Date(r.recordedAt).toISOString() : null,
+                  )}
                 </Text>
-                <Text className={`w-16 text-sm ${tempTone(r.temp) === "danger" ? "font-bold text-danger" : "text-foreground"}`}>{r.temp ?? "—"}</Text>
-                <Text className="w-16 text-sm text-foreground">{r.bp ?? "—"}</Text>
-                <Text className="w-16 text-sm text-foreground">{r.hr ?? "—"}</Text>
-                <Text className="w-16 text-sm text-foreground">{r.rr ?? "—"}</Text>
-                <Text className="w-16 text-sm text-foreground">{r.spo2 ?? "—"}</Text>
+                <Text
+                  className={`w-16 text-sm ${tempTone(r.temp) === "danger" ? "font-bold text-danger" : "text-foreground"}`}
+                >
+                  {r.temp ?? "—"}
+                </Text>
+                <Text className="w-16 text-sm text-foreground">
+                  {r.bp ?? "—"}
+                </Text>
+                <Text className="w-16 text-sm text-foreground">
+                  {r.hr ?? "—"}
+                </Text>
+                <Text className="w-16 text-sm text-foreground">
+                  {r.rr ?? "—"}
+                </Text>
+                <Text className="w-16 text-sm text-foreground">
+                  {r.spo2 ?? "—"}
+                </Text>
               </View>
             ))}
           </View>
         )}
       </Card>
 
-      <RecordVitalsModal open={open} onOpenChange={setOpen} patientId={patient.id} />
+      <RecordVitalsModal
+        open={open}
+        onOpenChange={setOpen}
+        patientId={patient.id}
+      />
     </View>
   );
 }
 
 // ── Orders / Medications / Results / Visits ──────────────────────────────────
 
-function Orders({ kinds, empty }: { kinds: ClinicalOrder["kind"][]; empty: string }) {
+function Orders({
+  kinds,
+  empty,
+}: {
+  kinds: ClinicalOrder["kind"][];
+  empty: string;
+}) {
   const patient = usePatient();
   const orders = useClinicStore((s) => s.orders);
   const list = useMemo(
-    () => orders.filter((o) => o.patientId === patient.id && kinds.includes(o.kind)).sort((a, b) => b.createdAt - a.createdAt),
+    () =>
+      orders
+        .filter((o) => o.patientId === patient.id && kinds.includes(o.kind))
+        .sort((a, b) => b.createdAt - a.createdAt),
     [orders, patient.id, kinds],
   );
 
@@ -356,10 +488,20 @@ function Orders({ kinds, empty }: { kinds: ClinicalOrder["kind"][]; empty: strin
           </View>
         ) : (
           list.map((o) => (
-            <View key={o.id} className="flex-row items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <View
+              key={o.id}
+              className="flex-row items-center justify-between gap-3 border-b border-border px-4 py-3"
+            >
               <View className="flex-1 min-w-0">
-                <Text className="font-semibold text-foreground" numberOfLines={1}>{o.name}</Text>
-                <Text className="font-mono text-xs text-muted-foreground">{o.orderNumber}</Text>
+                <Text
+                  className="font-semibold text-foreground"
+                  numberOfLines={1}
+                >
+                  {o.name}
+                </Text>
+                <Text className="font-mono text-xs text-muted-foreground">
+                  {o.orderNumber}
+                </Text>
               </View>
               <StatusPill status={o.status} size="sm" />
             </View>
@@ -374,7 +516,10 @@ function Results() {
   const patient = usePatient();
   const orders = useClinicStore((s) => s.orders);
   const list = useMemo(
-    () => orders.filter((o) => o.patientId === patient.id && o.status === "completed").sort((a, b) => b.createdAt - a.createdAt),
+    () =>
+      orders
+        .filter((o) => o.patientId === patient.id && o.status === "completed")
+        .sort((a, b) => b.createdAt - a.createdAt),
     [orders, patient.id],
   );
 
@@ -383,7 +528,9 @@ function Results() {
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {list.length === 0 ? (
           <View className="items-center px-4 py-10">
-            <Text className="text-sm text-muted-foreground">No results available.</Text>
+            <Text className="text-sm text-muted-foreground">
+              No results available.
+            </Text>
           </View>
         ) : (
           list.map((o) => (
@@ -392,7 +539,9 @@ function Results() {
                 <Text className="font-semibold text-foreground">{o.name}</Text>
                 <StatusPill status="completed" label="Resulted" size="sm" />
               </View>
-              <Text className="text-xs text-muted-foreground">{o.orderNumber} · within normal limits</Text>
+              <Text className="text-xs text-muted-foreground">
+                {o.orderNumber} · within normal limits
+              </Text>
             </View>
           ))
         )}
@@ -408,11 +557,17 @@ function Visits() {
     <View className="gap-3 px-3 pt-2">
       <View className="gap-2 rounded-2xl border border-border bg-card p-4">
         <View className="flex-row items-center justify-between">
-          <Text className="font-semibold text-foreground">{patient.complaint ?? "Consultation"}</Text>
+          <Text className="font-semibold text-foreground">
+            {patient.complaint ?? "Consultation"}
+          </Text>
           <StatusPill status="completed" size="sm" />
         </View>
-        <Text className="text-xs text-muted-foreground">{formatDate(patient.lastVisit)} · Outpatient</Text>
-        <Text className="text-sm text-foreground">Initial assessment completed. Follow-up as needed.</Text>
+        <Text className="text-xs text-muted-foreground">
+          {formatDate(patient.lastVisit)} · Outpatient
+        </Text>
+        <Text className="text-sm text-foreground">
+          Initial assessment completed. Follow-up as needed.
+        </Text>
       </View>
     </View>
   );

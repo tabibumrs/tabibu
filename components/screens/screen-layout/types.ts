@@ -39,7 +39,11 @@ export type TopBarRightSlot =
   | { type: "calendar" }
   | { type: "search"; placeholder?: string; onSearch?: (q: string) => void }
   | { type: "both"; placeholder?: string; onSearch?: (q: string) => void }
-  | { type: "select"; options?: SelectOption[]; onSelect?: (value: string) => void };
+  | {
+      type: "select";
+      options?: SelectOption[];
+      onSelect?: (value: string) => void;
+    };
 
 export interface ScreenLayoutConfig {
   module: ScreenModule;

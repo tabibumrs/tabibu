@@ -38,6 +38,15 @@ export function ScreenHeader({
     opacity: interpolate(progress.value, [0, 0.55], [1, 0]),
   }));
 
+  const extraCollapsibleStyle = useAnimatedStyle(() => ({
+    height: interpolate(
+      progress.value,
+      [0, 1],
+      [config.headerExtraHeight ?? 0, 0],
+    ),
+    opacity: interpolate(progress.value, [0, 0.55], [1, 0]),
+  }));
+
   const hasTabs = (config.tabs?.length ?? 0) > 0;
 
   // Resolve the action icon: explicit config wins, else the module's quick action.
@@ -63,7 +72,11 @@ export function ScreenHeader({
         onSelectChange={onSelectChange}
       />
 
-      {config.headerExtra ?? null}
+      {config.headerExtra ? (
+        <Animated.View style={[styles.collapsible, extraCollapsibleStyle]}>
+          {config.headerExtra}
+        </Animated.View>
+      ) : null}
 
       {(config.summaryCards?.length ?? 0) > 0 ? (
         // overflow:"hidden" as a static style (not in the worklet) so iOS doesn't create

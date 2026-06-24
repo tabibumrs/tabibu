@@ -22,14 +22,21 @@ function Fact({ icon, children }: { icon: string; children: ReactNode }) {
   );
 }
 
-export function PatientHeaderCard({ patient, actions }: PatientHeaderCardProps) {
+export function PatientHeaderCard({
+  patient,
+  actions,
+}: PatientHeaderCardProps) {
   const age = ageFromBirthdate(patient.birthdate);
   const sex = patient.sex.charAt(0).toUpperCase() + patient.sex.slice(1);
 
   return (
     <View className="rounded-2xl border border-border bg-card p-5">
-      <View className="flex-row flex-wrap items-center gap-4">
-        <Avatar given={patient.givenName} family={patient.familyName} size={64} />
+      <View className="flex flex-col md:flex-row flex-wrap items-start md:items-center gap-4">
+        <Avatar
+          given={patient.givenName}
+          family={patient.familyName}
+          size={64}
+        />
 
         <View className="min-w-0 flex-1 gap-1">
           <View className="flex-row flex-wrap items-center gap-2">
@@ -38,18 +45,26 @@ export function PatientHeaderCard({ patient, actions }: PatientHeaderCardProps) 
             </Text>
             <StatusPill status={patient.status} size="sm" />
           </View>
-          <Text className="font-mono text-xs text-muted-foreground">{patient.mrn}</Text>
+          <Text className="font-mono text-xs text-muted-foreground">
+            {patient.mrn}
+          </Text>
 
           <View className="mt-1 flex-row flex-wrap items-center gap-x-4 gap-y-1">
             <Fact icon="calendar">
-              {patient.birthdate ? `${formatDate(patient.birthdate)}${age != null ? ` (${age}y)` : ""}` : "DOB unknown"}
+              {patient.birthdate
+                ? `${formatDate(patient.birthdate)}${age != null ? ` (${age}y)` : ""}`
+                : "DOB unknown"}
             </Fact>
             <Fact icon="person.2.fill">{sex}</Fact>
-            {patient.phone ? <Fact icon="phone.fill">{patient.phone}</Fact> : null}
+            {patient.phone ? (
+              <Fact icon="phone.fill">{patient.phone}</Fact>
+            ) : null}
           </View>
         </View>
 
-        {actions ? <View className="flex-row items-center gap-2">{actions}</View> : null}
+        {actions ? (
+          <View className="flex-row items-center gap-2">{actions}</View>
+        ) : null}
       </View>
     </View>
   );
