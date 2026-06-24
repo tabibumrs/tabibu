@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     height: TAB_STRIP_H,
   },
   content: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     gap: 8,
     alignItems: "center",
   },

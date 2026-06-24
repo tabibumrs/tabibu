@@ -47,7 +47,6 @@ function Body() {
 function ServiceQueue() {
   const queue = useClinicStore((s) => s.queue);
   const patientById = useClinicStore((s) => s.patientById);
-  const advanceStage = useClinicStore((s) => s.advanceStage);
   const enqueue = useClinicStore((s) => s.enqueue);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -64,7 +63,7 @@ function ServiceQueue() {
   );
 
   return (
-    <View className="gap-4 px-3 pt-2">
+    <View className="gap-4 pt-2">
       <View className="flex-row items-center justify-between">
         <Text className="text-sm font-semibold text-foreground">
           Patients in queue ({active.length})

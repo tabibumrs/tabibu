@@ -38,7 +38,9 @@ function CalendarChip() {
   );
 }
 
-const NO_OPTIONS: SelectOption[] = [{ label: "No options available", value: "" }];
+const NO_OPTIONS: SelectOption[] = [
+  { label: "No options available", value: "" },
+];
 
 function SelectChip({
   options,
@@ -111,7 +113,10 @@ export function ScreenTopBar({
           {title}
         </Text>
         {subtitle ? (
-          <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1}>
+          <Text
+            className="mt-0.5 text-sm text-muted-foreground"
+            numberOfLines={1}
+          >
             {subtitle}
           </Text>
         ) : null}
@@ -158,7 +163,11 @@ export function ScreenTopBar({
             className="h-10 rounded-full px-5"
             icon={
               actionIcon ? (
-                <IconSymbol name={actionIcon as any} size={16} color="#ffffff" />
+                <IconSymbol
+                  name={actionIcon as any}
+                  size={16}
+                  color="#ffffff"
+                />
               ) : undefined
             }
           >
@@ -176,7 +185,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     gap: 12,
   },
   left: { flex: 1, minWidth: 0, justifyContent: "center" },

@@ -15,7 +15,7 @@ const DASHBOARD_CONFIG: ScreenLayoutConfig = {
 export default function HomeScreen() {
   return (
     <ScreenLayout config={DASHBOARD_CONFIG}>
-      <View className="gap-2 px-3 pt-2">
+      <View className="gap-2 pt-2">
         <QuickActionGrid />
       </View>
     </ScreenLayout>

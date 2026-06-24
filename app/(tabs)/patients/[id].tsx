@@ -22,6 +22,7 @@ import {
   type ClinicPatient,
 } from "@/store/clinic-store";
 import { formatDate, fullName, ageFromBirthdate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const TABS = [
   { id: "summary", label: "Summary" },
@@ -59,15 +60,25 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
   ].filter(Boolean) as string[];
 
   return (
-    <View className="flex-row items-center gap-3 px-6 pb-2 pt-1">
+    <View
+      className="flex-row items-center gap-3 pb-2 pt-1"
+      style={{ paddingHorizontal: 16 }}
+    >
       <Avatar given={patient.givenName} family={patient.familyName} size={36} />
       <View className="flex-1 min-w-0">
         <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">
           {facts.map((f, i) => (
             <View key={f} className="flex-row items-center gap-2">
-              {i > 0 ? <View className="h-3 w-px bg-border" /> : null}
+              {i > 0 ? (
+                <View className="h-3 w-px bg-border hidden md:block" />
+              ) : null}
               <Text
-                className={`text-xs ${i === 0 ? "font-mono font-semibold text-primary" : "text-muted-foreground"}`}
+                className={cn(
+                  "text-xs",
+                  i === 0
+                    ? "font-mono font-semibold text-primary"
+                    : "text-muted-foreground",
+                )}
                 numberOfLines={1}
               >
                 {f}
@@ -213,7 +224,7 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
 
 function EmptyTab({ label }: { label: string }) {
   return (
-    <View className="px-3 pt-2">
+    <View className=" pt-2">
       <View className="items-center rounded-2xl border border-border bg-card px-4 py-12">
         <Text className="text-sm font-medium text-foreground">{label}</Text>
         <Text className="mt-1 text-sm text-muted-foreground">
@@ -236,7 +247,7 @@ function Summary() {
   const { md } = useBreakpoint();
 
   return (
-    <View className="gap-4 px-3 pt-2">
+    <View className="gap-4  pt-2">
       <PatientHeaderCard
         patient={patient}
         actions={
@@ -327,7 +338,7 @@ function StatBox({
         ? "border-warning bg-warning-soft"
         : "border-transparent";
   return (
-    <View className={`min-w-24 gap-0.5 rounded-lg border px-3 py-2 ${box}`}>
+    <View className={`min-w-24 gap-0.5 rounded-lg border py-2 ${box}`}>
       <Text className="text-xs text-muted-foreground">{label}</Text>
       <Text className="text-base font-bold text-foreground">
         {value ?? "--"}
@@ -365,7 +376,7 @@ function Vitals() {
   const latest = list[0];
 
   return (
-    <View className="gap-4 px-3 pt-2">
+    <View className="gap-4  pt-2">
       {/* Latest strip */}
       <View className="flex-row flex-wrap gap-2 rounded-2xl border border-border bg-card p-4">
         <StatBox label="BP" value={latest?.bp} unit="mmHg" />
@@ -480,7 +491,7 @@ function Orders({
   );
 
   return (
-    <View className="px-3 pt-2">
+    <View className=" pt-2">
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {list.length === 0 ? (
           <View className="items-center px-4 py-10">
@@ -524,7 +535,7 @@ function Results() {
   );
 
   return (
-    <View className="px-3 pt-2">
+    <View className=" pt-2">
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {list.length === 0 ? (
           <View className="items-center px-4 py-10">
@@ -554,7 +565,7 @@ function Visits() {
   const patient = usePatient();
   if (!patient.lastVisit) return <EmptyTab label="Visits" />;
   return (
-    <View className="gap-3 px-3 pt-2">
+    <View className="gap-3  pt-2">
       <View className="gap-2 rounded-2xl border border-border bg-card p-4">
         <View className="flex-row items-center justify-between">
           <Text className="font-semibold text-foreground">

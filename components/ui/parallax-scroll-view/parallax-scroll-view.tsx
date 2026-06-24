@@ -16,6 +16,7 @@ import {
   ParallaxScrollViewContext,
   type ParallaxScrollViewContextValue,
 } from "./context";
+import { useBreakpoint } from "@/hooks/use-breakpoint";
 
 const DEFAULT_expandedHeight = 250;
 const DEFAULT_COLLAPSED_HEIGHT = 80;
@@ -54,6 +55,7 @@ export default function ParallaxScrollView({
   const colorScheme = useColorScheme() ?? "light";
 
   const scrollY = useSharedValue(0);
+  const { md } = useBreakpoint();
 
   const collapseRange = expandedHeight - collapsedHeight;
 
@@ -111,6 +113,29 @@ export default function ParallaxScrollView({
     isSticky: sticky,
   };
 
+  const styles = StyleSheet.create({
+    stickyContainer: {
+      flex: 1,
+    },
+    stickyHeader: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      overflow: "hidden",
+      zIndex: 10,
+    },
+    header: {
+      overflow: "hidden",
+    },
+    content: {
+      flex: 1,
+      padding: md ? 32 : 16,
+      gap: 16,
+      overflow: "hidden",
+    },
+  });
+
   if (sticky) {
     return (
       <ParallaxScrollViewContext.Provider value={contextValue}>
@@ -162,26 +187,3 @@ export default function ParallaxScrollView({
     </ParallaxScrollViewContext.Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  stickyContainer: {
-    flex: 1,
-  },
-  stickyHeader: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    overflow: "hidden",
-    zIndex: 10,
-  },
-  header: {
-    overflow: "hidden",
-  },
-  content: {
-    flex: 1,
-    padding: 32,
-    gap: 16,
-    overflow: "hidden",
-  },
-});

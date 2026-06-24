@@ -78,7 +78,7 @@ function Body({
   );
 
   return (
-    <View className="gap-4 px-3 pt-2">
+    <View className="gap-4 pt-2">
       <View className="flex-row items-center justify-between gap-3">
         <FilterPills
           options={options}

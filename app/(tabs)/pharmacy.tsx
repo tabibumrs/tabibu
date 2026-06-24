@@ -2,7 +2,10 @@ import { useMemo, useState } from "react";
 import { View, Text } from "react-native";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { FilterPills, type FilterPillOption } from "@/components/ui/filter-pills";
+import {
+  FilterPills,
+  type FilterPillOption,
+} from "@/components/ui/filter-pills";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { OrderAccordion } from "@/components/clinic/order-accordion";
@@ -18,7 +21,11 @@ export default function PharmacyScreen() {
     module: "pharmacy",
     title: "Pharmacy",
     subtitle: "Dispensing queue",
-    action: { label: "New Rx", icon: "pills", onPress: () => setPickerOpen(true) },
+    action: {
+      label: "New Rx",
+      icon: "pills",
+      onPress: () => setPickerOpen(true),
+    },
   };
 
   return (
@@ -28,7 +35,13 @@ export default function PharmacyScreen() {
   );
 }
 
-function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpen: (v: boolean) => void }) {
+function Body({
+  pickerOpen,
+  setPickerOpen,
+}: {
+  pickerOpen: boolean;
+  setPickerOpen: (v: boolean) => void;
+}) {
   const orders = useClinicStore((s) => s.orders);
   const patientById = useClinicStore((s) => s.patientById);
   const advanceOrder = useClinicStore((s) => s.advanceOrder);
@@ -41,12 +54,15 @@ function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpe
     [orders],
   );
 
-  const counts = useMemo(() => ({
-    ordered: drugOrders.filter((o) => o.status === "ordered").length,
-    in_progress: drugOrders.filter((o) => o.status === "in_progress").length,
-    completed: drugOrders.filter((o) => o.status === "completed").length,
-    cancelled: drugOrders.filter((o) => o.status === "cancelled").length,
-  }), [drugOrders]);
+  const counts = useMemo(
+    () => ({
+      ordered: drugOrders.filter((o) => o.status === "ordered").length,
+      in_progress: drugOrders.filter((o) => o.status === "in_progress").length,
+      completed: drugOrders.filter((o) => o.status === "completed").length,
+      cancelled: drugOrders.filter((o) => o.status === "cancelled").length,
+    }),
+    [drugOrders],
+  );
 
   const options: FilterPillOption[] = [
     { label: "Queued", value: "ordered", count: counts.ordered },
@@ -56,20 +72,29 @@ function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpe
   ];
 
   const list = useMemo(
-    () => drugOrders.filter((o) => o.status === filter).sort((a, b) => a.createdAt - b.createdAt),
+    () =>
+      drugOrders
+        .filter((o) => o.status === filter)
+        .sort((a, b) => a.createdAt - b.createdAt),
     [drugOrders, filter],
   );
 
   return (
-    <View className="gap-4 px-3 pt-2">
+    <View className="gap-4 pt-2">
       <View className="flex-row items-center justify-between gap-3">
-        <FilterPills options={options} value={filter} onChange={(v) => setFilter(v as PharmacyFilter)} />
+        <FilterPills
+          options={options}
+          value={filter}
+          onChange={(v) => setFilter(v as PharmacyFilter)}
+        />
       </View>
 
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {list.length === 0 ? (
           <View className="items-center px-4 py-10">
-            <Text className="text-sm text-muted-foreground">Nothing in this view.</Text>
+            <Text className="text-sm text-muted-foreground">
+              Nothing in this view.
+            </Text>
           </View>
         ) : (
           list.map((o) => (
@@ -87,7 +112,9 @@ function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpe
       <PatientPicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        onSelect={(patientId) => addOrder(patientId, "drug", "Amoxicillin 500mg — 1 cap TDS")}
+        onSelect={(patientId) =>
+          addOrder(patientId, "drug", "Amoxicillin 500mg — 1 cap TDS")
+        }
       />
     </View>
   );

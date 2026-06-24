@@ -13,7 +13,7 @@ import {
 } from "./screen-layout-context";
 
 // Derived from SummaryCard: padding(28) + header(24) + 2×gap(6) + value(28) + footer(16) = 108
-const CARD_H = 120;
+const CARD_H = 124;
 const CARD_GAP = 12;
 const CARDS_PADDING = 16;
 const HEADER_TOP_EXTRA = 10;
@@ -105,7 +105,7 @@ export function ScreenLayout({
           style={{
             flex: 1,
             paddingLeft: md ? 72 : 0,
-            paddingBottom: md ? 0 : 80,
+            paddingBottom: md ? 0 : 92,
           }}
         >
           {children}
