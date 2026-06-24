@@ -11,7 +11,8 @@ export default function TabLayout() {
     <>
       <Tabs tabBar={() => null} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="patients" />
+        <Tabs.Screen name="patients/index" />
+        <Tabs.Screen name="patients/[id]" options={{ href: null }} />
         <Tabs.Screen name="triage" />
         <Tabs.Screen name="clinical-operations" />
         <Tabs.Screen name="pharmacy" />

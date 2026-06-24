@@ -38,11 +38,15 @@ export function FilterPills({
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="always"
       contentContainerStyle={{ alignItems: "center", gap: 8, paddingRight: 8 }}
-      className={cn("flex-grow-0", className)}
+      className={cn("grow-0", className)}
     >
       {showFilterIcon ? (
         <View className="h-9 w-9 items-center justify-center rounded-full border border-border bg-card">
-          <IconSymbol name="line.3.horizontal.decrease" size={16} color="#71717a" />
+          <IconSymbol
+            name="line.3.horizontal.decrease"
+            size={16}
+            color="#71717a"
+          />
         </View>
       ) : null}
 
@@ -71,7 +75,9 @@ export function FilterPills({
               <Text
                 className={cn(
                   "text-xs font-semibold",
-                  active ? "text-primary-foreground/80" : "text-muted-foreground",
+                  active
+                    ? "text-primary-foreground/80"
+                    : "text-muted-foreground",
                 )}
               >
                 {opt.count}

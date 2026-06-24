@@ -30,6 +30,7 @@ import { Grid } from "../grid";
 import { AdaptiveView } from "../adaptive-view";
 
 export interface CommandItem {
+  id?: number;
   label: string;
   value: string;
   icon?: React.ReactNode;
@@ -237,17 +238,20 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
     >
       <Pressable
         className={cn(
-          "px-3 py-1.5 rounded-full h-max",
+          "px-3 py-1.5 rounded-full h-max relative overflow-hidden",
           !activeGroup ? "bg-primary" : "bg-transparent",
         )}
         onPress={() => onGroupChange(null)}
       >
-        <Text
-          className={cn(
-            "text-xs font-semibold",
-            !activeGroup ? "text-primary-foreground" : "text-foreground",
-          )}
-        >
+        <AdaptiveView
+          style={StyleSheet.absoluteFillObject}
+          blurIntensity={80}
+          glassEffect="regular"
+          activate={isIOS}
+          className={cn(!activeGroup ? "bg-primary" : "bg-transparent")}
+          opacity={1}
+        />
+        <Text className="text-xs font-semibold text-primary-foreground">
           All
         </Text>
       </Pressable>
@@ -265,17 +269,12 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
             blurIntensity={80}
             glassEffect="regular"
             activate={isIOS}
-            className="bg-card"
+            className={cn(
+              activeGroup === group ? "bg-primary" : "bg-transparent",
+            )}
             opacity={1}
           />
-          <Text
-            className={cn(
-              "text-xs font-semibold",
-              activeGroup === group
-                ? "text-primary-foreground"
-                : "text-foreground",
-            )}
-          >
+          <Text className="text-xs font-semibold text-primary-foreground">
             {group}
           </Text>
         </Pressable>
@@ -580,7 +579,7 @@ export function CommandMenu({
     : { flex: 1 };
 
   const Results = (
-    <View className="transparent relative rounded-2xl overflow-hidden">
+    <View className="transparent relative rounded-2xl overflow-hidden max-h-125">
       <AdaptiveView
         style={StyleSheet.absoluteFillObject}
         blurIntensity={80}

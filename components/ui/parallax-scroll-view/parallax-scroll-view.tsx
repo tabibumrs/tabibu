@@ -124,6 +124,7 @@ export default function ParallaxScrollView({
       right: 0,
       overflow: "hidden",
       zIndex: 10,
+      paddingHorizontal: md ? 32 : 16,
     },
     header: {
       overflow: "hidden",

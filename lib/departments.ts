@@ -2,7 +2,7 @@
  * Department view presets — which modules a department pins by default.
  *
  * Different departments start with different rails (design.md §5.2). A user's
- * stars (store/workspace-store.ts) override/extend the preset, but this is the
+ * stars (store/ui-store.ts) override/extend the preset, but this is the
  * sensible out-of-the-box rail for each role. Keys mirror `departments.code`
  * from the schema so this can later be hydrated from the backend.
  *

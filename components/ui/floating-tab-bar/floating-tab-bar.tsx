@@ -20,7 +20,8 @@ import {
 } from "@/lib/modules";
 import { MODULE_SUBJECT } from "@/lib/ability";
 import { useAbilityStore } from "@/store/ability-store";
-import { useWorkspaceStore } from "@/store/workspace-store";
+import { useUIStore } from "@/store/ui-store";
+import { useSearchStore } from "@/store/search-store";
 
 // ── Layout constants (exported so _layout.tsx can compute matching padding) ──
 // SIDEBAR_W is the COLLAPSED width — content padding never shifts when the rail
@@ -139,11 +140,13 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const c = navColors(dark);
 
   const ability = useAbilityStore((st) => st.ability);
-  const starred = useWorkspaceStore((st) => st.starred);
-  const toggleStar = useWorkspaceStore((st) => st.toggleStar);
+  const starred = useUIStore((s) => s.starred);
+  const toggleStar = useUIStore((s) => s.toggleStar);
 
   const [hovered, setHovered] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const pinned = useUIStore((s) => s.sidebarPinned);
+  const toggleSidebarPinned = useUIStore((s) => s.toggleSidebarPinned);
+  const setSearchOpen = useSearchStore((s) => s.setOpen);
   const expanded = md && (hovered || pinned);
 
   const widthSV = useSharedValue(SIDEBAR_W);
@@ -238,7 +241,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
           <View style={s.sidebarContent}>
             {/* Pin toggle — keeps the rail expanded on touch / by preference */}
             <Pressable
-              onPress={() => setPinned((p) => !p)}
+              onPress={toggleSidebarPinned}
               accessibilityRole="button"
               accessibilityLabel={pinned ? "Collapse menu" : "Expand menu"}
               style={[s.row, s.pinRow]}
@@ -309,6 +312,33 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
             )}
           </View>
         </Animated.View>
+
+        {/* Search button — sits below the sidebar pill */}
+        <View
+          style={[
+            s.absoluteSearchButton,
+            {
+              left: PILL_MARGIN + insets.left,
+              bottom: insets.bottom + PILL_MARGIN,
+            },
+          ]}
+          className="border border-border"
+        >
+          <AdaptiveView
+            style={StyleSheet.absoluteFillObject}
+            blurIntensity={80}
+            glassEffect="regular"
+          />
+          <HapticPressable
+            onPress={() => setSearchOpen(true)}
+            style={StyleSheet.absoluteFillObject}
+            accessibilityRole="button"
+            accessibilityLabel="Search"
+            className="items-center justify-center"
+          >
+            <IconSymbol name="magnifyingglass" size={20} color={c.labelMuted} />
+          </HapticPressable>
+        </View>
       </View>
     );
   }
@@ -317,11 +347,13 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const mobileModules = pinnedModules.slice(0, 4);
 
   return (
-    <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
+    <View
+      style={[StyleSheet.absoluteFillObject, { pointerEvents: "box-none" }]}
+    >
       <View
-        pointerEvents="box-none"
         style={[
           s.mobileRow,
+          { pointerEvents: "box-none" },
           {
             bottom: insets.bottom + PILL_MARGIN,
             left: PILL_MARGIN + insets.left,
@@ -367,6 +399,20 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
               </HapticPressable>
             )}
           </View>
+        </View>
+
+        {/* Search button — sits to the right of the tab pill */}
+        <View style={s.searchButton} className="border border-border">
+          <AdaptiveView style={StyleSheet.absoluteFillObject} blurIntensity={80} />
+          <HapticPressable
+            onPress={() => setSearchOpen(true)}
+            style={StyleSheet.absoluteFillObject}
+            accessibilityRole="button"
+            accessibilityLabel="Search"
+            className="items-center justify-center"
+          >
+            <IconSymbol name="magnifyingglass" size={22} color={c.labelMuted} />
+          </HapticPressable>
         </View>
       </View>
     </View>

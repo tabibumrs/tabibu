@@ -1,4 +1,4 @@
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, ViewStyle } from "react-native";
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -19,6 +19,7 @@ interface ScreenHeaderProps {
   onTabChange: (id: string) => void;
   onSearchChange?: (q: string) => void;
   onSelectChange?: (value: string) => void;
+  style?: ViewStyle;
 }
 
 export function ScreenHeader({
@@ -28,6 +29,7 @@ export function ScreenHeader({
   onTabChange,
   onSearchChange,
   onSelectChange,
+  style,
 }: ScreenHeaderProps) {
   const { progress } = useParallaxScrollView();
   const { md } = useBreakpoint();
@@ -56,11 +58,8 @@ export function ScreenHeader({
   return (
     // No overflow:"hidden" here — the stickyHeader parent already clips externally.
     // Removing it prevents the tab-strip indicator from being cut off at the bottom edge.
-    <View
-      style={[
-        styles.container,
-        { paddingLeft: md ? 72 : 0, paddingTop: insets.top + 10 },
-      ]}
+    <Animated.View
+      style={[styles.container, { paddingTop: insets.top + 10 }, style]}
     >
       <ScreenTopBar
         title={config.title}
@@ -95,7 +94,7 @@ export function ScreenHeader({
           onTabChange={onTabChange}
         />
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

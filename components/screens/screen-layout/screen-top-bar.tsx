@@ -4,9 +4,6 @@ import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { Button } from "@/components/ui/button/button";
 import { Select } from "@/components/ui/select";
 import type { SelectOption } from "@/components/ui/select";
-import { AppLauncher } from "@/components/ui/app-launcher";
-import { useSearchStore } from "@/store/search-store";
-import { Pressable } from "react-native";
 import type { ScreenActionConfig, TopBarRightSlot } from "./types";
 
 // Taller bar to fit a title + subtitle stack (design.md §3).
@@ -123,14 +120,6 @@ export function ScreenTopBar({
       </View>
 
       <View style={styles.right}>
-        <Pressable
-          onPress={() => useSearchStore.getState().setOpen(true)}
-          className="h-10 w-10 items-center justify-center rounded-full border border-border bg-card active:bg-accent"
-        >
-          <IconSymbol name="magnifyingglass" size={16} color="#9ca3af" />
-        </Pressable>
-        <AppLauncher />
-
         {topBarRight?.type === "calendar" ? (
           <CalendarChip />
         ) : topBarRight?.type === "search" ? (

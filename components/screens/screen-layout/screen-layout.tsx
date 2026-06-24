@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { useState, useEffect, type ReactNode } from "react";
 import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { ScreenHeader } from "./screen-header";
@@ -11,6 +10,12 @@ import {
   ScreenLayoutContext,
   type ScreenLayoutContextValue,
 } from "./screen-layout-context";
+import { useUIStore } from "@/store/ui-store";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 // Derived from SummaryCard: padding(28) + header(24) + 2×gap(6) + value(28) + footer(16) = 108
 const CARD_H = 124;
@@ -41,6 +46,7 @@ export function ScreenLayout({
       : "",
   );
   const insets = useSafeAreaInsets();
+  const pinned = useUIStore((s) => s.sidebarPinned);
 
   const activeTab = controlledTab ?? internalTab;
   const onTabChange = controlledOnTabChange ?? setInternalTab;
@@ -73,6 +79,16 @@ export function ScreenLayout({
     dark: "#0A0A0B",
   };
 
+  const targetPaddingLeft = md ? (pinned ? 230 : 72) : 0;
+  const paddingLeftSV = useSharedValue(targetPaddingLeft);
+  useEffect(() => {
+    paddingLeftSV.value = withTiming(targetPaddingLeft, { duration: 180 });
+  }, [targetPaddingLeft, paddingLeftSV]);
+
+  const contentStyle = useAnimatedStyle(() => ({
+    paddingLeft: paddingLeftSV.value,
+  }));
+
   const ctx: ScreenLayoutContextValue = {
     activeTab,
     onTabChange,
@@ -98,18 +114,15 @@ export function ScreenLayout({
             onTabChange={onTabChange}
             onSearchChange={setSearchQuery}
             onSelectChange={setSelectedOption}
+            style={contentStyle}
           />
         }
       >
-        <View
-          style={{
-            flex: 1,
-            paddingLeft: md ? 72 : 0,
-            paddingBottom: md ? 0 : 92,
-          }}
+        <Animated.View
+          style={[{ flex: 1, paddingBottom: md ? 0 : 92 }, contentStyle]}
         >
           {children}
-        </View>
+        </Animated.View>
       </ParallaxScrollView>
     </ScreenLayoutContext.Provider>
   );
