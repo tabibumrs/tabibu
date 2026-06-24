@@ -17,12 +17,23 @@ interface WorkspacePanelProps {
   footer?: ReactNode;
 }
 
-export function WorkspacePanel({ open, onClose, title, children, footer }: WorkspacePanelProps) {
+export function WorkspacePanel({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}: WorkspacePanelProps) {
   const insets = useSafeAreaInsets();
   const { md } = useBreakpoint();
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={open}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <View className="flex-1 flex-row bg-black/30">
         <Pressable className="flex-1" onPress={onClose} />
         <View
@@ -31,7 +42,9 @@ export function WorkspacePanel({ open, onClose, title, children, footer }: Works
         >
           {/* Header */}
           <View className="flex-row items-center gap-2 border-b border-border bg-muted px-4 py-3">
-            <Text className="flex-1 text-base font-bold text-foreground">{title}</Text>
+            <Text className="flex-1 text-base font-bold text-foreground">
+              {title}
+            </Text>
             <Pressable
               onPress={onClose}
               hitSlop={8}

@@ -82,7 +82,7 @@ export interface CommandMenuProps extends React.ComponentPropsWithoutRef<
 }
 
 const isNative = Platform.OS !== "web";
-const HAIRLINE = 0.5;
+const isIOS = Platform.OS === "ios";
 
 // ── Module-level sub-components ────────────────────────────────────────────
 // Defined outside CommandMenu so their type identity is stable across renders.
@@ -151,7 +151,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
           style={StyleSheet.absoluteFillObject}
           blurIntensity={80}
           glassEffect="regular"
-          activate={isNative}
+          activate={isIOS}
           className="bg-card"
           opacity={1}
         />
@@ -191,6 +191,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
+            activate={isIOS}
             glassEffect="regular"
           />
           <IconSymbol
@@ -237,7 +238,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
       <Pressable
         className={cn(
           "px-3 py-1.5 rounded-full h-max",
-          !activeGroup ? "bg-primary" : "bg-muted",
+          !activeGroup ? "bg-primary" : "bg-transparent",
         )}
         onPress={() => onGroupChange(null)}
       >
@@ -263,7 +264,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
             glassEffect="regular"
-            activate={isNative}
+            activate={isIOS}
             className="bg-card"
             opacity={1}
           />
@@ -578,96 +579,77 @@ export function CommandMenu({
     ? { maxHeight: Math.max(120, availableHeight) }
     : { flex: 1 };
 
-  const Results = isLoading ? (
-    <View
-      style={{ height: 80, alignItems: "center", justifyContent: "center" }}
-      className={cn(
-        "transparent relative rounded-2xl overflow-hidden",
-        isNative && "border border-border",
-      )}
-    >
+  const Results = (
+    <View className="transparent relative rounded-2xl overflow-hidden">
       <AdaptiveView
         style={StyleSheet.absoluteFillObject}
         blurIntensity={80}
         glassEffect="regular"
-        activate={isNative}
+        activate={isIOS}
         className="bg-card"
         opacity={1}
       />
-      <ActivityIndicator size="small" color={dark ? "#a1a1aa" : "#71717a"} />
-    </View>
-  ) : filtered.length === 0 ? (
-    <View
-      style={{ height: 80, alignItems: "center", justifyContent: "center" }}
-      className="transparent relative rounded-2xl overflow-hidden"
-    >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        glassEffect="regular"
-        activate={isNative}
-        className="bg-card"
-        opacity={1}
-      />
-      <Text className="text-sm text-muted-foreground">{emptyText}</Text>
-    </View>
-  ) : layout === "grid" ? (
-    <ScrollView
-      keyboardShouldPersistTaps="always"
-      style={resultsStyle}
-      className="transparent relative rounded-2xl"
-      onLayout={handleResultsLayout}
-    >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        glassEffect="regular"
-        activate={isNative}
-        className="bg-card"
-        opacity={1}
-      />
-      {sections.map((section) => (
-        <React.Fragment key={section.title}>
-          <SectionHeaderRow title={section.title} showHeader={!activeGroup} />
-          <Grid
-            data={section.data}
-            columns={autoColumns}
-            gap={2}
-            keyExtractor={(item) => item.value}
-            renderItem={({ item }) =>
-              renderItem ? (
-                renderItem(item, () => handleSelect(item))
-              ) : (
-                <GridItemCard
-                  item={item}
-                  onSelect={() => handleSelect(item)}
-                  showGroup={!activeGroup}
-                />
-              )
-            }
-            scrollEnabled={false}
-            contentContainerStyle={{ padding: 8 }}
+      {isLoading ? (
+        <View
+          style={{ height: 80, alignItems: "center", justifyContent: "center" }}
+        >
+          <ActivityIndicator
+            size="small"
+            color={dark ? "#a1a1aa" : "#71717a"}
           />
-        </React.Fragment>
-      ))}
-    </ScrollView>
-  ) : (
-    <SectionList
-      sections={sections}
-      keyExtractor={(item) => item.value}
-      keyboardShouldPersistTaps="always"
-      style={resultsStyle}
-      className="transparent relative rounded-2xl"
-      renderSectionHeader={renderSectionHeader}
-      renderItem={renderListItem}
-      stickySectionHeadersEnabled={false}
-    >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        glassEffect="regular"
-      />
-    </SectionList>
+        </View>
+      ) : filtered.length === 0 ? (
+        <View
+          style={{ height: 80, alignItems: "center", justifyContent: "center" }}
+        >
+          <Text className="text-sm text-muted-foreground">{emptyText}</Text>
+        </View>
+      ) : layout === "grid" ? (
+        <ScrollView
+          keyboardShouldPersistTaps="always"
+          style={resultsStyle}
+          onLayout={handleResultsLayout}
+        >
+          {sections.map((section) => (
+            <React.Fragment key={section.title}>
+              <SectionHeaderRow
+                title={section.title}
+                showHeader={!activeGroup}
+              />
+              <Grid
+                data={section.data}
+                columns={autoColumns}
+                gap={2}
+                keyExtractor={(item) => item.value}
+                renderItem={({ item }) =>
+                  renderItem ? (
+                    renderItem(item, () => handleSelect(item))
+                  ) : (
+                    <GridItemCard
+                      item={item}
+                      onSelect={() => handleSelect(item)}
+                      showGroup={!activeGroup}
+                    />
+                  )
+                }
+                scrollEnabled={false}
+                contentContainerStyle={{ padding: 8 }}
+              />
+            </React.Fragment>
+          ))}
+        </ScrollView>
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={(item) => item.value}
+          keyboardShouldPersistTaps="always"
+          style={resultsStyle}
+          renderSectionHeader={renderSectionHeader}
+          renderItem={renderListItem}
+          stickySectionHeadersEnabled={false}
+        />
+      )}
+    </View>
   );
 
   // ── Native: bottom-sheet, input below results ─────────────────────────────

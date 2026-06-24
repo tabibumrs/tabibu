@@ -14,7 +14,10 @@ interface AvatarProps {
 export function Avatar({ given, family, size = 40, className }: AvatarProps) {
   return (
     <View
-      className={cn("items-center justify-center rounded-full bg-muted", className)}
+      className={cn(
+        "items-center justify-center rounded-full bg-muted",
+        className,
+      )}
       style={{ width: size, height: size, borderRadius: size / 2 }}
     >
       <Text

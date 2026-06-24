@@ -2,9 +2,10 @@ import { useMemo, useState } from "react";
 import { View, Text } from "react-native";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { FilterPills, type FilterPillOption } from "@/components/ui/filter-pills";
-import { Button } from "@/components/ui/button";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import {
+  FilterPills,
+  type FilterPillOption,
+} from "@/components/ui/filter-pills";
 import { OrderAccordion } from "@/components/clinic/order-accordion";
 import { PatientPicker } from "@/components/clinic/patient-picker";
 import { useClinicStore, type OrderStatus } from "@/store/clinic-store";
@@ -18,7 +19,11 @@ export default function LaboratoryScreen() {
     module: "laboratory",
     title: "Laboratory",
     subtitle: "Test worklist",
-    action: { label: "Order test", icon: "testtube.2", onPress: () => setPickerOpen(true) },
+    action: {
+      label: "Order test",
+      icon: "testtube.2",
+      onPress: () => setPickerOpen(true),
+    },
   };
 
   return (
@@ -28,7 +33,13 @@ export default function LaboratoryScreen() {
   );
 }
 
-function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpen: (v: boolean) => void }) {
+function Body({
+  pickerOpen,
+  setPickerOpen,
+}: {
+  pickerOpen: boolean;
+  setPickerOpen: (v: boolean) => void;
+}) {
   const orders = useClinicStore((s) => s.orders);
   const patientById = useClinicStore((s) => s.patientById);
   const advanceOrder = useClinicStore((s) => s.advanceOrder);
@@ -41,12 +52,15 @@ function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpe
     [orders],
   );
 
-  const counts = useMemo(() => ({
-    ordered: labOrders.filter((o) => o.status === "ordered").length,
-    in_progress: labOrders.filter((o) => o.status === "in_progress").length,
-    cancelled: labOrders.filter((o) => o.status === "cancelled").length,
-    completed: labOrders.filter((o) => o.status === "completed").length,
-  }), [labOrders]);
+  const counts = useMemo(
+    () => ({
+      ordered: labOrders.filter((o) => o.status === "ordered").length,
+      in_progress: labOrders.filter((o) => o.status === "in_progress").length,
+      cancelled: labOrders.filter((o) => o.status === "cancelled").length,
+      completed: labOrders.filter((o) => o.status === "completed").length,
+    }),
+    [labOrders],
+  );
 
   const options: FilterPillOption[] = [
     { label: "Ordered", value: "ordered", count: counts.ordered },
@@ -56,20 +70,29 @@ function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpe
   ];
 
   const list = useMemo(
-    () => labOrders.filter((o) => o.status === (filter as OrderStatus)).sort((a, b) => a.createdAt - b.createdAt),
+    () =>
+      labOrders
+        .filter((o) => o.status === (filter as OrderStatus))
+        .sort((a, b) => a.createdAt - b.createdAt),
     [labOrders, filter],
   );
 
   return (
     <View className="gap-4 px-3 pt-2">
       <View className="flex-row items-center justify-between gap-3">
-        <FilterPills options={options} value={filter} onChange={(v) => setFilter(v as LabFilter)} />
+        <FilterPills
+          options={options}
+          value={filter}
+          onChange={(v) => setFilter(v as LabFilter)}
+        />
       </View>
 
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {list.length === 0 ? (
           <View className="items-center px-4 py-10">
-            <Text className="text-sm text-muted-foreground">No tests in this view.</Text>
+            <Text className="text-sm text-muted-foreground">
+              No tests in this view.
+            </Text>
           </View>
         ) : (
           list.map((o) => (
@@ -87,7 +110,9 @@ function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpe
       <PatientPicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        onSelect={(patientId) => addOrder(patientId, "lab", "Complete blood count")}
+        onSelect={(patientId) =>
+          addOrder(patientId, "lab", "Complete blood count")
+        }
       />
     </View>
   );

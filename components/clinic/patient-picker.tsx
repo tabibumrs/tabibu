@@ -1,5 +1,8 @@
 import React, { useMemo } from "react";
-import { CommandMenu, type CommandItem } from "@/components/ui/command-menu/command-menu";
+import {
+  CommandMenu,
+  type CommandItem,
+} from "@/components/ui/command-menu/command-menu";
 import { useClinicStore } from "@/store/clinic-store";
 import { listName } from "@/lib/format";
 
@@ -15,7 +18,12 @@ interface PatientPickerProps {
   excludeIds?: string[];
 }
 
-export function PatientPicker({ open, onOpenChange, onSelect, excludeIds = [] }: PatientPickerProps) {
+export function PatientPicker({
+  open,
+  onOpenChange,
+  onSelect,
+  excludeIds = [],
+}: PatientPickerProps) {
   const patients = useClinicStore((s) => s.patients);
 
   const items: CommandItem[] = useMemo(

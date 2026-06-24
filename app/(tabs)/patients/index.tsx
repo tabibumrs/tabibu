@@ -1,9 +1,15 @@
 import { useMemo, useState } from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
-import { ScreenLayout, useScreenLayout } from "@/components/screens/screen-layout";
+import {
+  ScreenLayout,
+  useScreenLayout,
+} from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { FilterPills, type FilterPillOption } from "@/components/ui/filter-pills";
+import {
+  FilterPills,
+  type FilterPillOption,
+} from "@/components/ui/filter-pills";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { PatientRow } from "@/components/clinic/patient-row";
@@ -46,10 +52,16 @@ function ServiceQueue() {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const active = useMemo(
-    () => [...queue].filter((e) => e.stage !== "completed").sort((a, b) => a.createdAt - b.createdAt),
+    () =>
+      [...queue]
+        .filter((e) => e.stage !== "completed")
+        .sort((a, b) => a.createdAt - b.createdAt),
     [queue],
   );
-  const activePatientIds = useMemo(() => active.map((e) => e.patientId), [active]);
+  const activePatientIds = useMemo(
+    () => active.map((e) => e.patientId),
+    [active],
+  );
 
   return (
     <View className="gap-4 px-3 pt-2">
@@ -63,7 +75,9 @@ function ServiceQueue() {
           onPress={() => setPickerOpen(true)}
           className="h-9 min-h-0 rounded-full px-4"
           textClassName="text-sm"
-          icon={<IconSymbol name="person.badge.plus" size={15} color="#7C3AED" />}
+          icon={
+            <IconSymbol name="person.badge.plus" size={15} color="#7C3AED" />
+          }
         >
           Add to queue
         </Button>
@@ -72,7 +86,9 @@ function ServiceQueue() {
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {active.length === 0 ? (
           <View className="items-center px-4 py-10">
-            <Text className="text-sm text-muted-foreground">Queue is empty.</Text>
+            <Text className="text-sm text-muted-foreground">
+              Queue is empty.
+            </Text>
           </View>
         ) : (
           active.map((entry) => (
@@ -80,7 +96,7 @@ function ServiceQueue() {
               key={entry.id}
               entry={entry}
               patient={patientById(entry.patientId)}
-              onAdvance={() => advanceStage(entry.id)}
+              // onAdvance={() => advanceStage(entry.id)}
               onPressPatient={() => router.push(`/patients/${entry.patientId}`)}
             />
           ))
@@ -121,24 +137,41 @@ function Registry() {
   ];
 
   const filtered = useMemo(
-    () => (filter === "all" ? patients : patients.filter((p) => p.status === filter)),
+    () =>
+      filter === "all" ? patients : patients.filter((p) => p.status === filter),
     [patients, filter],
   );
 
   return (
     <View className="gap-4 px-3 pt-2">
-      <FilterPills options={options} value={filter} onChange={(v) => setFilter(v as FilterValue)} />
+      <FilterPills
+        options={options}
+        value={filter}
+        onChange={(v) => setFilter(v as FilterValue)}
+      />
 
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {md ? (
           <View className="flex-row items-center gap-3 border-b border-border bg-muted px-4 py-2.5">
-            <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">ID</Text>
+            <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              ID
+            </Text>
             <Text className="w-9" />
-            <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Patient</Text>
-            <Text className="w-28 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Age / Gender</Text>
-            <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Contact</Text>
-            <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Visit</Text>
-            <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</Text>
+            <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Patient
+            </Text>
+            <Text className="w-28 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Age / Gender
+            </Text>
+            <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Contact
+            </Text>
+            <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Last Visit
+            </Text>
+            <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Status
+            </Text>
           </View>
         ) : null}
 

@@ -12,7 +12,11 @@ interface VisitNotePanelProps {
   patientId: string;
 }
 
-export function VisitNotePanel({ open, onClose, patientId }: VisitNotePanelProps) {
+export function VisitNotePanel({
+  open,
+  onClose,
+  patientId,
+}: VisitNotePanelProps) {
   const addVisitNote = useClinicStore((s) => s.addVisitNote);
   const [values, setValues] = useState<FormValues>({});
 
@@ -38,10 +42,21 @@ export function VisitNotePanel({ open, onClose, patientId }: VisitNotePanelProps
       title="Visit Note"
       footer={
         <View className="flex-row items-center justify-end gap-3 px-4 py-3">
-          <Button variant="ghost" size="sm" onPress={close} className="h-10 min-h-0 rounded-full px-5" textClassName="text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={close}
+            className="h-10 min-h-0 rounded-full px-5"
+            textClassName="text-sm"
+          >
             Cancel
           </Button>
-          <Button size="sm" onPress={signAndClose} className="h-10 min-h-0 rounded-full px-6" textClassName="text-sm">
+          <Button
+            size="sm"
+            onPress={signAndClose}
+            className="h-10 min-h-0 rounded-full px-6"
+            textClassName="text-sm"
+          >
             Sign and close
           </Button>
         </View>

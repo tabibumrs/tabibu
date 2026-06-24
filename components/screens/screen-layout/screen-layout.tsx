@@ -101,7 +101,13 @@ export function ScreenLayout({
           />
         }
       >
-        <View style={{ flex: 1, paddingLeft: md ? 72 : 0, height: 1200 }}>
+        <View
+          style={{
+            flex: 1,
+            paddingLeft: md ? 72 : 0,
+            paddingBottom: md ? 0 : 80,
+          }}
+        >
           {children}
         </View>
       </ParallaxScrollView>
