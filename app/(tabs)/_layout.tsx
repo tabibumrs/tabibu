@@ -1,10 +1,11 @@
-import { useState } from "react";
 import { Tabs } from "expo-router";
 import { SearchModal } from "@/components/search";
 import { FloatingTabBar } from "@/components/ui/floating-tab-bar";
+import { useSearchStore } from "@/store/search-store";
 
 export default function TabLayout() {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpen = useSearchStore((s) => s.open);
+  const setSearchOpen = useSearchStore((s) => s.setOpen);
 
   return (
     <>
@@ -21,7 +22,7 @@ export default function TabLayout() {
         <Tabs.Screen name="search" options={{ href: null }} />
       </Tabs>
 
-      <FloatingTabBar onSearchPress={() => setSearchOpen(true)} />
+      <FloatingTabBar />
       <SearchModal open={searchOpen} onOpenChange={setSearchOpen} />
     </>
   );

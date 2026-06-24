@@ -1,18 +1,23 @@
 import { useState } from "react";
-import { View, TextInput, Pressable, StyleSheet } from "react-native";
-import { ThemedText } from "@/components/ui/themed-text/themed-text";
+import { View, Text, TextInput, StyleSheet } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { Button } from "@/components/ui/button/button";
-import { useThemeColor } from "@/hooks/use-theme-color";
 import { Select } from "@/components/ui/select";
 import type { SelectOption } from "@/components/ui/select";
+import { AppLauncher } from "@/components/ui/app-launcher";
+import { useSearchStore } from "@/store/search-store";
+import { Pressable } from "react-native";
 import type { ScreenActionConfig, TopBarRightSlot } from "./types";
 
-export const TOP_BAR_H = 56;
+// Taller bar to fit a title + subtitle stack (design.md §3).
+export const TOP_BAR_H = 78;
 
 interface ScreenTopBarProps {
   title: string;
+  subtitle?: string;
   action?: ScreenActionConfig;
+  /** Resolved SF Symbol for the action's leading icon. */
+  actionIcon?: string;
   topBarRight?: TopBarRightSlot;
   /** Called on every keystroke in the search input; updates the ScreenLayout context. */
   onSearchChange?: (q: string) => void;
@@ -21,25 +26,19 @@ interface ScreenTopBarProps {
 }
 
 function CalendarChip() {
-  const textColor = useThemeColor({}, "text");
-  const today = new Date();
-  const label = today.toLocaleDateString("en-US", {
+  const label = new Date().toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
   return (
-    <View style={styles.calendarChip}>
-      <IconSymbol name="calendar" size={16} color={textColor} />
-      <ThemedText type="default" style={styles.calendarText}>
-        {label}
-      </ThemedText>
+    <View className="h-10 flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5">
+      <IconSymbol name="calendar" size={15} color="#71717a" />
+      <Text className="text-sm font-medium text-foreground">{label}</Text>
     </View>
   );
 }
 
-const NO_OPTIONS: SelectOption[] = [
-  { label: "No options available", value: "" },
-];
+const NO_OPTIONS: SelectOption[] = [{ label: "No options available", value: "" }];
 
 function SelectChip({
   options,
@@ -64,7 +63,7 @@ function SelectChip({
       options={resolved}
       value={value}
       onValueChange={handleChange}
-      className="min-w-30 max-w-40 h-9"
+      className="h-10 min-w-30 max-w-40 rounded-full"
     />
   );
 }
@@ -78,15 +77,12 @@ function SearchInput({
   onSearch?: (q: string) => void;
   onSearchChange?: (q: string) => void;
 }) {
-  const textColor = useThemeColor({}, "text");
-  const borderColor = useThemeColor({}, "border" as any);
   return (
-    <View
-      style={[styles.searchPill, { borderColor: borderColor ?? "#e5e7eb" }]}
-    >
-      <IconSymbol name="magnifyingglass" size={14} color="#9ca3af" />
+    <View className="h-10 min-w-40 max-w-64 flex-1 flex-row items-center gap-2 rounded-full border border-border bg-card px-3.5">
+      <IconSymbol name="magnifyingglass" size={15} color="#9ca3af" />
       <TextInput
-        style={[styles.searchInput, { color: textColor }]}
+        className="flex-1 text-sm text-foreground"
+        style={styles.searchInput}
         placeholder={placeholder ?? "Search…"}
         placeholderTextColor="#9ca3af"
         onChangeText={(q) => {
@@ -101,39 +97,34 @@ function SearchInput({
 
 export function ScreenTopBar({
   title,
+  subtitle,
   action,
+  actionIcon,
   topBarRight,
   onSearchChange,
   onSelectChange,
 }: ScreenTopBarProps) {
-  const [starred, setStarred] = useState(false);
-  const textColor = useThemeColor({}, "text");
-
   return (
     <View style={styles.bar}>
       <View style={styles.left}>
-        <ThemedText
-          type="defaultSemiBold"
-          style={styles.title}
-          numberOfLines={1}
-        >
+        <Text className="text-2xl font-bold text-foreground" numberOfLines={1}>
           {title}
-        </ThemedText>
-        <Pressable onPress={() => setStarred((v) => !v)} hitSlop={8}>
-          <IconSymbol
-            name={starred ? "star.fill" : "star"}
-            size={18}
-            color={starred ? "#f59e0b" : textColor}
-          />
-        </Pressable>
+        </Text>
+        {subtitle ? (
+          <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.right}>
-        {action ? (
-          <Button size="sm" onPress={action.onPress}>
-            {action.label}
-          </Button>
-        ) : null}
+        <Pressable
+          onPress={() => useSearchStore.getState().setOpen(true)}
+          className="h-10 w-10 items-center justify-center rounded-full border border-border bg-card active:bg-accent"
+        >
+          <IconSymbol name="magnifyingglass" size={16} color="#9ca3af" />
+        </Pressable>
+        <AppLauncher />
 
         {topBarRight?.type === "calendar" ? (
           <CalendarChip />
@@ -159,6 +150,21 @@ export function ScreenTopBar({
             onSelectChange={onSelectChange}
           />
         ) : null}
+
+        {action ? (
+          <Button
+            size="md"
+            onPress={action.onPress}
+            className="h-10 rounded-full px-5"
+            icon={
+              actionIcon ? (
+                <IconSymbol name={actionIcon as any} size={16} color="#ffffff" />
+              ) : undefined
+            }
+          >
+            {action.label}
+          </Button>
+        ) : null}
       </View>
     </View>
   );
@@ -166,58 +172,14 @@ export function ScreenTopBar({
 
 const styles = StyleSheet.create({
   bar: {
-    height: TOP_BAR_H,
+    minHeight: TOP_BAR_H,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 24,
     gap: 12,
   },
-  left: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    fontSize: 18,
-    flexShrink: 1,
-  },
-  right: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flexShrink: 0,
-  },
-  calendarChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: "rgba(0,0,0,0.08)",
-  },
-  calendarText: {
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  searchPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    minWidth: 120,
-    maxWidth: 200,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    padding: 0,
-    margin: 0,
-  },
+  left: { flex: 1, minWidth: 0, justifyContent: "center" },
+  right: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
+  searchInput: { padding: 0, margin: 0 },
 });

@@ -73,11 +73,15 @@ export function SummaryCard({ card }: SummaryCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
+    padding: 16,
     gap: 6,
     flex: 1,
+    shadowColor: "#000",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   header: {
     flexDirection: "row",

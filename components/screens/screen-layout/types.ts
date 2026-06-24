@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ImageSourcePropType } from "react-native";
 import type { SelectOption } from "@/components/ui/select";
 // ScreenModule is derived from the central registry — not defined here.
@@ -23,6 +24,8 @@ export interface ScreenTabConfig {
 export interface ScreenActionConfig {
   label: string;
   onPress: () => void;
+  /** SF Symbol for the leading icon. Defaults to the module's quick-action icon. */
+  icon?: string;
 }
 
 /**
@@ -41,6 +44,8 @@ export type TopBarRightSlot =
 export interface ScreenLayoutConfig {
   module: ScreenModule;
   title: string;
+  /** One-line description under the title (e.g. "Manage and search patient records"). */
+  subtitle?: string;
   /** Background image behind the header. Defaults to partial-react-logo.png. */
   headerImage?: ImageSourcePropType;
   /** expo-image blurRadius applied to headerImage. @default 20 */
@@ -51,6 +56,14 @@ export interface ScreenLayoutConfig {
   action?: ScreenActionConfig;
   /** Optional right-side utility — calendar, search, both, or absent. */
   topBarRight?: TopBarRightSlot;
+  /**
+   * Optional sticky content rendered between the top bar and the collapsible
+   * cards area (e.g. a patient bio strip on the chart screen). Not animated —
+   * stays visible even when the hero collapses.
+   */
+  headerExtra?: ReactNode;
+  /** Explicit height of headerExtra to ensure the expanded hero container does not clip it. */
+  headerExtraHeight?: number;
   summaryCards?: SummaryCardConfig[];
   tabs?: ScreenTabConfig[];
 }

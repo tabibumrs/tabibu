@@ -1,5 +1,4 @@
 import { View, StyleSheet } from "react-native";
-import { Image } from "expo-image";
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -11,8 +10,7 @@ import { ScreenTabStrip } from "./screen-tab-strip";
 import type { ScreenLayoutConfig } from "./types";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const DEFAULT_HEADER_IMAGE = require("@/assets/images/partial-react-logo.png");
+import { MODULES } from "@/lib/modules";
 
 interface ScreenHeaderProps {
   config: ScreenLayoutConfig;
@@ -42,6 +40,10 @@ export function ScreenHeader({
 
   const hasTabs = (config.tabs?.length ?? 0) > 0;
 
+  // Resolve the action icon: explicit config wins, else the module's quick action.
+  const actionIcon =
+    config.action?.icon ?? MODULES[config.module].quickAction?.sfSymbol;
+
   return (
     // No overflow:"hidden" here — the stickyHeader parent already clips externally.
     // Removing it prevents the tab-strip indicator from being cut off at the bottom edge.
@@ -51,20 +53,17 @@ export function ScreenHeader({
         { paddingLeft: md ? 72 : 0, paddingTop: insets.top + 10 },
       ]}
     >
-      <Image
-        source={config.headerImage ?? DEFAULT_HEADER_IMAGE}
-        style={StyleSheet.absoluteFillObject}
-        blurRadius={config.headerBlur ?? 20}
-        contentFit="cover"
-      />
-
       <ScreenTopBar
         title={config.title}
+        subtitle={config.subtitle}
         action={config.action}
+        actionIcon={actionIcon}
         topBarRight={config.topBarRight}
         onSearchChange={onSearchChange}
         onSelectChange={onSelectChange}
       />
+
+      {config.headerExtra ?? null}
 
       {(config.summaryCards?.length ?? 0) > 0 ? (
         // overflow:"hidden" as a static style (not in the worklet) so iOS doesn't create

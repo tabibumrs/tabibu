@@ -1,66 +1,61 @@
-import { View, StyleSheet } from "react-native";
-import { ThemedText } from "@/components/ui/themed-text/themed-text";
-import { ScreenLayout } from "@/components/screens/screen-layout";
+import { useMemo } from "react";
+import { View, Text } from "react-native";
+import { router } from "expo-router";
+import { ScreenLayout, useScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
+import { QueueRow } from "@/components/clinic/queue-row";
+import { useClinicStore, type Stage } from "@/store/clinic-store";
 
-const CLINICAL_OPS_CONFIG: ScreenLayoutConfig = {
+const CONFIG: ScreenLayoutConfig = {
   module: "clinical-operations",
-  title: "Clinical Ops",
-  action: { label: "Schedule", onPress: () => {} },
-  topBarRight: { type: "calendar" },
-  summaryCards: [
-    {
-      id: "today",
-      title: "Today's Procedures",
-      value: "14",
-      subtitle: "Scheduled",
-      change: 2,
-    },
-    {
-      id: "progress",
-      title: "In Progress",
-      value: "3",
-      subtitle: "Ongoing",
-      change: 0,
-    },
-    {
-      id: "completed",
-      title: "Completed",
-      value: "8",
-      subtitle: "Today",
-      change: 14,
-    },
-    {
-      id: "upcoming",
-      title: "Upcoming",
-      value: "6",
-      subtitle: "Next 2 hrs",
-      change: -1,
-    },
-  ],
+  title: "Consultations",
+  subtitle: "Patients ready to be seen",
   tabs: [
-    { id: "today", label: "Today" },
-    { id: "week", label: "This Week" },
-    { id: "or1", label: "OR 1" },
-    { id: "or2", label: "OR 2" },
-    { id: "recovery", label: "Recovery" },
+    { id: "ready_for_consult", label: "Ready" },
+    { id: "in_consult", label: "In Consultation" },
+    { id: "completed", label: "Completed" },
   ],
 };
 
 export default function ClinicalOperationsScreen() {
   return (
-    <ScreenLayout config={CLINICAL_OPS_CONFIG}>
-      <View style={styles.placeholder}>
-        <ThemedText type="subtitle">Procedure Schedule</ThemedText>
-        <ThemedText type="default" style={styles.sub}>
-          Operating room bookings and procedure timelines will appear here.
-        </ThemedText>
-      </View>
+    <ScreenLayout config={CONFIG}>
+      <Body />
     </ScreenLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  placeholder: { gap: 6, paddingTop: 8 },
-  sub: { color: "#6b7280" },
-});
+function Body() {
+  const { activeTab } = useScreenLayout();
+  const queue = useClinicStore((s) => s.queue);
+  const patientById = useClinicStore((s) => s.patientById);
+  const advanceStage = useClinicStore((s) => s.advanceStage);
+
+  const stage = (activeTab || "ready_for_consult") as Stage;
+  const list = useMemo(
+    () => queue.filter((e) => e.stage === stage).sort((a, b) => a.createdAt - b.createdAt),
+    [queue, stage],
+  );
+
+  return (
+    <View className="gap-4 px-3 pt-2">
+      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        {list.length === 0 ? (
+          <View className="items-center px-4 py-10">
+            <Text className="text-sm text-muted-foreground">No patients in this stage.</Text>
+          </View>
+        ) : (
+          list.map((entry) => (
+            <QueueRow
+              key={entry.id}
+              entry={entry}
+              patient={patientById(entry.patientId)}
+              onActionPress={() => advanceStage(entry.id)}
+              onPressPatient={() => router.push(`/patients/${entry.patientId}`)}
+            />
+          ))
+        )}
+      </View>
+    </View>
+  );
+}

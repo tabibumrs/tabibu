@@ -1,84 +1,116 @@
-import React, { useCallback, useMemo } from "react";
-import { View, Pressable, StyleSheet } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { AdaptiveView } from "@/components/ui/adaptive-view";
 import { HapticPressable } from "../haptic-pressable";
-
-// ── Tab configuration ────────────────────────────────────────────────────────
-
-const MAIN_TABS = [
-  { name: "index", label: "Dashboard", sfSymbol: "square.grid.2x2.fill" },
-  { name: "patients", label: "Patients", sfSymbol: "person.2.fill" },
-  { name: "triage", label: "Triage", sfSymbol: "waveform.path.ecg" },
-  {
-    name: "clinical-operations",
-    label: "Clinical Operations",
-    sfSymbol: "cross.case.fill",
-  },
-  { name: "pharmacy", label: "Pharmacy", sfSymbol: "pills.fill" },
-  { name: "laboratory", label: "Laboratory", sfSymbol: "testtube.2" },
-  { name: "reports", label: "Reports", sfSymbol: "chart.xyaxis.line" },
-] as const;
-
-const SETTINGS_TAB = {
-  name: "settings",
-  label: "Settings",
-  sfSymbol: "gearshape.fill",
-} as const;
-
-// First 4 main tabs + settings = 5 tabs on mobile
-const MOBILE_TABS = [...MAIN_TABS.slice(0, 4), SETTINGS_TAB] as const;
+import {
+  MODULE_REGISTRY,
+  MODULE_IDS,
+  type ScreenModule,
+  type ModuleGroup,
+} from "@/lib/modules";
+import { MODULE_SUBJECT } from "@/lib/ability";
+import { useAbilityStore } from "@/store/ability-store";
+import { useWorkspaceStore } from "@/store/workspace-store";
 
 // ── Layout constants (exported so _layout.tsx can compute matching padding) ──
-
+// SIDEBAR_W is the COLLAPSED width — content padding never shifts when the rail
+// expands, because the rail floats above the content.
 export const PILL_MARGIN = 12;
 export const SIDEBAR_W = 60;
-export const MOBILE_PILL_H = 60; // icon 24 + button padding 20 + row padding 16
+export const SIDEBAR_EXPANDED_W = 236;
+export const MOBILE_PILL_H = 60;
 export const SEARCH_SIZE = 56;
 const SIDEBAR_RADIUS = 30;
+const SIDEBAR_RADIUS_EXPANDED = 24;
 const MOBILE_RADIUS = 24;
 const ICON_SIZE = 24;
 
-// ── TabButton ────────────────────────────────────────────────────────────────
+const GROUP_ORDER: ModuleGroup[] = ["Clinical", "Diagnostics", "Insights", "System"];
+const isWeb = Platform.OS === "web";
 
-type TabConfig = (typeof MAIN_TABS)[number] | typeof SETTINGS_TAB;
+// ── Color helpers ────────────────────────────────────────────────────────────
 
-interface TabButtonProps {
-  tab: TabConfig;
-  active: boolean;
-  onPress: () => void;
-  dark: boolean;
-  style?: object;
+function navColors(dark: boolean) {
+  return {
+    active: dark ? "#A78BFA" : "#7C3AED", // brand violet
+    inactive: dark ? "#6b7280" : "#9ca3af",
+    label: dark ? "#e5e7eb" : "#374151",
+    labelMuted: dark ? "#9ca3af" : "#6b7280",
+  };
 }
 
-const TabButton = React.memo(function TabButton({
-  tab,
+// ── Rail row (expanded): icon + label + star toggle ──────────────────────────
+
+interface RailRowProps {
+  module: ScreenModule;
+  active: boolean;
+  expanded: boolean;
+  starred: boolean;
+  canStar: boolean;
+  onPress: () => void;
+  onToggleStar: () => void;
+  dark: boolean;
+}
+
+const RailRow = React.memo(function RailRow({
+  module,
   active,
+  expanded,
+  starred,
+  canStar,
   onPress,
+  onToggleStar,
   dark,
-  style,
-}: TabButtonProps) {
-  const color = active
-    ? dark
-      ? "#ffffff"
-      : "#111111"
-    : dark
-      ? "#6b7280"
-      : "#9ca3af";
+}: RailRowProps) {
+  const c = navColors(dark);
+  const entry = MODULE_REGISTRY[module];
 
   return (
     <HapticPressable
       onPress={onPress}
-      style={[s.tabButton, style]}
       accessibilityRole="button"
-      accessibilityLabel={tab.label}
+      accessibilityLabel={entry.label}
       accessibilityState={{ selected: active }}
+      style={[s.row, active && s.rowActive]}
     >
-      <IconSymbol name={tab.sfSymbol as any} size={ICON_SIZE} color={color} />
+      <View style={s.iconSlot}>
+        <IconSymbol name={entry.sfSymbol as any} size={ICON_SIZE} color={active ? c.active : c.inactive} />
+      </View>
+      {expanded && (
+        <>
+          <Text
+            numberOfLines={1}
+            style={[s.rowLabel, { color: active ? c.active : c.label }]}
+          >
+            {entry.label}
+          </Text>
+          {canStar && (
+            <Pressable
+              onPress={onToggleStar}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={starred ? `Unpin ${entry.label}` : `Pin ${entry.label}`}
+              style={s.starBtn}
+            >
+              <IconSymbol
+                name={starred ? "star.fill" : "star"}
+                size={15}
+                color={starred ? "#7C3AED" : c.labelMuted}
+              />
+            </Pressable>
+          )}
+        </>
+      )}
     </HapticPressable>
   );
 });
@@ -86,31 +118,78 @@ const TabButton = React.memo(function TabButton({
 // ── FloatingTabBar ────────────────────────────────────────────────────────────
 
 export interface FloatingTabBarProps {
-  onSearchPress: () => void;
 }
 
-export function FloatingTabBar({ onSearchPress }: FloatingTabBarProps) {
+export function FloatingTabBar({}: FloatingTabBarProps) {
   const { md } = useBreakpoint();
   const dark = useColorScheme() === "dark";
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const c = navColors(dark);
+
+  const ability = useAbilityStore((st) => st.ability);
+  const starred = useWorkspaceStore((st) => st.starred);
+  const toggleStar = useWorkspaceStore((st) => st.toggleStar);
+
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const expanded = md && (hovered || pinned);
+
+  const widthSV = useSharedValue(SIDEBAR_W);
+  useEffect(() => {
+    widthSV.value = withTiming(expanded ? SIDEBAR_EXPANDED_W : SIDEBAR_W, {
+      duration: 180,
+    });
+  }, [expanded, widthSV]);
+  const railAnimStyle = useAnimatedStyle(() => ({ width: widthSV.value }));
+
+  // Web hover drives expansion. Pointer props aren't in the RN View types, so
+  // pass them through an any-typed object. Native ignores these (uses the pin).
+  const hoverProps: any = isWeb
+    ? { onPointerEnter: () => setHovered(true), onPointerLeave: () => setHovered(false) }
+    : {};
 
   const activeTab = useMemo(() => {
     if (pathname === "/" || pathname === "/index") return "index";
-    // Handle nested routes: /patients/123 → "patients"
     return pathname.split("/")[1] ?? "index";
   }, [pathname]);
 
+  // Modules this user is allowed to view (CASL), in registry order.
+  const accessible = useMemo(
+    () => MODULE_IDS.filter((id) => ability.can("view", MODULE_SUBJECT[id])),
+    [ability],
+  );
+
+  // Collapsed rail = dashboard + the user's starred modules (settings is pinned
+  // separately at the bottom). Expanded rail = the full accessible catalog so
+  // the user can manage stars in place.
+  const pinnedModules = useMemo(
+    () =>
+      accessible.filter(
+        (id) => id !== "settings" && (id === "dashboard" || starred.includes(id)),
+      ),
+    [accessible, starred],
+  );
+
+  const grouped = useMemo(() => {
+    const main = accessible.filter((id) => id !== "settings");
+    return GROUP_ORDER.map((group) => ({
+      group,
+      modules: main.filter((id) => MODULE_REGISTRY[id].group === group),
+    })).filter((g) => g.modules.length > 0);
+  }, [accessible]);
+
   const navigate = useCallback(
-    (name: string) => {
-      if (name === "index") {
-        router.navigate("/");
-      } else {
-        router.navigate(`/${name}` as any);
-      }
+    (id: ScreenModule) => {
+      router.navigate((id === "dashboard" ? "/" : `/${id}`) as any);
     },
     [router],
+  );
+
+  const isActive = useCallback(
+    (id: ScreenModule) => (id === "dashboard" ? activeTab === "index" : activeTab === id),
+    [activeTab],
   );
 
   const searchColor = dark ? "#ffffff" : "#111111";
@@ -118,82 +197,100 @@ export function FloatingTabBar({ onSearchPress }: FloatingTabBarProps) {
   // ── Sidebar (md+) ──────────────────────────────────────────────────────────
   if (md) {
     return (
-      <View
-        style={[s.mainContainer, StyleSheet.absoluteFillObject]}
-        pointerEvents="box-none"
-      >
-        {/* Main sidebar pill: 7 tabs at top, settings at bottom */}
-        <View
-          pointerEvents="box-none"
+      <View style={[s.mainContainer, StyleSheet.absoluteFillObject]} pointerEvents="box-none">
+        <Animated.View
+          // Web pointer events drive hover-to-expand; native uses the pin toggle.
+          {...hoverProps}
           style={[
             s.sidebarPill,
+            railAnimStyle,
             {
               left: PILL_MARGIN + insets.left,
               top: insets.top + PILL_MARGIN,
-              // Leave room below for the search button
               bottom: insets.bottom + SEARCH_SIZE + PILL_MARGIN * 2,
-              width: SIDEBAR_W,
+              borderRadius: expanded ? SIDEBAR_RADIUS_EXPANDED : SIDEBAR_RADIUS,
             },
           ]}
           className="border border-border"
         >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            glassEffect="regular"
-          />
-          <View style={s.sidebarContent}>
-            <View>
-              {MAIN_TABS.map((tab) => (
-                <TabButton
-                  key={tab.name}
-                  tab={tab}
-                  active={activeTab === tab.name}
-                  onPress={() => navigate(tab.name)}
-                  dark={dark}
-                />
-              ))}
-            </View>
-            {/* Settings justified to the bottom */}
-            <TabButton
-              tab={SETTINGS_TAB}
-              active={activeTab === "settings"}
-              onPress={() => navigate("settings")}
-              dark={dark}
-            />
-          </View>
-        </View>
+          <AdaptiveView style={StyleSheet.absoluteFillObject} blurIntensity={80} glassEffect="regular" />
 
-        {/* Search circle below sidebar */}
-        <HapticPressable
-          onPress={onSearchPress}
-          style={[
-            s.absoluteSearchButton,
-            {
-              left: PILL_MARGIN + insets.left,
-              bottom: insets.bottom + PILL_MARGIN,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Search"
-          className="border border-border"
-        >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            glassEffect="regular"
-          />
-          <IconSymbol
-            name="magnifyingglass"
-            size={ICON_SIZE}
-            color={searchColor}
-          />
-        </HapticPressable>
+          <View style={s.sidebarContent}>
+            {/* Pin toggle — keeps the rail expanded on touch / by preference */}
+            <Pressable
+              onPress={() => setPinned((p) => !p)}
+              accessibilityRole="button"
+              accessibilityLabel={pinned ? "Collapse menu" : "Expand menu"}
+              style={[s.row, s.pinRow]}
+            >
+              <View style={s.iconSlot}>
+                <IconSymbol
+                  name={pinned ? "chevron.left" : "line.3.horizontal"}
+                  size={20}
+                  color={c.labelMuted}
+                />
+              </View>
+              {expanded && <Text style={[s.rowLabel, { color: c.labelMuted }]}>Tabibu</Text>}
+            </Pressable>
+
+            <View style={s.scrollArea}>
+              {expanded
+                ? grouped.map(({ group, modules }) => (
+                    <View key={group} style={s.group}>
+                      <Text style={[s.groupLabel, { color: c.labelMuted }]}>{group}</Text>
+                      {modules.map((id) => (
+                        <RailRow
+                          key={id}
+                          module={id}
+                          active={isActive(id)}
+                          expanded
+                          starred={starred.includes(id)}
+                          canStar={id !== "dashboard"}
+                          onPress={() => navigate(id)}
+                          onToggleStar={() => toggleStar(id)}
+                          dark={dark}
+                        />
+                      ))}
+                    </View>
+                  ))
+                : pinnedModules.map((id) => (
+                    <RailRow
+                      key={id}
+                      module={id}
+                      active={isActive(id)}
+                      expanded={false}
+                      starred
+                      canStar={false}
+                      onPress={() => navigate(id)}
+                      onToggleStar={() => toggleStar(id)}
+                      dark={dark}
+                    />
+                  ))}
+            </View>
+
+            {/* Settings pinned to the bottom */}
+            {accessible.includes("settings") && (
+              <RailRow
+                module="settings"
+                active={isActive("settings")}
+                expanded={expanded}
+                starred={false}
+                canStar={false}
+                onPress={() => navigate("settings")}
+                onToggleStar={() => {}}
+                dark={dark}
+              />
+            )}
+          </View>
+        </Animated.View>
+
       </View>
     );
   }
 
   // ── Mobile bottom bar ──────────────────────────────────────────────────────
+  const mobileModules = pinnedModules.slice(0, 4);
+
   return (
     <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
       <View
@@ -207,43 +304,42 @@ export function FloatingTabBar({ onSearchPress }: FloatingTabBarProps) {
           },
         ]}
       >
-        {/* Main pill */}
         <View style={s.mobilePill}>
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-          />
+          <AdaptiveView style={StyleSheet.absoluteFillObject} blurIntensity={80} />
           <View style={s.mobileTabRow}>
-            {MOBILE_TABS.map((tab) => (
-              <TabButton
-                key={tab.name}
-                tab={tab}
-                active={activeTab === tab.name}
-                onPress={() => navigate(tab.name)}
-                dark={dark}
-                style={s.mobileTabFlex}
-              />
+            {mobileModules.map((id) => (
+              <HapticPressable
+                key={id}
+                onPress={() => navigate(id)}
+                style={[s.tabButton, s.mobileTabFlex]}
+                accessibilityRole="button"
+                accessibilityLabel={MODULE_REGISTRY[id].label}
+                accessibilityState={{ selected: isActive(id) }}
+              >
+                <IconSymbol
+                  name={MODULE_REGISTRY[id].sfSymbol as any}
+                  size={ICON_SIZE}
+                  color={isActive(id) ? c.active : c.inactive}
+                />
+              </HapticPressable>
             ))}
+            {accessible.includes("settings") && (
+              <HapticPressable
+                onPress={() => navigate("settings")}
+                style={[s.tabButton, s.mobileTabFlex]}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                accessibilityState={{ selected: isActive("settings") }}
+              >
+                <IconSymbol
+                  name={MODULE_REGISTRY.settings.sfSymbol as any}
+                  size={ICON_SIZE}
+                  color={isActive("settings") ? c.active : c.inactive}
+                />
+              </HapticPressable>
+            )}
           </View>
         </View>
-
-        {/* Search circle */}
-        <HapticPressable
-          onPress={onSearchPress}
-          style={s.searchButton}
-          accessibilityRole="button"
-          accessibilityLabel="Search"
-        >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-          />
-          <IconSymbol
-            name="magnifyingglass"
-            size={ICON_SIZE}
-            color={searchColor}
-          />
-        </HapticPressable>
       </View>
     </View>
   );
@@ -252,44 +348,37 @@ export function FloatingTabBar({ onSearchPress }: FloatingTabBarProps) {
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    position: "relative",
+  mainContainer: { flex: 1, position: "relative" },
+  sidebarPill: { position: "absolute", overflow: "hidden" },
+  sidebarContent: { flex: 1, paddingVertical: 8, justifyContent: "space-between" },
+  scrollArea: { flex: 1, gap: 2 },
+  group: { marginBottom: 6 },
+  groupLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 2,
   },
-  tabButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 10,
-  },
-  sidebarPill: {
-    position: "absolute",
-    overflow: "hidden",
-    borderRadius: SIDEBAR_RADIUS,
-  },
-  sidebarContent: {
-    flex: 1,
-    paddingVertical: 8,
-    justifyContent: "space-between",
-  },
-  mobileRow: {
-    position: "absolute",
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    marginHorizontal: 6,
+    borderRadius: 14,
+    minHeight: 44,
   },
-  mobilePill: {
-    flex: 1,
-    overflow: "hidden",
-    borderRadius: MOBILE_RADIUS,
-  },
-  mobileTabRow: {
-    flexDirection: "row",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  mobileTabFlex: {
-    flex: 1,
-  },
+  rowActive: { backgroundColor: "rgba(124,58,237,0.10)" },
+  pinRow: { marginBottom: 4 },
+  iconSlot: { width: SIDEBAR_W - 12, alignItems: "center", justifyContent: "center" },
+  rowLabel: { flex: 1, fontSize: 14, fontWeight: "600" },
+  starBtn: { paddingHorizontal: 10, height: 44, alignItems: "center", justifyContent: "center" },
+  tabButton: { alignItems: "center", justifyContent: "center", padding: 10 },
+  mobileRow: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 8 },
+  mobilePill: { flex: 1, overflow: "hidden", borderRadius: MOBILE_RADIUS },
+  mobileTabRow: { flexDirection: "row", paddingVertical: 8, paddingHorizontal: 4 },
+  mobileTabFlex: { flex: 1 },
   searchButton: {
     position: "relative",
     width: SEARCH_SIZE,

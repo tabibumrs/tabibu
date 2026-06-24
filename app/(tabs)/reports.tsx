@@ -6,7 +6,6 @@ import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
 const REPORTS_CONFIG: ScreenLayoutConfig = {
   module: "reports",
   title: "Reports",
-  topBarRight: { type: "calendar" },
   summaryCards: [
     {
       id: "total",

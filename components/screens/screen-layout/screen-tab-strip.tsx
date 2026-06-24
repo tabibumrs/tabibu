@@ -16,8 +16,8 @@ export function ScreenTabStrip({
   activeTab,
   onTabChange,
 }: ScreenTabStripProps) {
-  const primaryColor = useThemeColor({}, "primary" as any) ?? "#0a7ea4";
-  const mutedColor = useThemeColor({}, "mutedForeground" as any) ?? "#6b7280";
+  const primaryColor = useThemeColor({}, "primary" as any) ?? "#7C3AED";
+  const mutedColor = useThemeColor({}, "mutedForeground" as any) ?? "#71717a";
 
   return (
     <ScrollView
@@ -61,27 +61,27 @@ const styles = StyleSheet.create({
     height: TAB_STRIP_H,
   },
   content: {
-    paddingHorizontal: 16,
-    gap: 4,
+    paddingHorizontal: 24,
+    gap: 8,
     alignItems: "center",
   },
   tab: {
     height: TAB_STRIP_H,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
   label: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   indicator: {
     position: "absolute",
     bottom: 0,
-    left: 12,
-    right: 12,
-    height: 2,
-    borderRadius: 1,
+    left: 8,
+    right: 8,
+    height: 2.5,
+    borderRadius: 2,
   },
 });

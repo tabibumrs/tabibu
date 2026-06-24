@@ -33,6 +33,35 @@ const MAPPING = {
   "testtube.2": "science",
   "chart.xyaxis.line": "show-chart",
   "gearshape.fill": "settings",
+  // Sidebar rail + star/pin controls
+  "star": "star-border",
+  "star.fill": "star",
+  "line.3.horizontal": "menu",
+  "chevron.left": "chevron-left",
+  // Module quick actions
+  "person.badge.plus": "person-add",
+  "heart.text.square": "monitor-heart",
+  "stethoscope": "medical-services",
+  "pills": "medication",
+  // Top bar + filters
+  "calendar": "calendar-today",
+  "line.3.horizontal.decrease": "filter-list",
+  // Patient detail
+  "phone.fill": "call",
+  "pencil": "edit",
+  "doc.text": "description",
+  // Chart workspace
+  "cart": "shopping-cart",
+  "cart.fill": "shopping-cart",
+  "ellipsis": "more-horiz",
+  "ellipsis.circle": "more-horiz",
+  "person.3.fill": "groups",
+  "plus": "add",
+  // Visit / queue actions
+  "play.circle": "play-circle-outline",
+  "xmark.circle": "cancel",
+  "arrow.right.circle": "arrow-forward-ios",
+  "checkmark": "check",
 } as IconMapping;
 
 /**

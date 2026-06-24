@@ -1,69 +1,94 @@
-import { View, StyleSheet } from "react-native";
-import { ThemedText } from "@/components/ui/themed-text/themed-text";
+import { useMemo, useState } from "react";
+import { View, Text } from "react-native";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
+import { FilterPills, type FilterPillOption } from "@/components/ui/filter-pills";
+import { Button } from "@/components/ui/button";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { OrderAccordion } from "@/components/clinic/order-accordion";
+import { PatientPicker } from "@/components/clinic/patient-picker";
+import { useClinicStore, type OrderStatus } from "@/store/clinic-store";
 
-const LABORATORY_CONFIG: ScreenLayoutConfig = {
-  module: "laboratory",
-  title: "Laboratory",
-  action: { label: "Order Test", onPress: () => {} },
-  topBarRight: {
-    type: "both",
-    placeholder: "Search tests…",
-    onSearch: () => {},
-  },
-  summaryCards: [
-    {
-      id: "orders",
-      title: "Test Orders",
-      value: "156",
-      subtitle: "Today",
-      change: 12,
-    },
-    {
-      id: "pending",
-      title: "Pending",
-      value: "48",
-      subtitle: "Processing",
-      change: -5,
-    },
-    {
-      id: "resulted",
-      title: "Resulted",
-      value: "104",
-      subtitle: "Ready",
-      change: 18,
-    },
-    {
-      id: "critical",
-      title: "Critical Values",
-      value: "2",
-      subtitle: "Needs review",
-      change: 1,
-    },
-  ],
-  tabs: [
-    { id: "pending", label: "Pending" },
-    { id: "progress", label: "In Progress" },
-    { id: "resulted", label: "Resulted" },
-    { id: "stats", label: "Stats" },
-  ],
-};
+type LabFilter = "ordered" | "in_progress" | "cancelled" | "completed";
 
 export default function LaboratoryScreen() {
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const config: ScreenLayoutConfig = {
+    module: "laboratory",
+    title: "Laboratory",
+    subtitle: "Test worklist",
+    action: { label: "Order test", icon: "testtube.2", onPress: () => setPickerOpen(true) },
+  };
+
   return (
-    <ScreenLayout config={LABORATORY_CONFIG}>
-      <View style={styles.placeholder}>
-        <ThemedText type="subtitle">Test Worklist</ThemedText>
-        <ThemedText type="default" style={styles.sub}>
-          Lab orders, sample tracking, and results will appear here.
-        </ThemedText>
-      </View>
+    <ScreenLayout config={config}>
+      <Body pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
     </ScreenLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  placeholder: { gap: 6, paddingTop: 8 },
-  sub: { color: "#6b7280" },
-});
+function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpen: (v: boolean) => void }) {
+  const orders = useClinicStore((s) => s.orders);
+  const patientById = useClinicStore((s) => s.patientById);
+  const advanceOrder = useClinicStore((s) => s.advanceOrder);
+  const rejectOrder = useClinicStore((s) => s.rejectOrder);
+  const addOrder = useClinicStore((s) => s.addOrder);
+  const [filter, setFilter] = useState<LabFilter>("ordered");
+
+  const labOrders = useMemo(
+    () => orders.filter((o) => o.kind === "lab" || o.kind === "imaging"),
+    [orders],
+  );
+
+  const counts = useMemo(() => ({
+    ordered: labOrders.filter((o) => o.status === "ordered").length,
+    in_progress: labOrders.filter((o) => o.status === "in_progress").length,
+    cancelled: labOrders.filter((o) => o.status === "cancelled").length,
+    completed: labOrders.filter((o) => o.status === "completed").length,
+  }), [labOrders]);
+
+  const options: FilterPillOption[] = [
+    { label: "Ordered", value: "ordered", count: counts.ordered },
+    { label: "In Progress", value: "in_progress", count: counts.in_progress },
+    { label: "Rejected", value: "cancelled", count: counts.cancelled },
+    { label: "Completed", value: "completed", count: counts.completed },
+  ];
+
+  const list = useMemo(
+    () => labOrders.filter((o) => o.status === (filter as OrderStatus)).sort((a, b) => a.createdAt - b.createdAt),
+    [labOrders, filter],
+  );
+
+  return (
+    <View className="gap-4 px-3 pt-2">
+      <View className="flex-row items-center justify-between gap-3">
+        <FilterPills options={options} value={filter} onChange={(v) => setFilter(v as LabFilter)} />
+      </View>
+
+      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        {list.length === 0 ? (
+          <View className="items-center px-4 py-10">
+            <Text className="text-sm text-muted-foreground">No tests in this view.</Text>
+          </View>
+        ) : (
+          list.map((o) => (
+            <OrderAccordion
+              key={o.id}
+              order={o}
+              patient={patientById(o.patientId)}
+              onAdvance={() => advanceOrder(o.id)}
+              onReject={() => rejectOrder(o.id)}
+            />
+          ))
+        )}
+      </View>
+
+      <PatientPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(patientId) => addOrder(patientId, "lab", "Complete blood count")}
+      />
+    </View>
+  );
+}

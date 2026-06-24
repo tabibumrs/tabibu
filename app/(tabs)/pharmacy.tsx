@@ -1,86 +1,94 @@
-import { View, StyleSheet } from "react-native";
-import { ThemedText } from "@/components/ui/themed-text/themed-text";
-import {
-  ScreenLayout,
-  useScreenLayout,
-} from "@/components/screens/screen-layout";
+import { useMemo, useState } from "react";
+import { View, Text } from "react-native";
+import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
+import { FilterPills, type FilterPillOption } from "@/components/ui/filter-pills";
+import { Button } from "@/components/ui/button";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { OrderAccordion } from "@/components/clinic/order-accordion";
+import { PatientPicker } from "@/components/clinic/patient-picker";
+import { useClinicStore } from "@/store/clinic-store";
 
-const PHARMACY_CONFIG: ScreenLayoutConfig = {
-  module: "pharmacy",
-  title: "Pharmacy",
-  action: { label: "New Rx", onPress: () => {} },
-  topBarRight: {
-    type: "select",
-    options: [
-      { label: "All Wards", value: "all" },
-      { label: "ICU", value: "icu" },
-      { label: "Outpatient", value: "opd" },
-      { label: "Emergency", value: "er" },
-    ],
-  },
-  summaryCards: [
-    {
-      id: "prescriptions",
-      title: "Prescriptions",
-      value: "93",
-      subtitle: "Today",
-      change: 7,
-    },
-    {
-      id: "pending",
-      title: "Pending",
-      value: "21",
-      subtitle: "Awaiting",
-      change: 3,
-    },
-    {
-      id: "dispensed",
-      title: "Dispensed",
-      value: "72",
-      subtitle: "Today",
-      change: 9,
-    },
-    {
-      id: "lowstock",
-      title: "Low Stock",
-      value: "5",
-      subtitle: "Items",
-      change: -2,
-    },
-  ],
-  tabs: [
-    { id: "queue", label: "Queue" },
-    { id: "dispensed", label: "Dispensed" },
-    { id: "inventory", label: "Inventory" },
-    { id: "orders", label: "Orders" },
-  ],
-};
-
-function PharmacyBody() {
-  const { selectedOption } = useScreenLayout();
-  return (
-    <View style={styles.placeholder}>
-      <ThemedText type="subtitle">Dispensing Queue</ThemedText>
-      <ThemedText type="default" style={styles.sub}>
-        Prescription fulfilment and stock management will appear here.
-      </ThemedText>
-      <ThemedText type="default" style={styles.sub}>
-        Selected ward: {selectedOption || "—"}
-      </ThemedText>
-    </View>
-  );
-}
+type PharmacyFilter = "ordered" | "in_progress" | "completed" | "cancelled";
 
 export default function PharmacyScreen() {
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const config: ScreenLayoutConfig = {
+    module: "pharmacy",
+    title: "Pharmacy",
+    subtitle: "Dispensing queue",
+    action: { label: "New Rx", icon: "pills", onPress: () => setPickerOpen(true) },
+  };
+
   return (
-    <ScreenLayout config={PHARMACY_CONFIG}>
-      <PharmacyBody />
+    <ScreenLayout config={config}>
+      <Body pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
     </ScreenLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  placeholder: { gap: 6, paddingTop: 8 },
-  sub: { color: "#6b7280" },
-});
+function Body({ pickerOpen, setPickerOpen }: { pickerOpen: boolean; setPickerOpen: (v: boolean) => void }) {
+  const orders = useClinicStore((s) => s.orders);
+  const patientById = useClinicStore((s) => s.patientById);
+  const advanceOrder = useClinicStore((s) => s.advanceOrder);
+  const rejectOrder = useClinicStore((s) => s.rejectOrder);
+  const addOrder = useClinicStore((s) => s.addOrder);
+  const [filter, setFilter] = useState<PharmacyFilter>("ordered");
+
+  const drugOrders = useMemo(
+    () => orders.filter((o) => o.kind === "drug"),
+    [orders],
+  );
+
+  const counts = useMemo(() => ({
+    ordered: drugOrders.filter((o) => o.status === "ordered").length,
+    in_progress: drugOrders.filter((o) => o.status === "in_progress").length,
+    completed: drugOrders.filter((o) => o.status === "completed").length,
+    cancelled: drugOrders.filter((o) => o.status === "cancelled").length,
+  }), [drugOrders]);
+
+  const options: FilterPillOption[] = [
+    { label: "Queued", value: "ordered", count: counts.ordered },
+    { label: "In Progress", value: "in_progress", count: counts.in_progress },
+    { label: "Dispensed", value: "completed", count: counts.completed },
+    { label: "Rejected", value: "cancelled", count: counts.cancelled },
+  ];
+
+  const list = useMemo(
+    () => drugOrders.filter((o) => o.status === filter).sort((a, b) => a.createdAt - b.createdAt),
+    [drugOrders, filter],
+  );
+
+  return (
+    <View className="gap-4 px-3 pt-2">
+      <View className="flex-row items-center justify-between gap-3">
+        <FilterPills options={options} value={filter} onChange={(v) => setFilter(v as PharmacyFilter)} />
+      </View>
+
+      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        {list.length === 0 ? (
+          <View className="items-center px-4 py-10">
+            <Text className="text-sm text-muted-foreground">Nothing in this view.</Text>
+          </View>
+        ) : (
+          list.map((o) => (
+            <OrderAccordion
+              key={o.id}
+              order={o}
+              patient={patientById(o.patientId)}
+              onAdvance={() => advanceOrder(o.id)}
+              onReject={() => rejectOrder(o.id)}
+            />
+          ))
+        )}
+      </View>
+
+      <PatientPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(patientId) => addOrder(patientId, "drug", "Amoxicillin 500mg — 1 cap TDS")}
+      />
+    </View>
+  );
+}

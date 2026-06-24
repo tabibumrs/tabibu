@@ -62,13 +62,15 @@ export function ScreenLayout({
     cardsAreaHeight +
     (hasTabs ? TAB_STRIP_H : 0) +
     insets.top +
-    HEADER_TOP_EXTRA;
+    HEADER_TOP_EXTRA +
+    (config.headerExtraHeight ?? 0);
   const collapsedHeight =
     TOP_BAR_H + (hasTabs ? TAB_STRIP_H : 0) + insets.top + HEADER_TOP_EXTRA;
 
+  // Clean, flat hero that matches the page surface — no decorative image.
   const headerBackgroundColor = config.headerBackgroundColor ?? {
-    light: "#A1CEDC",
-    dark: "#1D3D47",
+    light: "#F7F7F8",
+    dark: "#0A0A0B",
   };
 
   const ctx: ScreenLayoutContextValue = {

@@ -1,50 +1,23 @@
-import { Text } from "react-native";
+import { View } from "react-native";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
+import { QuickActionGrid } from "@/components/dashboard/quick-action-grid";
 
+// Dashboard = quick actions, NO stats (design.md §5.6). Summary cards are
+// reserved for the Admin dashboard. No `summaryCards` here, so the hero
+// collapses to just the title bar.
 const DASHBOARD_CONFIG: ScreenLayoutConfig = {
   module: "dashboard",
-  title: "Dashboard",
-  action: { label: "New Appointment", onPress: () => {} },
-  topBarRight: { type: "calendar" },
-  summaryCards: [
-    {
-      id: "appointments",
-      title: "Appointments",
-      value: "1,234",
-      subtitle: "All time",
-      change: 10,
-    },
-    {
-      id: "total_patients",
-      title: "Total Patients",
-      value: "422",
-      subtitle: "Today",
-      change: -3,
-    },
-    {
-      id: "doctors",
-      title: "Doctors on Duty",
-      value: "12",
-      subtitle: "Today",
-      change: 2,
-    },
-    {
-      id: "surgeries",
-      title: "Surgeries",
-      value: "12",
-      subtitle: "Today",
-      change: 2,
-    },
-  ],
+  title: "Good morning, Dr. Wilson",
+  subtitle: "Here's what you can jump into",
 };
 
 export default function HomeScreen() {
   return (
     <ScreenLayout config={DASHBOARD_CONFIG}>
-      <Text className="text-muted-foreground text-sm">
-        Graphs, charts, and tables will appear here.
-      </Text>
+      <View className="gap-2 px-3 pt-2">
+        <QuickActionGrid />
+      </View>
     </ScreenLayout>
   );
 }
