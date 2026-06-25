@@ -23,43 +23,30 @@ import {
   PILL_MARGIN,
   SIDEBAR_W,
   SIDEBAR_EXPANDED_W,
+  MOBILE_PILL_H,
 } from "@/components/ui/floating-tab-bar/floating-tab-bar";
 import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { useChartWorkspace, type ChartPanel } from "@/store/chart-workspace";
+import { useChartWorkspace } from "@/store/chart-workspace";
 import {
   useClinicStore,
   type Stage,
   STAGE_LABEL,
   STAGE_ORDER,
 } from "@/store/clinic-store";
+import { ActionButton } from "@/components/ui/action-button";
+import type { ActionButtonItem } from "@/components/ui/action-button";
 import { OrderBasketPanel } from "./order-basket-panel";
 import { VisitNotePanel } from "./visit-note-panel";
 import { ClinicalFormsPanel } from "./clinical-forms-panel";
 import { RecordVitalsModal } from "@/components/clinic/record-vitals-modal";
 
-const RAIL: { panel: ChartPanel; icon: string; label: string }[] = [
-  { panel: "orders", icon: "cart", label: "Order basket" },
-  { panel: "note", icon: "pencil", label: "Visit note" },
-  { panel: "forms", icon: "doc.text", label: "Clinical forms" },
-  { panel: "vitals", icon: "heart.text.square", label: "Record vitals" },
-];
-
-/** Unused. Consider removing. 
- * 
- * const CHART_ACTIONS: { panel: ChartPanel; icon: string; label: string }[] = [
-  { panel: "orders", icon: "cart", label: "Add orders" },
-  { panel: "note", icon: "pencil", label: "Add visit note" },
-  { panel: "forms", icon: "doc.text", label: "Clinical forms" },
-  { panel: "vitals", icon: "heart.text.square", label: "Record vitals" },
-];
- * 
-*/
-
 const MOVE_STAGES = STAGE_ORDER;
 
 // Distance the floating rail keeps from the screen edges when dragged.
 const RAIL_MARGIN = 10;
+// Height of the default (md) trigger FAB — h-14 in Tailwind = 56px.
+const TRIGGER_SIZE = 56;
 
 export function PatientWorkspace({ patientId }: { patientId: string }) {
   const insets = useSafeAreaInsets();
@@ -67,19 +54,26 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
 
   // ── Draggable rail position ────────────────────────────────────────────────
-  // The rail is anchored to the top-right; drag offsets are applied on top via
-  // translate so the icons stay tappable and the pill can be parked anywhere.
-  // On release it docks to the nearest edge, and the resting spot is persisted.
-  const railBaseTop = insets.top + 90;
+  // The rail uses a bottom anchor so the trigger FAB stays visually fixed when
+  // sub-items fan out upward (side="up"). railBaseBottom is the distance from
+  // the screen bottom to the trigger's bottom edge at rest (ty = 0).
+  const railBaseTop = insets.top + 120;
+  const railBaseBottom = screenH - railBaseTop - TRIGGER_SIZE;
   // Left dock must clear the floating sidebar so the rail doesn't slide
   // underneath it when parked on the left edge. When the sidebar is pinned open
   // we clear its full expanded width; otherwise just the collapsed rail.
   const sidebarPinned = useUIStore((s) => s.sidebarPinned);
-  const railLeftBound =
-    insets.left +
-    PILL_MARGIN +
-    (sidebarPinned ? SIDEBAR_EXPANDED_W : SIDEBAR_W) +
-    RAIL_MARGIN;
+  const railLeftBound = md
+    ? insets.left +
+      PILL_MARGIN +
+      (sidebarPinned ? SIDEBAR_EXPANDED_W : SIDEBAR_W) +
+      RAIL_MARGIN
+    : insets.left + RAIL_MARGIN;
+  // On mobile the floating tab bar occupies the bottom; clear it so the rail
+  // can't be dragged behind it.
+  const bottomClearance = md
+    ? insets.bottom + RAIL_MARGIN
+    : insets.bottom + PILL_MARGIN + MOBILE_PILL_H + RAIL_MARGIN;
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const startX = useSharedValue(0);
@@ -111,9 +105,9 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
     })
     .onUpdate((e) => {
       const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-      const minTy = insets.top + RAIL_MARGIN - railBaseTop;
-      const maxTy =
-        screenH - insets.bottom - RAIL_MARGIN - railH.value - railBaseTop;
+      const minTy =
+        insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
+      const maxTy = railBaseBottom - bottomClearance;
       tx.value = clamp(startX.value + e.translationX, minTx, 0);
       ty.value = clamp(startY.value + e.translationY, minTy, maxTy);
     })
@@ -137,11 +131,16 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
 
   // Restore the persisted position once the pill has been measured.
   useEffect(() => {
-    if (!measured || !savedRailPosition) return;
+    if (!measured) return;
     const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-    const minTy = insets.top + RAIL_MARGIN - railBaseTop;
-    const maxTy =
-      screenH - insets.bottom - RAIL_MARGIN - railH.value - railBaseTop;
+    const minTy =
+      insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
+    const maxTy = railBaseBottom - bottomClearance;
+    if (!savedRailPosition) {
+      // Default: trigger rests at the bottom of the safe area.
+      ty.value = maxTy;
+      return;
+    }
     tx.value = savedRailPosition.side === "left" ? minTx : 0;
     ty.value = clamp(
       savedRailPosition.topFraction * screenH - railBaseTop,
@@ -155,9 +154,9 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
   // Keep the rail on-screen and edge-docked after rotation / window resize.
   useEffect(() => {
     const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-    const minTy = insets.top + RAIL_MARGIN - railBaseTop;
-    const maxTy =
-      screenH - insets.bottom - RAIL_MARGIN - railH.value - railBaseTop;
+    const minTy =
+      insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
+    const maxTy = railBaseBottom - bottomClearance;
     const centerX = screenW - RAIL_MARGIN - railW.value / 2 + tx.value;
     const targetTx = centerX < screenW / 2 ? minTx : clamp(tx.value, minTx, 0);
     tx.value = withTiming(targetTx, {
@@ -165,7 +164,18 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
       easing: Easing.out(Easing.cubic),
     });
     ty.value = clamp(ty.value, minTy, maxTy);
-  }, [screenW, screenH, insets.top, insets.bottom, railBaseTop, railLeftBound, tx, ty, railW, railH]);
+  }, [
+    screenW,
+    screenH,
+    insets.top,
+    insets.bottom,
+    railBaseBottom,
+    railLeftBound,
+    tx,
+    ty,
+    railW,
+    railH,
+  ]);
   const panel = useChartWorkspace((s) => s.panel);
   const actionsOpen = useChartWorkspace((s) => s.actionsOpen);
   const open = useChartWorkspace((s) => s.open);
@@ -181,6 +191,29 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
   const setStage = useClinicStore((s) => s.setStage);
 
   const [moveOpen, setMoveOpen] = useState(false);
+
+  const railItems: ActionButtonItem[] = [
+    {
+      label: "Order basket",
+      icon: <IconSymbol name="cart" size={18} color="#ffffff" />,
+      onPress: () => open("orders"),
+    },
+    {
+      label: "Visit note",
+      icon: <IconSymbol name="pencil" size={18} color="#ffffff" />,
+      onPress: () => open("note"),
+    },
+    {
+      label: "Clinical forms",
+      icon: <IconSymbol name="doc.text" size={18} color="#ffffff" />,
+      onPress: () => open("forms"),
+    },
+    {
+      label: "Record vitals",
+      icon: <IconSymbol name="heart.text.square" size={18} color="#ffffff" />,
+      onPress: () => open("vitals"),
+    },
+  ];
 
   const activeEntry = queue.find(
     (e) => e.patientId === patientId && e.stage !== "completed",
@@ -205,54 +238,17 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
 
   return (
     <>
-      {/* Draggable floating rail (md+) */}
-      {md ? (
-        <Animated.View
-          pointerEvents="box-none"
-          style={[
-            { position: "absolute", right: RAIL_MARGIN, top: railBaseTop },
-            railStyle,
-          ]}
-        >
-          <View
-            onLayout={onRailLayout}
-            className="gap-1.5 rounded-3xl border border-border bg-card p-1.5 shadow"
-          >
-            {/* Drag handle — long shape to grab and move the rail */}
-            <GestureDetector gesture={dragGesture}>
-              <View
-                accessibilityRole="adjustable"
-                accessibilityLabel="Drag to move toolbar"
-                className="h-6 w-10 items-center justify-center rounded-full active:bg-accent"
-              >
-                <IconSymbol
-                  name="arrow.up.and.down.and.arrow.left.and.right"
-                  size={15}
-                  color="#9ca3af"
-                />
-              </View>
-            </GestureDetector>
-            {RAIL.map((item) => {
-              const active = panel === item.panel;
-              return (
-                <Pressable
-                  key={item.panel}
-                  onPress={() => open(item.panel)}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.label}
-                  className={`h-10 w-10 items-center justify-center rounded-full ${active ? "bg-accent" : "active:bg-accent"}`}
-                >
-                  <IconSymbol
-                    name={item.icon as any}
-                    size={18}
-                    color="#7C3AED"
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
-        </Animated.View>
-      ) : null}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          { position: "absolute", right: RAIL_MARGIN, bottom: railBaseBottom },
+          railStyle,
+        ]}
+      >
+        <GestureDetector gesture={dragGesture}>
+          <ActionButton onLayout={onRailLayout} items={railItems} side="up" />
+        </GestureDetector>
+      </Animated.View>
 
       {/* Actions dropdown */}
       <Modal
@@ -418,7 +414,7 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
       <ClinicalFormsPanel open={panel === "forms"} onClose={close} />
       <RecordVitalsModal
         open={panel === "vitals"}
-        onOpenChange={(o) => !o && close()}
+        onClose={close}
         patientId={patientId}
       />
     </>

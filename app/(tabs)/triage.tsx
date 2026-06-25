@@ -161,7 +161,7 @@ export default function TriageScreen() {
 
       <RecordVitalsModal
         open={vitalsFor !== null}
-        onOpenChange={(o) => !o && setVitalsFor(null)}
+        onClose={() => setVitalsFor(null)}
         patientId={vitalsFor?.patientId}
         queueEntryId={vitalsFor?.queueEntryId}
         showMoveTo
