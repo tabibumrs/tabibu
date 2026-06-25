@@ -8,6 +8,7 @@ import {
   ZoomIn, ZoomOut,
   BounceIn,
   FlipInXUp,
+  ReduceMotion,
   useSharedValue,
   useAnimatedStyle,
   withSpring,
@@ -30,29 +31,35 @@ export const springs: Record<string, WithSpringConfig> = {
 // transient surfaces like toasts/banners where bounce reads as "attention".
 // For dialogs and expand-in-place content (accordion/collapsible) we prefer
 // a clean ease-out so the layout doesn't visibly settle.
+//
+// reduceMotion(Never): by default Reanimated DISABLES entering animations when
+// the OS "reduce motion" setting is on, which can leave a view stuck at its
+// initial (opacity 0 / offscreen) state — i.e. invisible content. We force the
+// animation to always run so content is guaranteed to reach its final visible
+// state on every device. A short fade/slide is reduced-motion friendly anyway.
 export const entering = {
-  fadeIn:       FadeIn.duration(200),
-  fadeInUp:     FadeInUp.duration(220).easing(Easing.out(Easing.cubic)),
-  fadeInDown:   FadeInDown.duration(220).easing(Easing.out(Easing.cubic)),
-  slideInUp:    SlideInUp.duration(300).springify(),
-  slideInDown:  SlideInDown.duration(300).springify(),
-  slideInLeft:  SlideInLeft.duration(300).springify(),
-  slideInRight: SlideInRight.duration(300).springify(),
-  zoomIn:       ZoomIn.duration(200).easing(Easing.out(Easing.cubic)),
-  bounceIn:     BounceIn.duration(400),
-  flipInX:      FlipInXUp.duration(400),
+  fadeIn:       FadeIn.duration(200).reduceMotion(ReduceMotion.Never),
+  fadeInUp:     FadeInUp.duration(220).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
+  fadeInDown:   FadeInDown.duration(220).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
+  slideInUp:    SlideInUp.duration(300).springify().reduceMotion(ReduceMotion.Never),
+  slideInDown:  SlideInDown.duration(300).springify().reduceMotion(ReduceMotion.Never),
+  slideInLeft:  SlideInLeft.duration(300).springify().reduceMotion(ReduceMotion.Never),
+  slideInRight: SlideInRight.duration(300).springify().reduceMotion(ReduceMotion.Never),
+  zoomIn:       ZoomIn.duration(200).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
+  bounceIn:     BounceIn.duration(400).reduceMotion(ReduceMotion.Never),
+  flipInX:      FlipInXUp.duration(400).reduceMotion(ReduceMotion.Never),
 };
 
 // ── Layout Animation Presets (exiting) ────────────────────────
 export const exiting = {
-  fadeOut:       FadeOut.duration(150),
-  fadeOutUp:     FadeOutUp.duration(200),
-  fadeOutDown:   FadeOutDown.duration(200),
-  slideOutUp:    SlideOutUp.duration(200),
-  slideOutDown:  SlideOutDown.duration(200),
-  slideOutLeft:  SlideOutLeft.duration(200),
-  slideOutRight: SlideOutRight.duration(200),
-  zoomOut:       ZoomOut.duration(200),
+  fadeOut:       FadeOut.duration(150).reduceMotion(ReduceMotion.Never),
+  fadeOutUp:     FadeOutUp.duration(200).reduceMotion(ReduceMotion.Never),
+  fadeOutDown:   FadeOutDown.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutUp:    SlideOutUp.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutDown:  SlideOutDown.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutLeft:  SlideOutLeft.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutRight: SlideOutRight.duration(200).reduceMotion(ReduceMotion.Never),
+  zoomOut:       ZoomOut.duration(200).reduceMotion(ReduceMotion.Never),
 };
 
 // ── Duration Presets (ms) ─────────────────────────────────────
