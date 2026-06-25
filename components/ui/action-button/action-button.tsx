@@ -1,5 +1,11 @@
 import React, { useState } from "react";
-import { View, Text, type LayoutChangeEvent } from "react-native";
+import {
+  View,
+  Text,
+  type LayoutChangeEvent,
+  type ViewStyle,
+  Platform,
+} from "react-native";
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -14,6 +20,8 @@ import { cn } from "@/lib/utils";
 
 const STAGGER_MS = 60;
 const FADE_MS = 150;
+const GAP = 10; // matches gap-2.5
+const IsWeb = Platform.OS === "web";
 
 export type ActionSide = "up" | "down" | "left" | "right";
 
@@ -27,33 +35,74 @@ export interface ActionButtonItem {
 export interface ActionButtonProps {
   items: ActionButtonItem[];
   icon?: React.ReactNode;
-  size?: FABProps["size"];
+  size?: NonNullable<FABProps["size"]>;
   side?: ActionSide;
   className?: string;
   onLayout?: (e: LayoutChangeEvent) => void;
 }
 
-const CONTAINER_CLASS: Record<ActionSide, string> = {
-  up:    "flex-col-reverse items-end gap-2.5",
-  down:  "flex-col items-end gap-2.5",
-  left:  "flex-row-reverse items-center gap-2.5",
-  right: "flex-row items-center gap-2.5",
+// Pixel height/width of each FAB size variant.
+const FAB_SIZE_PX: Record<NonNullable<FABProps["size"]>, number> = {
+  sm: 48,
+  md: 56,
+  lg: 64,
+  extended: 56,
+};
+
+// Items are absolutely positioned so they float outside the root View's
+// layout bounds. This keeps the root View trigger-sized, which prevents the
+// GestureDetector hit area from covering the invisible items space.
+function itemsContainerStyle(side: ActionSide, triggerPx: number): ViewStyle {
+  const shared = { position: "absolute" as const, gap: GAP };
+  switch (side) {
+    case "up":
+      return {
+        ...shared,
+        bottom: triggerPx + GAP,
+        right: 0,
+        flexDirection: "column-reverse",
+        alignItems: "flex-end",
+      };
+    case "down":
+      return {
+        ...shared,
+        top: triggerPx + GAP,
+        right: 0,
+        flexDirection: "column",
+        alignItems: "flex-end",
+      };
+    case "left":
+      return {
+        ...shared,
+        right: triggerPx + GAP,
+        top: 0,
+        flexDirection: "row-reverse",
+        alignItems: "center",
+      };
+    case "right":
+      return {
+        ...shared,
+        left: triggerPx + GAP,
+        top: 0,
+        flexDirection: "row",
+        alignItems: "center",
+      };
+  }
+}
+
+// How far each item is nudged toward the trigger when closed.
+const CLOSED_OFFSET: Record<ActionSide, number> = {
+  up: 12,
+  down: -12,
+  left: 12,
+  right: -12,
 };
 
 const ITEM_CLASS: Record<ActionSide, string> = {
-  up:    "flex-row items-center gap-3",
-  down:  "flex-row items-center gap-3",
-  left:  "flex-col items-center gap-1",
+  up: "flex-row items-center gap-3",
+  down: "flex-row items-center gap-3",
+  left: "flex-col items-center gap-1",
   right: "flex-col items-center gap-1",
-};
-
-// How far each item is nudged toward the trigger when closed.
-// Sign points from the item back to the trigger.
-const CLOSED_OFFSET: Record<ActionSide, number> = {
-  up:    12,  // items live above trigger → start lower (positive Y = down)
-  down:  -12, // items live below trigger → start higher (negative Y = up)
-  left:  12,  // items live left of trigger → start right (positive X)
-  right: -12, // items live right of trigger → start left (negative X)
 };
 
 interface ActionItemProps {
@@ -65,26 +114,58 @@ interface ActionItemProps {
   onPress: () => void;
 }
 
-function ActionItem({ item, index, totalItems, side, progress, onPress }: ActionItemProps) {
+function ActionItem({
+  item,
+  index,
+  totalItems,
+  side,
+  progress,
+  onPress,
+}: ActionItemProps) {
   const totalMs = (totalItems - 1) * STAGGER_MS + FADE_MS;
   const s = (index * STAGGER_MS) / totalMs;
   const e = Math.min((index * STAGGER_MS + FADE_MS) / totalMs, 1);
   const offset = CLOSED_OFFSET[side];
-  const isV = side === "up" || side === "down";
-  const isVertical = isV;
+  const isVertical = side === "up" || side === "down";
 
   const style = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [s, e], [0, 1], "clamp"),
-    transform: isV
-      ? [{ translateY: interpolate(progress.value, [0, 1], [offset, 0], "clamp") }]
-      : [{ translateX: interpolate(progress.value, [0, 1], [offset, 0], "clamp") }],
+    transform: isVertical
+      ? [
+          {
+            translateY: interpolate(
+              progress.value,
+              [0, 1],
+              [offset, 0],
+              "clamp",
+            ),
+          },
+        ]
+      : [
+          {
+            translateX: interpolate(
+              progress.value,
+              [0, 1],
+              [offset, 0],
+              "clamp",
+            ),
+          },
+        ],
   }));
 
   return (
     <Animated.View style={style} className={ITEM_CLASS[side]}>
       {isVertical && (
-        <View className="rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm">
-          <Text className="text-sm font-medium text-foreground">{item.label}</Text>
+        <View
+          className={cn(
+            "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm",
+            IsWeb && "flex flex-1 w-max",
+          )}
+          style={{ maxHeight: 32 }}
+        >
+          <Text className="text-sm font-medium text-foreground">
+            {item.label}
+          </Text>
         </View>
       )}
       <FAB
@@ -95,9 +176,17 @@ function ActionItem({ item, index, totalItems, side, progress, onPress }: Action
         onPress={onPress}
       />
       {!isVertical && (
-        <Text className="text-xs font-medium text-foreground text-center">
-          {item.label}
-        </Text>
+        <View
+          className={cn(
+            "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm",
+            IsWeb && "flex flex-1 w-max",
+          )}
+          style={{ maxHeight: 32 }}
+        >
+          <Text className="text-xs font-medium text-foreground text-center">
+            {item.label}
+          </Text>
+        </View>
       )}
     </Animated.View>
   );
@@ -122,27 +211,35 @@ export function ActionButton({
   }
 
   return (
+    // overflow:visible lets absolutely-positioned items render outside this
+    // view's bounds. collapsable:false keeps the native view alive for RNGH.
+    // The root stays trigger-sized so GestureDetector's hit area never covers
+    // the invisible items space.
     <View
       onLayout={onLayout}
       collapsable={false}
-      className={cn(CONTAINER_CLASS[side], className)}
+      style={{ overflow: "visible" }}
+      className={className}
     >
       <FAB
         size={size}
         position="none"
         variant={open ? "destructive" : "default"}
         icon={
-          open
-            ? <IconSymbol name="xmark" size={20} color="#ffffff" />
-            : (icon ?? <IconSymbol name="line.3.horizontal" size={20} color="#ffffff" />)
+          open ? (
+            <IconSymbol name="xmark" size={20} color="#ffffff" />
+          ) : (
+            (icon ?? (
+              <IconSymbol name="line.3.horizontal" size={20} color="#ffffff" />
+            ))
+          )
         }
         onPress={toggle}
         accessibilityLabel={open ? "Close actions" : "Open actions"}
       />
 
-      {/* Always rendered — progress drives opacity+translate so React never unmounts items. */}
       <View
-        className={cn(CONTAINER_CLASS[side])}
+        style={itemsContainerStyle(side, FAB_SIZE_PX[size])}
         pointerEvents={open ? "box-none" : "none"}
       >
         {items.map((item, i) => (
@@ -153,7 +250,10 @@ export function ActionButton({
             totalItems={items.length}
             side={side}
             progress={progress}
-            onPress={() => { toggle(); item.onPress(); }}
+            onPress={() => {
+              toggle();
+              item.onPress();
+            }}
           />
         ))}
       </View>
