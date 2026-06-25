@@ -309,7 +309,7 @@ const ListItemRow = React.memo(function ListItemRow({
   onSelect: () => void;
 }) {
   return (
-    <Pressable
+    <HapticPressable
       className={cn(
         "flex-row items-center px-4 py-3 gap-3",
         item.disabled && "opacity-40",
@@ -339,7 +339,7 @@ const ListItemRow = React.memo(function ListItemRow({
           ))}
         </View>
       )}
-    </Pressable>
+    </HapticPressable>
   );
 });
 
@@ -353,7 +353,7 @@ const GridItemCard = React.memo(function GridItemCard({
   showGroup: boolean;
 }) {
   return (
-    <Pressable
+    <HapticPressable
       className={cn(
         "bg-card relative rounded-xl p-4 gap-1 border border-border items-center m-2",
         item.disabled && "opacity-40",
@@ -370,7 +370,7 @@ const GridItemCard = React.memo(function GridItemCard({
       {showGroup && item.group && (
         <Text className="text-xs text-muted-foreground">{item.group}</Text>
       )}
-    </Pressable>
+    </HapticPressable>
   );
 });
 

@@ -6,11 +6,12 @@ import {
 import { MODULE_IDS, MODULE_REGISTRY, type ScreenModule } from "@/lib/modules";
 import { MODULE_SUBJECT } from "@/lib/ability";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { View, Text, Pressable } from "react-native";
+import { View, Text } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
 import { useAbilityStore } from "@/store/ability-store";
 import { useRouter } from "expo-router";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 
 const ALWAYS_PINNED: ScreenModule[] = ["dashboard", "settings"];
 
@@ -32,7 +33,7 @@ function ModuleRow({ item, onSelect }: ModuleRowProps) {
 
   return (
     <View className="flex-row items-center gap-3 rounded-xl px-2 py-2 active:bg-accent">
-      <Pressable
+      <HapticPressable
         className="flex-1 flex-row items-center gap-3"
         onPress={onSelect}
       >
@@ -42,9 +43,9 @@ function ModuleRow({ item, onSelect }: ModuleRowProps) {
         <Text className="flex-1 text-sm font-medium text-foreground">
           {entry.label}
         </Text>
-      </Pressable>
+      </HapticPressable>
 
-      <Pressable
+      <HapticPressable
         onPress={() => !pinned && toggleStar(module)}
         disabled={pinned}
         hitSlop={10}
@@ -58,7 +59,7 @@ function ModuleRow({ item, onSelect }: ModuleRowProps) {
             color={on ? "#7C3AED" : "#a1a1aa"}
           />
         )}
-      </Pressable>
+      </HapticPressable>
     </View>
   );
 }
