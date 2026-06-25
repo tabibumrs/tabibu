@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { UISettings } from "@/types/ui-settings";
+import type { UISettings, RailPosition } from "@/types/ui-settings";
 import type { ScreenModule } from "@/lib/modules";
 import {
   DEFAULT_DEPARTMENT,
@@ -21,6 +21,8 @@ interface UIState extends UISettings {
   setDepartment: (code: DepartmentCode) => void;
   resetToPreset: () => void;
 
+  setRailPosition: (position: RailPosition) => void;
+
   // Ephemeral — not persisted
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
@@ -32,6 +34,7 @@ export const useUIStore = create<UIState>()(
       sidebarPinned: false,
       starred: [...presetModules(DEFAULT_DEPARTMENT)],
       department: DEFAULT_DEPARTMENT,
+      railPosition: undefined,
       searchOpen: false,
 
       setSidebarPinned: (pinned) => set({ sidebarPinned: pinned }),
@@ -55,6 +58,8 @@ export const useUIStore = create<UIState>()(
       resetToPreset: () =>
         set((s) => ({ starred: [...presetModules(s.department)] })),
 
+      setRailPosition: (position) => set({ railPosition: position }),
+
       setSearchOpen: (open) => set({ searchOpen: open }),
     }),
     {
@@ -65,6 +70,7 @@ export const useUIStore = create<UIState>()(
         sidebarPinned: state.sidebarPinned,
         starred: state.starred,
         department: state.department,
+        railPosition: state.railPosition,
       }),
     },
   ),

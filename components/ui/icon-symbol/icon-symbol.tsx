@@ -62,6 +62,8 @@ const MAPPING = {
   "xmark.circle": "cancel",
   "arrow.right.circle": "arrow-forward-ios",
   "checkmark": "check",
+  // Drag handle
+  "arrow.up.and.down.and.arrow.left.and.right": "open-with",
 } as IconMapping;
 
 /**

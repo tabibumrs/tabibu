@@ -1,7 +1,29 @@
-import React, { useState } from "react";
-import { View, Text, Pressable, Modal } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  Modal,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  clamp,
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useUIStore } from "@/store/ui-store";
+import {
+  PILL_MARGIN,
+  SIDEBAR_W,
+  SIDEBAR_EXPANDED_W,
+} from "@/components/ui/floating-tab-bar/floating-tab-bar";
 import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useChartWorkspace, type ChartPanel } from "@/store/chart-workspace";
@@ -36,9 +58,114 @@ const RAIL: { panel: ChartPanel; icon: string; label: string }[] = [
 
 const MOVE_STAGES = STAGE_ORDER;
 
+// Distance the floating rail keeps from the screen edges when dragged.
+const RAIL_MARGIN = 10;
+
 export function PatientWorkspace({ patientId }: { patientId: string }) {
   const insets = useSafeAreaInsets();
   const { md } = useBreakpoint();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+
+  // ── Draggable rail position ────────────────────────────────────────────────
+  // The rail is anchored to the top-right; drag offsets are applied on top via
+  // translate so the icons stay tappable and the pill can be parked anywhere.
+  // On release it docks to the nearest edge, and the resting spot is persisted.
+  const railBaseTop = insets.top + 90;
+  // Left dock must clear the floating sidebar so the rail doesn't slide
+  // underneath it when parked on the left edge. When the sidebar is pinned open
+  // we clear its full expanded width; otherwise just the collapsed rail.
+  const sidebarPinned = useUIStore((s) => s.sidebarPinned);
+  const railLeftBound =
+    insets.left +
+    PILL_MARGIN +
+    (sidebarPinned ? SIDEBAR_EXPANDED_W : SIDEBAR_W) +
+    RAIL_MARGIN;
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const railW = useSharedValue(0);
+  const railH = useSharedValue(0);
+  const [measured, setMeasured] = useState(false);
+
+  const savedRailPosition = useUIStore((s) => s.railPosition);
+  const setRailPosition = useUIStore((s) => s.setRailPosition);
+
+  const persistPosition = useCallback(
+    (side: "left" | "right", topFraction: number) => {
+      setRailPosition({ side, topFraction });
+    },
+    [setRailPosition],
+  );
+
+  const onRailLayout = (e: LayoutChangeEvent) => {
+    railW.value = e.nativeEvent.layout.width;
+    railH.value = e.nativeEvent.layout.height;
+    if (!measured) setMeasured(true);
+  };
+
+  const dragGesture = Gesture.Pan()
+    .onStart(() => {
+      startX.value = tx.value;
+      startY.value = ty.value;
+    })
+    .onUpdate((e) => {
+      const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
+      const minTy = insets.top + RAIL_MARGIN - railBaseTop;
+      const maxTy =
+        screenH - insets.bottom - RAIL_MARGIN - railH.value - railBaseTop;
+      tx.value = clamp(startX.value + e.translationX, minTx, 0);
+      ty.value = clamp(startY.value + e.translationY, minTy, maxTy);
+    })
+    .onEnd(() => {
+      const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
+      // Dock to whichever horizontal edge the pill's center is closest to.
+      const centerX = screenW - RAIL_MARGIN - railW.value / 2 + tx.value;
+      const snapLeft = centerX < screenW / 2;
+      tx.value = withTiming(snapLeft ? minTx : 0, {
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+      });
+
+      const topFraction = (railBaseTop + ty.value) / screenH;
+      runOnJS(persistPosition)(snapLeft ? "left" : "right", topFraction);
+    });
+
+  const railStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tx.value }, { translateY: ty.value }],
+  }));
+
+  // Restore the persisted position once the pill has been measured.
+  useEffect(() => {
+    if (!measured || !savedRailPosition) return;
+    const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
+    const minTy = insets.top + RAIL_MARGIN - railBaseTop;
+    const maxTy =
+      screenH - insets.bottom - RAIL_MARGIN - railH.value - railBaseTop;
+    tx.value = savedRailPosition.side === "left" ? minTx : 0;
+    ty.value = clamp(
+      savedRailPosition.topFraction * screenH - railBaseTop,
+      minTy,
+      maxTy,
+    );
+    // Run only once the size is known; later resizes are handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measured]);
+
+  // Keep the rail on-screen and edge-docked after rotation / window resize.
+  useEffect(() => {
+    const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
+    const minTy = insets.top + RAIL_MARGIN - railBaseTop;
+    const maxTy =
+      screenH - insets.bottom - RAIL_MARGIN - railH.value - railBaseTop;
+    const centerX = screenW - RAIL_MARGIN - railW.value / 2 + tx.value;
+    const targetTx = centerX < screenW / 2 ? minTx : clamp(tx.value, minTx, 0);
+    tx.value = withTiming(targetTx, {
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+    });
+    ty.value = clamp(ty.value, minTy, maxTy);
+  }, [screenW, screenH, insets.top, insets.bottom, railBaseTop, railLeftBound, tx, ty, railW, railH]);
   const panel = useChartWorkspace((s) => s.panel);
   const actionsOpen = useChartWorkspace((s) => s.actionsOpen);
   const open = useChartWorkspace((s) => s.open);
@@ -78,13 +205,33 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
 
   return (
     <>
-      {/* Fixed right rail (md+) */}
+      {/* Draggable floating rail (md+) */}
       {md ? (
-        <View
+        <Animated.View
           pointerEvents="box-none"
-          style={{ position: "absolute", right: 10, top: insets.top + 90 }}
+          style={[
+            { position: "absolute", right: RAIL_MARGIN, top: railBaseTop },
+            railStyle,
+          ]}
         >
-          <View className="gap-1.5 rounded-full border border-border bg-card p-1.5 shadow">
+          <View
+            onLayout={onRailLayout}
+            className="gap-1.5 rounded-3xl border border-border bg-card p-1.5 shadow"
+          >
+            {/* Drag handle — long shape to grab and move the rail */}
+            <GestureDetector gesture={dragGesture}>
+              <View
+                accessibilityRole="adjustable"
+                accessibilityLabel="Drag to move toolbar"
+                className="h-6 w-10 items-center justify-center rounded-full active:bg-accent"
+              >
+                <IconSymbol
+                  name="arrow.up.and.down.and.arrow.left.and.right"
+                  size={15}
+                  color="#9ca3af"
+                />
+              </View>
+            </GestureDetector>
             {RAIL.map((item) => {
               const active = panel === item.panel;
               return (
@@ -104,7 +251,7 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
               );
             })}
           </View>
-        </View>
+        </Animated.View>
       ) : null}
 
       {/* Actions dropdown */}
