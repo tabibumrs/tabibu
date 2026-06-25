@@ -674,7 +674,6 @@ export function CommandMenu({
               paddingHorizontal: 12,
               width: "100%",
               maxWidth: 600,
-              marginBottom: 14,
             }}
           >
             {Results}
