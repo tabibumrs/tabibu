@@ -25,9 +25,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "@/lib/utils";
 import Svg, { Path } from "react-native-svg";
-import { IconSymbol } from "../icon-symbol";
-import { Grid } from "../grid";
-import { AdaptiveView } from "../adaptive-view";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Grid } from "@/components/ui/grid";
+import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 
 export interface CommandItem {
   id?: number;
@@ -110,7 +111,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
 
   return (
     <View
-      className="flex-row items-center gap-3 transparent rounded-2xl justify-between"
+      className="flex-row items-center transparent rounded-2xl justify-between"
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
     >
       <View
@@ -183,7 +184,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
         )}
       </View>
       {isNative && (
-        <Pressable
+        <HapticPressable
           onPress={onClose}
           hitSlop={8}
           className="rounded-full transparent relative flex-row items-center justify-center overflow-hidden border border-border"
@@ -200,7 +201,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
             size={16}
             color={dark ? "#a1a1aa" : "#71717a"}
           />
-        </Pressable>
+        </HapticPressable>
       )}
     </View>
   );
@@ -236,7 +237,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
       }}
       className="relative rounded-2xl my-2"
     >
-      <Pressable
+      <HapticPressable
         className={cn(
           "px-3 py-1.5 rounded-full h-max relative overflow-hidden",
           !activeGroup ? "bg-primary" : "bg-transparent",
@@ -254,9 +255,9 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
         <Text className="text-xs font-semibold text-primary-foreground">
           All
         </Text>
-      </Pressable>
+      </HapticPressable>
       {groups.map((group) => (
-        <Pressable
+        <HapticPressable
           key={group}
           className={cn(
             "px-3 py-1.5 rounded-full h-max relative overflow-hidden",
@@ -277,7 +278,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
           <Text className="text-xs font-semibold text-primary-foreground">
             {group}
           </Text>
-        </Pressable>
+        </HapticPressable>
       ))}
     </ScrollView>
   );
@@ -308,7 +309,7 @@ const ListItemRow = React.memo(function ListItemRow({
   onSelect: () => void;
 }) {
   return (
-    <Pressable
+    <HapticPressable
       className={cn(
         "flex-row items-center px-4 py-3 gap-3",
         item.disabled && "opacity-40",
@@ -338,7 +339,7 @@ const ListItemRow = React.memo(function ListItemRow({
           ))}
         </View>
       )}
-    </Pressable>
+    </HapticPressable>
   );
 });
 
@@ -352,7 +353,7 @@ const GridItemCard = React.memo(function GridItemCard({
   showGroup: boolean;
 }) {
   return (
-    <Pressable
+    <HapticPressable
       className={cn(
         "bg-card relative rounded-xl p-4 gap-1 border border-border items-center m-2",
         item.disabled && "opacity-40",
@@ -369,7 +370,7 @@ const GridItemCard = React.memo(function GridItemCard({
       {showGroup && item.group && (
         <Text className="text-xs text-muted-foreground">{item.group}</Text>
       )}
-    </Pressable>
+    </HapticPressable>
   );
 });
 

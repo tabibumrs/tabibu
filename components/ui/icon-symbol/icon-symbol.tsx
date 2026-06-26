@@ -62,10 +62,8 @@ const MAPPING = {
   "xmark.circle": "cancel",
   "arrow.right.circle": "arrow-forward-ios",
   "checkmark": "check",
-  // Auth / login
-  "lock.fill": "lock",
-  "person.fill": "person",
-  "rectangle.portrait.and.arrow.right": "logout",
+  // Drag handle
+  "arrow.up.and.down.and.arrow.left.and.right": "open-with",
 } as IconMapping;
 
 /**

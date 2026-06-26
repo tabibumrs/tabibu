@@ -464,7 +464,7 @@ function Vitals() {
 
       <RecordVitalsModal
         open={open}
-        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
         patientId={patient.id}
       />
     </View>

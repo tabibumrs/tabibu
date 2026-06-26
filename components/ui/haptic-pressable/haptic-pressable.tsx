@@ -2,7 +2,7 @@ import { PlatformPressable } from "@react-navigation/elements";
 import * as Haptics from "expo-haptics";
 import type React from "react";
 
-type PlatformPressableProps = React.ComponentPropsWithoutRef<
+export type PlatformPressableProps = React.ComponentPropsWithoutRef<
   typeof PlatformPressable
 >;
 

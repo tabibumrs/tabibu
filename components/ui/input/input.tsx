@@ -1,104 +1,87 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  type TextInputProps,
-} from "react-native";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import React from "react";
+import { View, TextInput, useColorScheme, Platform } from "react-native";
+import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-/**
- * Input — the shared single-line text field primitive (design.md §6/§10).
- *
- * Matches the field styling used inside DynamicForm (rounded-xl border bg-card)
- * but is reusable on its own for auth, search, and any standalone field. Label
- * uses the overline style (§3); focus switches the border to the primary ring
- * (§2). Pass `secureTextEntry` to get a built-in show/hide toggle.
- */
-export interface InputProps extends TextInputProps {
-  label?: string;
-  error?: string;
-  required?: boolean;
-  /** SF Symbol name rendered on the left (mapped in icon-symbol). */
-  leftIcon?: string;
-  /** Monospace value — for IDs, codes, usernames (§3). */
-  mono?: boolean;
-  containerClassName?: string;
+const inputVariants = cva(
+  "rounded-md border py-2 text-foreground placeholder:text-muted-foreground",
+  {
+    variants: {
+      variant: {
+        default: "border-input bg-background p-2",
+        ghost: "border-transparent bg-transparent p-2",
+      },
+      size: {
+        sm: "min-h-9 px-3 text-sm",
+        md: "min-h-12 px-4 text-base",
+        lg: "min-h-14 px-5 text-lg",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "md",
+    },
+  },
+);
+
+export interface InputProps
+  extends
+    React.ComponentPropsWithoutRef<typeof TextInput>,
+    VariantProps<typeof inputVariants> {
+  className?: string;
+  leadingIcon?: React.ReactNode;
+  trailingIcon?: React.ReactNode;
 }
 
-const MUTED = "#9ca3af";
-const PRIMARY = "#7C3AED";
+export const Input = React.forwardRef<
+  React.ElementRef<typeof TextInput>,
+  InputProps
+>(function Input(
+  { variant, size, className, leadingIcon, trailingIcon, ...props },
+  ref,
+) {
+  const hasIcons = !!(leadingIcon || trailingIcon);
+  const dark = useColorScheme() === "dark";
+  const caret = dark ? "#fafafa" : "#18181b";
 
-export function Input({
-  label,
-  error,
-  required,
-  leftIcon,
-  mono,
-  containerClassName,
-  secureTextEntry,
-  className,
-  onFocus,
-  onBlur,
-  ...props
-}: InputProps) {
-  const [focused, setFocused] = useState(false);
-  const [hidden, setHidden] = useState(!!secureTextEntry);
-  const isPassword = !!secureTextEntry;
-  const iconColor = error ? "#DC2626" : focused ? PRIMARY : MUTED;
+  if (!hasIcons) {
+    return (
+      <TextInput
+        ref={ref}
+        className={cn(inputVariants({ variant, size }), className)}
+        placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
+        keyboardAppearance={dark ? "dark" : "light"}
+        selectionColor={caret}
+        cursorColor={caret}
+        {...props}
+      />
+    );
+  }
 
   return (
-    <View className="gap-1.5">
-      {label ? (
-        <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-          {required ? <Text className="text-danger"> *</Text> : null}
-        </Text>
-      ) : null}
-
-      <View
+    <View
+      className={cn(
+        "flex-row items-center",
+        inputVariants({ variant, size }),
+        className,
+      )}
+    >
+      {leadingIcon && <View className="me-2">{leadingIcon}</View>}
+      <TextInput
+        ref={ref}
+        // text-base sets lineHeight which mis-centers the cursor on iOS.
+        // Keep it on Android so the input matches the variant font size.
         className={cn(
-          "flex-row items-center rounded-xl border bg-card px-3.5",
-          focused ? "border-primary" : "border-border",
-          error ? "border-danger" : undefined,
-          containerClassName,
+          "flex-1 text-foreground p-0",
+          Platform.OS !== "ios" && "text-base",
         )}
-      >
-        {leftIcon ? (
-          <IconSymbol name={leftIcon as never} size={18} color={iconColor} style={{ marginRight: 8 }} />
-        ) : null}
-
-        <TextInput
-          className={cn("flex-1 py-3 text-base text-foreground", mono && "font-mono", className)}
-          placeholderTextColor={MUTED}
-          secureTextEntry={isPassword && hidden}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
-          {...props}
-        />
-
-        {isPassword ? (
-          <Pressable
-            onPress={() => setHidden((h) => !h)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={hidden ? "Show password" : "Hide password"}
-            className="pl-2 active:opacity-60"
-          >
-            <IconSymbol name={hidden ? "eye.fill" : "eye.slash"} size={18} color={MUTED} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {error ? <Text className="text-xs text-danger">{error}</Text> : null}
+        placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
+        keyboardAppearance={dark ? "dark" : "light"}
+        selectionColor={caret}
+        cursorColor={caret}
+        {...props}
+      />
+      {trailingIcon && <View className="ms-2">{trailingIcon}</View>}
     </View>
   );
-}
+});
