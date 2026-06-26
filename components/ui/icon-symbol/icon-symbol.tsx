@@ -64,6 +64,9 @@ const MAPPING = {
   "checkmark": "check",
   // Drag handle
   "arrow.up.and.down.and.arrow.left.and.right": "open-with",
+  // Auth / login
+  "lock.fill": "lock",
+  "person.fill": "person",
 } as IconMapping;
 
 /**

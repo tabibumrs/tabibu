@@ -48,7 +48,7 @@ export const Input = React.forwardRef<
     return (
       <TextInput
         ref={ref}
-        className={cn(inputVariants({ variant, size }), className)}
+        className={cn(inputVariants({ variant, size }), "outline-none", className)}
         placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
         keyboardAppearance={dark ? "dark" : "light"}
         selectionColor={caret}
@@ -72,7 +72,7 @@ export const Input = React.forwardRef<
         // text-base sets lineHeight which mis-centers the cursor on iOS.
         // Keep it on Android so the input matches the variant font size.
         className={cn(
-          "flex-1 text-foreground p-0",
+          "flex-1 text-foreground p-0 outline-none",
           Platform.OS !== "ios" && "text-base",
         )}
         placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}

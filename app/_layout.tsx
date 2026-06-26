@@ -29,21 +29,35 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <BottomSheetModalProvider>
-        <ThemeProvider
-          value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
-        >
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="register"
-              options={{ presentation: "modal", headerShown: false }}
-            />
-          </Stack>
-          <StatusBar style="auto" />
-        </ThemeProvider>
-        <PortalHost />
-      </BottomSheetModalProvider>
+      <SafeAreaProvider>
+        <BottomSheetModalProvider>
+          <ThemeProvider
+            value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
+          >
+            {!hasHydrated ? (
+              <View className="flex-1 items-center justify-center bg-background">
+                <ActivityIndicator color="#7C3AED" />
+              </View>
+            ) : (
+              <Stack>
+                <Stack.Protected guard={isAuthenticated}>
+                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                  <Stack.Screen
+                    name="register"
+                    options={{ presentation: "modal", headerShown: false }}
+                  />
+                </Stack.Protected>
+
+                <Stack.Protected guard={!isAuthenticated}>
+                  <Stack.Screen name="login" options={{ headerShown: false }} />
+                </Stack.Protected>
+              </Stack>
+            )}
+            <StatusBar style="auto" />
+          </ThemeProvider>
+          <PortalHost />
+        </BottomSheetModalProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
