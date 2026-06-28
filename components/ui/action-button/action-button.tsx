@@ -32,11 +32,14 @@ export interface ActionButtonItem {
   variant?: FABProps["variant"];
 }
 
+export type ActionLabelPosition = "left" | "right";
+
 export interface ActionButtonProps {
   items: ActionButtonItem[];
   icon?: React.ReactNode;
   size?: NonNullable<FABProps["size"]>;
   side?: ActionSide;
+  labelPosition?: ActionLabelPosition;
   className?: string;
   onLayout?: (e: LayoutChangeEvent) => void;
 }
@@ -52,24 +55,30 @@ const FAB_SIZE_PX: Record<NonNullable<FABProps["size"]>, number> = {
 // Items are absolutely positioned so they float outside the root View's
 // layout bounds. This keeps the root View trigger-sized, which prevents the
 // GestureDetector hit area from covering the invisible items space.
-function itemsContainerStyle(side: ActionSide, triggerPx: number): ViewStyle {
+function itemsContainerStyle(
+  side: ActionSide,
+  triggerPx: number,
+  labelPosition: ActionLabelPosition,
+): ViewStyle {
   const shared = { position: "absolute" as const, gap: GAP };
   switch (side) {
     case "up":
       return {
         ...shared,
         bottom: triggerPx + GAP,
-        right: 0,
+        ...(labelPosition === "left"
+          ? { right: 0, alignItems: "flex-end" as const }
+          : { left: 0, alignItems: "flex-start" as const }),
         flexDirection: "column-reverse",
-        alignItems: "flex-end",
       };
     case "down":
       return {
         ...shared,
         top: triggerPx + GAP,
-        right: 0,
+        ...(labelPosition === "left"
+          ? { right: 0, alignItems: "flex-end" as const }
+          : { left: 0, alignItems: "flex-start" as const }),
         flexDirection: "column",
-        alignItems: "flex-end",
       };
     case "left":
       return {
@@ -110,8 +119,30 @@ interface ActionItemProps {
   index: number;
   totalItems: number;
   side: ActionSide;
+  labelPosition: ActionLabelPosition;
   progress: SharedValue<number>;
   onPress: () => void;
+}
+
+function ActionItemLabel({ label, compact }: { label: string; compact?: boolean }) {
+  return (
+    <View
+      className={cn(
+        "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm",
+        IsWeb && "flex flex-1 w-max",
+      )}
+      style={{ maxHeight: 32 }}
+    >
+      <Text
+        className={cn(
+          "font-medium text-foreground",
+          compact ? "text-xs text-center" : "text-sm",
+        )}
+      >
+        {label}
+      </Text>
+    </View>
+  );
 }
 
 function ActionItem({
@@ -119,6 +150,7 @@ function ActionItem({
   index,
   totalItems,
   side,
+  labelPosition,
   progress,
   onPress,
 }: ActionItemProps) {
@@ -153,21 +185,13 @@ function ActionItem({
         ],
   }));
 
+  const labelBeforeIcon = isVertical && labelPosition === "left";
+
   return (
     <Animated.View style={style} className={ITEM_CLASS[side]}>
-      {isVertical && (
-        <View
-          className={cn(
-            "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm",
-            IsWeb && "flex flex-1 w-max",
-          )}
-          style={{ maxHeight: 32 }}
-        >
-          <Text className="text-sm font-medium text-foreground">
-            {item.label}
-          </Text>
-        </View>
-      )}
+      {labelBeforeIcon ? (
+        <ActionItemLabel label={item.label} compact={!isVertical} />
+      ) : null}
       <FAB
         size="sm"
         position="none"
@@ -175,19 +199,9 @@ function ActionItem({
         icon={item.icon}
         onPress={onPress}
       />
-      {!isVertical && (
-        <View
-          className={cn(
-            "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm",
-            IsWeb && "flex flex-1 w-max",
-          )}
-          style={{ maxHeight: 32 }}
-        >
-          <Text className="text-xs font-medium text-foreground text-center">
-            {item.label}
-          </Text>
-        </View>
-      )}
+      {!labelBeforeIcon ? (
+        <ActionItemLabel label={item.label} compact={!isVertical} />
+      ) : null}
     </Animated.View>
   );
 }
@@ -197,6 +211,7 @@ export function ActionButton({
   icon,
   size = "md",
   side = "down",
+  labelPosition = "left",
   className,
   onLayout,
 }: ActionButtonProps) {
@@ -239,7 +254,7 @@ export function ActionButton({
       />
 
       <View
-        style={itemsContainerStyle(side, FAB_SIZE_PX[size])}
+        style={itemsContainerStyle(side, FAB_SIZE_PX[size], labelPosition)}
         pointerEvents={open ? "box-none" : "none"}
       >
         {items.map((item, i) => (
@@ -249,6 +264,7 @@ export function ActionButton({
             index={i}
             totalItems={items.length}
             side={side}
+            labelPosition={labelPosition}
             progress={progress}
             onPress={() => {
               toggle();

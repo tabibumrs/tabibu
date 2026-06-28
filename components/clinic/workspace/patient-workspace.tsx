@@ -81,13 +81,16 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
   const railW = useSharedValue(0);
   const railH = useSharedValue(0);
   const [measured, setMeasured] = useState(false);
-
   const savedRailPosition = useUIStore((s) => s.railPosition);
   const setRailPosition = useUIStore((s) => s.setRailPosition);
+  const [railSide, setRailSide] = useState<"left" | "right">(
+    savedRailPosition?.side ?? "right",
+  );
 
   const persistPosition = useCallback(
     (side: "left" | "right", topFraction: number) => {
       setRailPosition({ side, topFraction });
+      setRailSide(side);
     },
     [setRailPosition],
   );
@@ -139,9 +142,11 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
     if (!savedRailPosition) {
       // Default: trigger rests at the bottom of the safe area.
       ty.value = maxTy;
+      setRailSide("right");
       return;
     }
     tx.value = savedRailPosition.side === "left" ? minTx : 0;
+    setRailSide(savedRailPosition.side);
     ty.value = clamp(
       savedRailPosition.topFraction * screenH - railBaseTop,
       minTy,
@@ -158,12 +163,14 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
       insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
     const maxTy = railBaseBottom - bottomClearance;
     const centerX = screenW - RAIL_MARGIN - railW.value / 2 + tx.value;
-    const targetTx = centerX < screenW / 2 ? minTx : clamp(tx.value, minTx, 0);
+    const snapLeft = centerX < screenW / 2;
+    const targetTx = snapLeft ? minTx : clamp(tx.value, minTx, 0);
     tx.value = withTiming(targetTx, {
       duration: 200,
       easing: Easing.out(Easing.cubic),
     });
     ty.value = clamp(ty.value, minTy, maxTy);
+    setRailSide(snapLeft ? "left" : "right");
   }, [
     screenW,
     screenH,
@@ -246,7 +253,12 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
         ]}
       >
         <GestureDetector gesture={dragGesture}>
-          <ActionButton onLayout={onRailLayout} items={railItems} side="up" />
+          <ActionButton
+            onLayout={onRailLayout}
+            items={railItems}
+            side="up"
+            labelPosition={railSide === "left" ? "right" : "left"}
+          />
         </GestureDetector>
       </Animated.View>
 
