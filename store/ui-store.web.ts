@@ -1,30 +1,45 @@
 import { create } from "zustand";
 import type { UISettings, RailPosition } from "@/types/ui-settings";
 import type { ScreenModule } from "@/lib/modules";
-import {
-  DEFAULT_DEPARTMENT,
-  presetModules,
-  type DepartmentCode,
-} from "@/lib/departments";
 
-const STORAGE_KEY = "tabibu-ui-settings";
+const BASE_MODULES: readonly ScreenModule[] = ["dashboard", "settings"];
+const STORAGE_PREFIX = "tabibu-ui-settings:";
 
-function loadSettings(): Partial<UISettings> {
+function defaultSettings(modules: readonly ScreenModule[] = []): UISettings {
+  return {
+    sidebarPinned: false,
+    starred: [...new Set([...BASE_MODULES, ...modules])],
+    railPosition: undefined,
+    colorSchemePreference: "system",
+    accentTheme: "violet",
+    diagnosticsEnabled: false,
+    crashReportsEnabled: false,
+    encryptionEnabled: true,
+  };
+}
+
+function loadSettings(profileId: string): UISettings | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Partial<UISettings>) : {};
+    const raw = localStorage.getItem(STORAGE_PREFIX + profileId);
+    return raw ? (JSON.parse(raw) as UISettings) : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-function saveSettings(state: UISettings) {
+function saveSettings(profileId: string | null, settings: UISettings) {
+  if (!profileId) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_PREFIX + profileId, JSON.stringify(settings));
   } catch {}
 }
 
 interface UIState extends UISettings {
+  activeProfileId: string | null;
+  loadForProfile: (profileId: string, seedModules?: ScreenModule[]) => Promise<void>;
+  clearActiveProfile: () => void;
+  forgetProfile: (profileId: string) => void;
+
   setSidebarPinned: (pinned: boolean) => void;
   toggleSidebarPinned: () => void;
 
@@ -33,73 +48,107 @@ interface UIState extends UISettings {
   toggleStar: (module: ScreenModule) => void;
   isStarred: (module: ScreenModule) => boolean;
 
-  setDepartment: (code: DepartmentCode) => void;
-  resetToPreset: () => void;
+  setStarredFromAbility: (modules: ScreenModule[]) => void;
 
   setRailPosition: (position: RailPosition) => void;
+
+  setColorSchemePreference: (pref: UISettings["colorSchemePreference"]) => void;
+  setAccentTheme: (theme: UISettings["accentTheme"]) => void;
+  setDiagnosticsEnabled: (enabled: boolean) => void;
+  setCrashReportsEnabled: (enabled: boolean) => void;
+  setEncryptionEnabled: (enabled: boolean) => void;
 
   // Ephemeral — not persisted
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
 }
 
-const saved = loadSettings();
-const initialDepartment = saved.department ?? DEFAULT_DEPARTMENT;
+function persistCurrent(get: () => UIState) {
+  const {
+    activeProfileId, sidebarPinned, starred, railPosition,
+    colorSchemePreference, accentTheme, diagnosticsEnabled, crashReportsEnabled, encryptionEnabled,
+  } = get();
+  saveSettings(activeProfileId, {
+    sidebarPinned, starred, railPosition,
+    colorSchemePreference, accentTheme, diagnosticsEnabled, crashReportsEnabled, encryptionEnabled,
+  });
+}
 
 export const useUIStore = create<UIState>()((set, get) => ({
-  sidebarPinned: saved.sidebarPinned ?? false,
-  starred: saved.starred ?? [...presetModules(initialDepartment)],
-  department: initialDepartment,
-  railPosition: saved.railPosition,
+  ...defaultSettings(),
+  activeProfileId: null,
   searchOpen: false,
 
-  setSidebarPinned: (pinned) =>
-    set((s) => {
-      saveSettings({ sidebarPinned: pinned, starred: s.starred, department: s.department, railPosition: s.railPosition });
-      return { sidebarPinned: pinned };
-    }),
-  toggleSidebarPinned: () =>
-    set((s) => {
-      const sidebarPinned = !s.sidebarPinned;
-      saveSettings({ sidebarPinned, starred: s.starred, department: s.department, railPosition: s.railPosition });
-      return { sidebarPinned };
-    }),
+  // localStorage is synchronous, but the action stays async to match
+  // ui-store.ts's signature — session-store.web.ts awaits it either way.
+  loadForProfile: async (profileId, seedModules) => {
+    const saved = loadSettings(profileId);
+    const settings = saved ?? defaultSettings(seedModules);
+    set({ ...settings, activeProfileId: profileId });
+    if (!saved) saveSettings(profileId, settings);
+  },
+  clearActiveProfile: () => set({ ...defaultSettings(), activeProfileId: null }),
+  forgetProfile: (profileId) => {
+    try {
+      localStorage.removeItem(STORAGE_PREFIX + profileId);
+    } catch {}
+  },
 
-  star: (module) =>
-    set((s) => {
-      if (s.starred.includes(module)) return s;
-      const starred = [...s.starred, module];
-      saveSettings({ sidebarPinned: s.sidebarPinned, starred, department: s.department, railPosition: s.railPosition });
-      return { starred };
-    }),
-  unstar: (module) =>
-    set((s) => {
-      const starred = s.starred.filter((m) => m !== module);
-      saveSettings({ sidebarPinned: s.sidebarPinned, starred, department: s.department, railPosition: s.railPosition });
-      return { starred };
-    }),
+  setSidebarPinned: (pinned) => {
+    set({ sidebarPinned: pinned });
+    persistCurrent(get);
+  },
+  toggleSidebarPinned: () => {
+    set((s) => ({ sidebarPinned: !s.sidebarPinned }));
+    persistCurrent(get);
+  },
+
+  star: (module) => {
+    set((s) =>
+      s.starred.includes(module) ? s : { starred: [...s.starred, module] },
+    );
+    persistCurrent(get);
+  },
+  unstar: (module) => {
+    set((s) => ({ starred: s.starred.filter((m) => m !== module) }));
+    persistCurrent(get);
+  },
   toggleStar: (module) =>
-    get().starred.includes(module) ? get().unstar(module) : get().star(module),
+    get().starred.includes(module)
+      ? get().unstar(module)
+      : get().star(module),
   isStarred: (module) => get().starred.includes(module),
 
-  setDepartment: (code) =>
-    set((s) => {
-      const starred = [...presetModules(code)];
-      saveSettings({ sidebarPinned: s.sidebarPinned, starred, department: code, railPosition: s.railPosition });
-      return { department: code, starred };
-    }),
-  resetToPreset: () =>
-    set((s) => {
-      const starred = [...presetModules(s.department)];
-      saveSettings({ sidebarPinned: s.sidebarPinned, starred, department: s.department, railPosition: s.railPosition });
-      return { starred };
-    }),
+  setStarredFromAbility: (modules) => {
+    set({ starred: [...new Set([...BASE_MODULES, ...modules])] });
+    persistCurrent(get);
+  },
 
-  setRailPosition: (position) =>
-    set((s) => {
-      saveSettings({ sidebarPinned: s.sidebarPinned, starred: s.starred, department: s.department, railPosition: position });
-      return { railPosition: position };
-    }),
+  setRailPosition: (position) => {
+    set({ railPosition: position });
+    persistCurrent(get);
+  },
+
+  setColorSchemePreference: (pref) => {
+    set({ colorSchemePreference: pref });
+    persistCurrent(get);
+  },
+  setAccentTheme: (theme) => {
+    set({ accentTheme: theme });
+    persistCurrent(get);
+  },
+  setDiagnosticsEnabled: (enabled) => {
+    set({ diagnosticsEnabled: enabled });
+    persistCurrent(get);
+  },
+  setCrashReportsEnabled: (enabled) => {
+    set({ crashReportsEnabled: enabled });
+    persistCurrent(get);
+  },
+  setEncryptionEnabled: (enabled) => {
+    set({ encryptionEnabled: enabled });
+    persistCurrent(get);
+  },
 
   setSearchOpen: (open) => set({ searchOpen: open }),
 }));

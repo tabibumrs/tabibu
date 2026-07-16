@@ -1,14 +1,25 @@
 /**
  * Central module registry — single source of truth for every module in Tabibu.
  *
+ * Module IDs match backend module names exactly so that privilege strings
+ * returned by POST /v1/account/login (e.g. "clinical:read") map directly to
+ * module visibility via rulesFromPrivileges() — no translation layer needed.
+ * Frontend CASL is module-level only; fine-grained within-module permissions
+ * are enforced by the backend API.
+ *
  * Adding a module means adding one entry here. The ScreenModule union type,
- * CASL subject names, API prefixes, icon names, owned routes, sidebar grouping,
- * and per-module quick actions are all derived from this object — never repeated
- * manually elsewhere. See design.md §2 and §8.
+ * CASL subject names, API prefixes, icon names, owned routes, and per-module
+ * quick actions are all derived from this object — never repeated manually.
+ * See design.md §2 and §8.
  */
 
-/** Sidebar grouping — modules cluster under these headings when the rail expands. */
-export type ModuleGroup = "Clinical" | "Diagnostics" | "Insights" | "System";
+/** Sidebar grouping — modules cluster under these headings in the expanded rail. */
+export type ModuleGroup =
+  | "Clinical"
+  | "Diagnostics"
+  | "Insights"
+  | "System"
+  | "Finance";
 
 export type ModuleEntry = {
   readonly id: string;
@@ -22,7 +33,13 @@ export type ModuleEntry = {
   readonly routes: readonly string[];
   /** Base URL prefix for every API call owned by this module. */
   readonly apiPrefix: string;
-  /** Heading this module sits under in the expanded rail. */
+  /**
+   * Backend privilege string that grants access to this module (e.g.
+   * "patients:read"). Modules with "always" are visible to every signed-in
+   * user (dashboard, settings) — they don't require a specific privilege.
+   */
+  readonly requiredPrivilege: string | "always";
+  /** Heading this module sits under in the expanded sidebar rail. */
   readonly group: ModuleGroup;
   /**
    * The single primary action this module surfaces (in the screen top bar and
@@ -44,7 +61,8 @@ export const MODULE_REGISTRY = {
     sfSymbol: "square.grid.2x2.fill",
     routes: ["/", "/index"],
     apiPrefix: "/api/dashboard",
-    group: "Clinical",
+    requiredPrivilege: "always",
+    group: "System",
   },
   patients: {
     id: "patients",
@@ -53,6 +71,7 @@ export const MODULE_REGISTRY = {
     sfSymbol: "person.2.fill",
     routes: ["/patients"],
     apiPrefix: "/api/patients",
+    requiredPrivilege: "patients:read",
     group: "Clinical",
     quickAction: { label: "New Patient", sfSymbol: "person.badge.plus" },
   },
@@ -63,6 +82,7 @@ export const MODULE_REGISTRY = {
     sfSymbol: "waveform.path.ecg",
     routes: ["/triage"],
     apiPrefix: "/api/triage",
+    requiredPrivilege: "visits:read",
     group: "Clinical",
     quickAction: {
       label: "Check Vitals",
@@ -70,17 +90,43 @@ export const MODULE_REGISTRY = {
       needsPatient: true,
     },
   },
-  "clinical-operations": {
-    id: "clinical-operations",
-    label: "Consults",
-    caslSubject: "ClinicalOperations",
+  visits: {
+    id: "visits",
+    label: "Visits",
+    caslSubject: "Visits",
+    sfSymbol: "calendar.badge.plus",
+    routes: ["/visits"],
+    apiPrefix: "/api/visits",
+    requiredPrivilege: "visits:read",
+    group: "Clinical",
+  },
+  clinical: {
+    id: "clinical",
+    label: "Clinical",
+    caslSubject: "Clinical",
     sfSymbol: "cross.case.fill",
-    routes: ["/clinical-operations"],
-    apiPrefix: "/api/clinical-operations",
+    routes: ["/clinical"],
+    apiPrefix: "/api/clinical",
+    requiredPrivilege: "clinical:read",
     group: "Clinical",
     quickAction: {
       label: "Start Consultation",
       sfSymbol: "stethoscope",
+      needsPatient: true,
+    },
+  },
+  orders: {
+    id: "orders",
+    label: "Orders",
+    caslSubject: "Orders",
+    sfSymbol: "list.clipboard",
+    routes: ["/orders"],
+    apiPrefix: "/api/orders",
+    requiredPrivilege: "orders:read",
+    group: "Clinical",
+    quickAction: {
+      label: "New Order",
+      sfSymbol: "plus",
       needsPatient: true,
     },
   },
@@ -91,6 +137,7 @@ export const MODULE_REGISTRY = {
     sfSymbol: "pills.fill",
     routes: ["/pharmacy"],
     apiPrefix: "/api/pharmacy",
+    requiredPrivilege: "orders:read",
     group: "Diagnostics",
     quickAction: {
       label: "New Dispense",
@@ -105,12 +152,23 @@ export const MODULE_REGISTRY = {
     sfSymbol: "testtube.2",
     routes: ["/laboratory"],
     apiPrefix: "/api/laboratory",
+    requiredPrivilege: "orders:read",
     group: "Diagnostics",
     quickAction: {
       label: "New Lab Order",
       sfSymbol: "testtube.2",
       needsPatient: true,
     },
+  },
+  billing: {
+    id: "billing",
+    label: "Billing",
+    caslSubject: "Billing",
+    sfSymbol: "creditcard.fill",
+    routes: ["/billing"],
+    apiPrefix: "/api/billing",
+    requiredPrivilege: "billing:read",
+    group: "Finance",
   },
   reports: {
     id: "reports",
@@ -119,7 +177,38 @@ export const MODULE_REGISTRY = {
     sfSymbol: "chart.xyaxis.line",
     routes: ["/reports"],
     apiPrefix: "/api/reports",
+    requiredPrivilege: "reports:read",
     group: "Insights",
+  },
+  inventory: {
+    id: "inventory",
+    label: "Inventory",
+    caslSubject: "Inventory",
+    sfSymbol: "shippingbox.fill",
+    routes: ["/inventory"],
+    apiPrefix: "/api/inventory",
+    requiredPrivilege: "inventory:read",
+    group: "System",
+  },
+  notifications: {
+    id: "notifications",
+    label: "Notifications",
+    caslSubject: "Notifications",
+    sfSymbol: "bell.fill",
+    routes: ["/notifications"],
+    apiPrefix: "/api/notifications",
+    requiredPrivilege: "always",
+    group: "System",
+  },
+  admin: {
+    id: "admin",
+    label: "Admin",
+    caslSubject: "Admin",
+    sfSymbol: "shield.fill",
+    routes: ["/admin"],
+    apiPrefix: "/api/admin",
+    requiredPrivilege: "admin:users:manage",
+    group: "System",
   },
   settings: {
     id: "settings",
@@ -128,6 +217,17 @@ export const MODULE_REGISTRY = {
     sfSymbol: "gearshape.fill",
     routes: ["/settings"],
     apiPrefix: "/api/settings",
+    requiredPrivilege: "always",
+    group: "System",
+  },
+  extensions: {
+    id: "extensions",
+    label: "Extensions",
+    caslSubject: "Extensions",
+    sfSymbol: "puzzlepiece.extension.fill",
+    routes: ["/extensions"],
+    apiPrefix: "/api/extensions",
+    requiredPrivilege: "admin:extensions:view",
     group: "System",
   },
 } satisfies Record<string, ModuleEntry>;

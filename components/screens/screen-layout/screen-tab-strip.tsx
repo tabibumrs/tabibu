@@ -1,7 +1,7 @@
 import { ScrollView, Pressable, View, StyleSheet } from "react-native";
 import { ThemedText } from "@/components/ui/themed-text/themed-text";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import type { ScreenTabConfig } from "./types";
+import type { ScreenTabConfig } from "@/types/screen-layout";
 
 export const TAB_STRIP_H = 44;
 
@@ -16,8 +16,8 @@ export function ScreenTabStrip({
   activeTab,
   onTabChange,
 }: ScreenTabStripProps) {
-  const primaryColor = useThemeColor({}, "primary" as any) ?? "#7C3AED";
-  const mutedColor = useThemeColor({}, "mutedForeground" as any) ?? "#71717a";
+  const primaryColor = useThemeColor("primary");
+  const mutedColor = useThemeColor("muted-foreground");
 
   return (
     <ScrollView
@@ -61,7 +61,6 @@ const styles = StyleSheet.create({
     height: TAB_STRIP_H,
   },
   content: {
-    paddingHorizontal: 16,
     gap: 8,
     alignItems: "center",
   },

@@ -5,7 +5,7 @@
  * generic `orders` spine + `orderables` catalog.
  */
 import type { FieldConfig } from "@/components/ui/dynamic-form";
-import type { OrderKind } from "@/store/clinic-store";
+import type { OrderKind } from "@/store/orders-store";
 
 export const LAB_TESTS = [
   "Complete blood count",

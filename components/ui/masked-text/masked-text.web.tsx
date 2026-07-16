@@ -28,8 +28,8 @@ export const MaskedText: React.FC<MaskedTextProps> = ({
   toggle = false,
 }) => {
   const [revealed, setRevealed] = useState(false);
-  const color = useThemeColor({ light: lightColor, dark: darkColor }, "text");
-  const iconColor = useThemeColor({}, "icon");
+  const color = useThemeColor("foreground", { light: lightColor, dark: darkColor });
+  const iconColor = useThemeColor("muted-foreground");
 
   const onTogglePress = () => {
     setRevealed((r) => !r);

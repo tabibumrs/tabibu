@@ -208,8 +208,8 @@ export const MaskedText: React.FC<MaskedTextProps> = ({
   const [masksVisible, setMasksVisible] = useState(true);
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
-  const color = useThemeColor({ light: lightColor, dark: darkColor }, "text");
-  const iconColor = useThemeColor({}, "icon");
+  const color = useThemeColor("foreground", { light: lightColor, dark: darkColor });
+  const iconColor = useThemeColor("muted-foreground");
 
   const handleTextLayout = (
     event: NativeSyntheticEvent<TextLayoutEventData>,

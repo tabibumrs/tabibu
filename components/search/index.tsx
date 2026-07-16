@@ -12,6 +12,7 @@ import { useUIStore } from "@/store/ui-store";
 import { useAbilityStore } from "@/store/ability-store";
 import { useRouter } from "expo-router";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 const ALWAYS_PINNED: ScreenModule[] = ["dashboard", "settings"];
 
@@ -25,6 +26,7 @@ interface ModuleRowProps {
 function ModuleRow({ item, onSelect }: ModuleRowProps) {
   const starred = useUIStore((s) => s.starred);
   const toggleStar = useUIStore((s) => s.toggleStar);
+  const primaryColor = useThemeColor("primary");
 
   const module = item.value as ScreenModule;
   const entry = MODULE_REGISTRY[module];
@@ -38,7 +40,11 @@ function ModuleRow({ item, onSelect }: ModuleRowProps) {
         onPress={onSelect}
       >
         <View className="h-9 w-9 items-center justify-center rounded-xl bg-accent">
-          <IconSymbol name={entry.sfSymbol as any} size={18} color="#7C3AED" />
+          <IconSymbol
+            name={entry.sfSymbol as any}
+            size={18}
+            color={primaryColor}
+          />
         </View>
         <Text className="flex-1 text-sm font-medium text-foreground">
           {entry.label}
@@ -56,7 +62,7 @@ function ModuleRow({ item, onSelect }: ModuleRowProps) {
           <IconSymbol
             name={on ? "star.fill" : "star"}
             size={18}
-            color={on ? "#7C3AED" : "#a1a1aa"}
+            color={on ? primaryColor : "#a1a1aa"}
           />
         )}
       </HapticPressable>

@@ -10,6 +10,7 @@ const inputVariants = cva(
       variant: {
         default: "border-input bg-background p-2",
         ghost: "border-transparent bg-transparent p-2",
+        card: "rounded-xl border-border bg-card p-2",
       },
       size: {
         sm: "min-h-9 px-3 text-sm",
@@ -48,7 +49,11 @@ export const Input = React.forwardRef<
     return (
       <TextInput
         ref={ref}
-        className={cn(inputVariants({ variant, size }), "outline-none", className)}
+        className={cn(
+          inputVariants({ variant, size }),
+          "outline-none",
+          className,
+        )}
         placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
         keyboardAppearance={dark ? "dark" : "light"}
         selectionColor={caret}

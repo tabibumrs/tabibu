@@ -53,6 +53,12 @@ const STATUS_TONE: Record<string, StatusTone> = {
   new: "neutral",
   incomplete: "danger",
   draft: "neutral",
+  // extension status_enum
+  running: "success",
+  stopped: "neutral",
+  error: "danger",
+  updating: "info",
+  installing: "info",
 };
 
 /** Title-cases an enum value: "in_progress" → "In Progress". */

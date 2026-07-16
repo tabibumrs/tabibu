@@ -1,10 +1,23 @@
 import { useState } from "react";
-import { View, Text, TextInput, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  Platform,
+  StyleSheet,
+} from "react-native";
+import { useRouter } from "expo-router";
 import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
+import { AdaptiveView } from "@/components/ui/adaptive-view";
 import { Button } from "@/components/ui/button/button";
 import { Select } from "@/components/ui/select";
+import { useThemeColor } from "@/hooks/use-theme-color";
 import type { SelectOption } from "@/components/ui/select";
-import type { ScreenActionConfig, TopBarRightSlot } from "./types";
+import type {
+  ScreenActionConfig,
+  TopBarRightSlot,
+} from "@/types/screen-layout";
 
 // Taller bar to fit a title + subtitle stack (design.md §3).
 export const TOP_BAR_H = 78;
@@ -20,6 +33,10 @@ interface ScreenTopBarProps {
   onSearchChange?: (q: string) => void;
   /** Called on every selection change in the select chip; updates the ScreenLayout context. */
   onSelectChange?: (value: string) => void;
+  /** When true, renders a blur-pill back button on the left instead of the title. */
+  showBack?: boolean;
+  /** Label for the back button. @default "Back" */
+  backLabel?: string;
 }
 
 function CalendarChip() {
@@ -102,22 +119,47 @@ export function ScreenTopBar({
   topBarRight,
   onSearchChange,
   onSelectChange,
+  showBack,
+  backLabel,
 }: ScreenTopBarProps) {
+  const router = useRouter();
+  const primaryColor = useThemeColor("primary");
+
   return (
     <View style={styles.bar}>
-      <View style={styles.left}>
-        <Text className="text-2xl font-bold text-foreground" numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
+      {showBack ? (
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <View style={styles.backButtonContainer} className="rounded-full p-3">
+            <AdaptiveView
+              style={StyleSheet.absoluteFillObject}
+              blurIntensity={60}
+              activate={Platform.OS !== "android"}
+              className="bg-card"
+            />
+            <IconSymbol name="chevron.left" size={18} color={primaryColor} />
+          </View>
+          <Text style={[styles.backLabel, { color: primaryColor }]}>
+            {backLabel ?? "Back"}
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={styles.left}>
           <Text
-            className="mt-0.5 text-sm text-muted-foreground"
+            className="text-2xl font-bold text-foreground"
             numberOfLines={1}
           >
-            {subtitle}
+            {title}
           </Text>
-        ) : null}
-      </View>
+          {subtitle ? (
+            <Text
+              className="mt-0.5 text-sm text-muted-foreground"
+              numberOfLines={1}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+      )}
 
       <View style={styles.right}>
         {topBarRight?.type === "calendar" ? (
@@ -174,10 +216,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
     gap: 12,
   },
   left: { flex: 1, minWidth: 0, justifyContent: "center" },
   right: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
   searchInput: { padding: 0, margin: 0 },
+  backButtonContainer: {
+    position: "relative",
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+    overflow: "hidden",
+  },
+  backButton: {
+    gap: 4,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  backLabel: { fontSize: 16, fontWeight: "500" },
 });

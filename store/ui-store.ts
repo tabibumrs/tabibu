@@ -1,15 +1,58 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { UISettings, RailPosition } from "@/types/ui-settings";
 import type { ScreenModule } from "@/lib/modules";
-import {
-  DEFAULT_DEPARTMENT,
-  presetModules,
-  type DepartmentCode,
-} from "@/lib/departments";
+
+const BASE_MODULES: readonly ScreenModule[] = ["dashboard", "settings"];
+const STORAGE_PREFIX = "tabibu-ui-settings:";
+
+function defaultSettings(modules: readonly ScreenModule[] = []): UISettings {
+  return {
+    sidebarPinned: false,
+    starred: [...new Set([...BASE_MODULES, ...modules])],
+    railPosition: undefined,
+    colorSchemePreference: "system",
+    accentTheme: "violet",
+    diagnosticsEnabled: false,
+    crashReportsEnabled: false,
+    encryptionEnabled: true,
+  };
+}
+
+async function loadSettings(profileId: string): Promise<UISettings | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_PREFIX + profileId);
+    return raw ? (JSON.parse(raw) as UISettings) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSettings(profileId: string | null, settings: UISettings) {
+  if (!profileId) return;
+  AsyncStorage.setItem(STORAGE_PREFIX + profileId, JSON.stringify(settings)).catch(() => {});
+}
 
 interface UIState extends UISettings {
+  /** Which profile the in-memory state below belongs to. Null pre-auth. */
+  activeProfileId: string | null;
+
+  /**
+   * Swaps in a profile's saved UI prefs (rail stars, pin, position) as the
+   * active in-memory state. Called by store/session-store.ts `applyProfile`
+   * on every sign-in/switch — each profile keeps its own rail customization,
+   * since two profiles can be entirely different accounts at different
+   * hospitals. `seedModules` (the profile's privilege-derived default
+   * modules) only applies the first time this profile is ever seen — once a
+   * profile has saved prefs, those are trusted as-is, even if privileges
+   * later grant new modules (the user can star those manually).
+   */
+  loadForProfile: (profileId: string, seedModules?: ScreenModule[]) => Promise<void>;
+  /** Resets in-memory state to a neutral default — called on sign-out. */
+  clearActiveProfile: () => void;
+  /** Deletes a profile's saved UI prefs — called when a profile is removed. */
+  forgetProfile: (profileId: string) => void;
+
   setSidebarPinned: (pinned: boolean) => void;
   toggleSidebarPinned: () => void;
 
@@ -18,60 +61,105 @@ interface UIState extends UISettings {
   toggleStar: (module: ScreenModule) => void;
   isStarred: (module: ScreenModule) => boolean;
 
-  setDepartment: (code: DepartmentCode) => void;
-  resetToPreset: () => void;
+  /** Re-seeds starred modules from the active profile's CASL ability — only
+   * meaningful for a profile with no saved prefs yet, see loadForProfile. */
+  setStarredFromAbility: (modules: ScreenModule[]) => void;
 
   setRailPosition: (position: RailPosition) => void;
+
+  setColorSchemePreference: (pref: UISettings["colorSchemePreference"]) => void;
+  setAccentTheme: (theme: UISettings["accentTheme"]) => void;
+  setDiagnosticsEnabled: (enabled: boolean) => void;
+  setCrashReportsEnabled: (enabled: boolean) => void;
+  setEncryptionEnabled: (enabled: boolean) => void;
 
   // Ephemeral — not persisted
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
 }
 
-export const useUIStore = create<UIState>()(
-  persist(
-    (set, get) => ({
-      sidebarPinned: false,
-      starred: [...presetModules(DEFAULT_DEPARTMENT)],
-      department: DEFAULT_DEPARTMENT,
-      railPosition: undefined,
-      searchOpen: false,
+function persistCurrent(get: () => UIState) {
+  const {
+    activeProfileId, sidebarPinned, starred, railPosition,
+    colorSchemePreference, accentTheme, diagnosticsEnabled, crashReportsEnabled, encryptionEnabled,
+  } = get();
+  saveSettings(activeProfileId, {
+    sidebarPinned, starred, railPosition,
+    colorSchemePreference, accentTheme, diagnosticsEnabled, crashReportsEnabled, encryptionEnabled,
+  });
+}
 
-      setSidebarPinned: (pinned) => set({ sidebarPinned: pinned }),
-      toggleSidebarPinned: () =>
-        set((s) => ({ sidebarPinned: !s.sidebarPinned })),
+export const useUIStore = create<UIState>()((set, get) => ({
+  ...defaultSettings(),
+  activeProfileId: null,
+  searchOpen: false,
 
-      star: (module) =>
-        set((s) =>
-          s.starred.includes(module) ? s : { starred: [...s.starred, module] },
-        ),
-      unstar: (module) =>
-        set((s) => ({ starred: s.starred.filter((m) => m !== module) })),
-      toggleStar: (module) =>
-        get().starred.includes(module)
-          ? get().unstar(module)
-          : get().star(module),
-      isStarred: (module) => get().starred.includes(module),
+  loadForProfile: async (profileId, seedModules) => {
+    const saved = await loadSettings(profileId);
+    const settings = saved ?? defaultSettings(seedModules);
+    set({ ...settings, activeProfileId: profileId });
+    if (!saved) saveSettings(profileId, settings);
+  },
+  clearActiveProfile: () => set({ ...defaultSettings(), activeProfileId: null }),
+  forgetProfile: (profileId) => {
+    AsyncStorage.removeItem(STORAGE_PREFIX + profileId).catch(() => {});
+  },
 
-      setDepartment: (code) =>
-        set({ department: code, starred: [...presetModules(code)] }),
-      resetToPreset: () =>
-        set((s) => ({ starred: [...presetModules(s.department)] })),
+  setSidebarPinned: (pinned) => {
+    set({ sidebarPinned: pinned });
+    persistCurrent(get);
+  },
+  toggleSidebarPinned: () => {
+    set((s) => ({ sidebarPinned: !s.sidebarPinned }));
+    persistCurrent(get);
+  },
 
-      setRailPosition: (position) => set({ railPosition: position }),
+  star: (module) => {
+    set((s) =>
+      s.starred.includes(module) ? s : { starred: [...s.starred, module] },
+    );
+    persistCurrent(get);
+  },
+  unstar: (module) => {
+    set((s) => ({ starred: s.starred.filter((m) => m !== module) }));
+    persistCurrent(get);
+  },
+  toggleStar: (module) =>
+    get().starred.includes(module)
+      ? get().unstar(module)
+      : get().star(module),
+  isStarred: (module) => get().starred.includes(module),
 
-      setSearchOpen: (open) => set({ searchOpen: open }),
-    }),
-    {
-      name: "tabibu-ui-settings",
-      storage: createJSONStorage(() => AsyncStorage),
-      // Only persist the UISettings fields — searchOpen is ephemeral
-      partialize: (state): UISettings => ({
-        sidebarPinned: state.sidebarPinned,
-        starred: state.starred,
-        department: state.department,
-        railPosition: state.railPosition,
-      }),
-    },
-  ),
-);
+  setStarredFromAbility: (modules) => {
+    set({ starred: [...new Set([...BASE_MODULES, ...modules])] });
+    persistCurrent(get);
+  },
+
+  setRailPosition: (position) => {
+    set({ railPosition: position });
+    persistCurrent(get);
+  },
+
+  setColorSchemePreference: (pref) => {
+    set({ colorSchemePreference: pref });
+    persistCurrent(get);
+  },
+  setAccentTheme: (theme) => {
+    set({ accentTheme: theme });
+    persistCurrent(get);
+  },
+  setDiagnosticsEnabled: (enabled) => {
+    set({ diagnosticsEnabled: enabled });
+    persistCurrent(get);
+  },
+  setCrashReportsEnabled: (enabled) => {
+    set({ crashReportsEnabled: enabled });
+    persistCurrent(get);
+  },
+  setEncryptionEnabled: (enabled) => {
+    set({ encryptionEnabled: enabled });
+    persistCurrent(get);
+  },
+
+  setSearchOpen: (open) => set({ searchOpen: open }),
+}));

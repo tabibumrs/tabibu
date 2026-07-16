@@ -8,4 +8,4 @@ export type {
   ScreenTabConfig,
   ScreenActionConfig,
   TopBarRightSlot,
-} from "./types";
+} from "@/types/screen-layout";

@@ -50,12 +50,12 @@ semantic tokens below, defined in [global.css](global.css)).
 
 ### Brand
 
-| Token | Value | Use |
-|---|---|---|
-| `primary` | **Violet 600 `#7C3AED`** | The one primary action, active nav, focus ring |
-| `primary` hover/pressed | `#6D28D9` | Hover / active depth |
-| `accent` (soft brand) | `#F5F3FF` | Selected-row tint, soft chips, hover bg |
-| `primary-foreground` | `#FFFFFF` | Text/icon on purple |
+| Token                   | Value                    | Use                                            |
+| ----------------------- | ------------------------ | ---------------------------------------------- |
+| `primary`               | **Violet 600 `#7C3AED`** | The one primary action, active nav, focus ring |
+| `primary` hover/pressed | `#6D28D9`                | Hover / active depth                           |
+| `accent` (soft brand)   | `#F5F3FF`                | Selected-row tint, soft chips, hover bg        |
+| `primary-foreground`    | `#FFFFFF`                | Text/icon on purple                            |
 
 **Rule:** at most one purple primary button per view. Everything else is
 `secondary`, `outline`, or `ghost`. Purple is a signal, not a decoration.
@@ -64,13 +64,13 @@ semantic tokens below, defined in [global.css](global.css)).
 
 These map directly to schema enums so a status renders identically everywhere.
 
-| Token | Color | Maps to enum value(s) |
-|---|---|---|
-| `danger` / `emergency` | red `#DC2626` | `triage_priority='emergency'`, `obs_interpretation='critical'`, `is_critical` |
-| `warning` / `urgent` | amber `#D97706` | `triage_priority='urgent'`, `obs_interpretation in (high,low,abnormal)` |
-| `success` / `routine` | green `#16A34A` | `triage_priority='not_urgent'`, `order_status='completed'`, `obs_interpretation='normal'`, `payment_status='paid'` |
-| `info` / `in-progress` | blue `#2563EB` | `order_status='in_progress'`, `encounter_status='ongoing'` |
-| `neutral` / `new` | zinc `#52525B` | `order_status='ordered'`, "New" patient, drafts |
+| Token                  | Color           | Maps to enum value(s)                                                                                              |
+| ---------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `danger` / `emergency` | red `#DC2626`   | `triage_priority='emergency'`, `obs_interpretation='critical'`, `is_critical`                                      |
+| `warning` / `urgent`   | amber `#D97706` | `triage_priority='urgent'`, `obs_interpretation in (high,low,abnormal)`                                            |
+| `success` / `routine`  | green `#16A34A` | `triage_priority='not_urgent'`, `order_status='completed'`, `obs_interpretation='normal'`, `payment_status='paid'` |
+| `info` / `in-progress` | blue `#2563EB`  | `order_status='in_progress'`, `encounter_status='ongoing'`                                                         |
+| `neutral` / `new`      | zinc `#52525B`  | `order_status='ordered'`, "New" patient, drafts                                                                    |
 
 Each has a `-soft` background (e.g. `bg-success-soft text-success`) for pills.
 **Status pills are always soft-bg + colored text + colored dot**, never full
@@ -88,13 +88,13 @@ saturated fills (those are reserved for primary actions).
 
 System font stack (see [constants/theme.ts](constants/theme.ts) `Fonts`).
 
-| Role | Class | Notes |
-|---|---|---|
-| Screen title | `text-2xl font-bold` | One per screen, in the hero top bar |
-| Section heading | `text-lg font-semibold` | Card titles |
-| Body | `text-sm` / `text-base` | Default content |
+| Role             | Class                                                                  | Notes                                          |
+| ---------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| Screen title     | `text-2xl font-bold`                                                   | One per screen, in the hero top bar            |
+| Section heading  | `text-lg font-semibold`                                                | Card titles                                    |
+| Body             | `text-sm` / `text-base`                                                | Default content                                |
 | Label / overline | `text-xs font-semibold uppercase tracking-wider text-muted-foreground` | Field labels, section overlines, table headers |
-| Data / numeric | `font-mono` for IDs, codes, vitals | e.g. `ORT-10483`, `BP 120/80` |
+| Data / numeric   | `font-mono` for IDs, codes, vitals                                     | e.g. `ORT-10483`, `BP 120/80`                  |
 
 Patient identifiers (`patient_identifiers.identifier`), order numbers, and codes
 are always monospace.
@@ -181,13 +181,13 @@ shifts smoothly when the sidebar is pinned or unpinned on `md+` screens.
 **Every screen declares exactly one primary action** in `config.action`, tied to
 its purpose:
 
-| Screen | Quick action |
-|---|---|
-| Patients | New Patient |
-| Triage | Check Vitals → (select patient) |
-| Consults / Clinical Ops | Start Consultation |
-| Laboratory | (worklist; results entry inline) |
-| Pharmacy | New Dispense |
+| Screen                  | Quick action                     |
+| ----------------------- | -------------------------------- |
+| Patients                | New Patient                      |
+| Triage                  | Check Vitals → (select patient)  |
+| Consults / Clinical Ops | Start Consultation               |
+| Laboratory              | (worklist; results entry inline) |
+| Pharmacy                | New Dispense                     |
 
 If the action needs a patient first, it opens the **spotlight in patient-select
 mode**, then routes into the form.
@@ -204,26 +204,27 @@ on operational screens; reserve `summaryCards` for admin/analytics.
 
 > **Mandatory lookup order before writing any new component — see §10.**
 
-| Component | Path | Notes |
-|---|---|---|
-| Button | [button](components/ui/button/button.tsx) | `variant`: default(purple)/secondary/outline/ghost/destructive/link. One `default` per view. |
-| Select | [select](components/ui/select/select.tsx) | Dropdowns, filters |
-| Tooltip | [tooltip](components/ui/tooltip/tooltip.tsx) | Rail labels when collapsed |
-| Command menu | [command-menu](components/ui/command-menu/command-menu.tsx) | Patient-select spotlight; list & grid layouts |
-| **Accordion** | [accordion](components/ui/accordion/accordion.tsx) | Expandable rows. `trigger` prop accepts `ReactNode`. If the trigger needs expand state, make it a component and call `useAccordionItem()` (re-exported from the same file) inside it. Never build a manual toggle accordion. |
-| Grid | [grid](components/ui/grid/grid.tsx) | Responsive auto-columns |
-| AdaptiveView | [adaptive-view](components/ui/adaptive-view/adaptive-view.tsx) | Glass/blur surface |
-| **StatusPill** | [status-pill](components/ui/status-pill/status-pill.tsx) | Feed any schema enum → token + dot + label. `size="sm"` for dense rows. Use everywhere. |
-| **FilterPills** | [filter-pills](components/ui/filter-pills/filter-pills.tsx) | The All/Active/New… list filter row |
-| **AppLauncher ("Apps")** | [app-launcher](components/ui/app-launcher/app-launcher.tsx) | Hero top-right; add/remove modules from the sidebar (stars) |
-| **SearchModal** | [search](components/search/index.tsx) | Shell search button target. Module navigation + inline star toggles. Items sourced from `MODULE_REGISTRY` filtered by CASL; `useUIStore` drives starred state. |
-| **Avatar** | [clinic/avatar](components/clinic/avatar.tsx) | Initials on muted circle |
-| **PatientHeaderCard** | [clinic/patient-header-card](components/clinic/patient-header-card.tsx) | Patient identity card (detail/triage/consult) |
-| **PatientPicker** | [clinic/patient-picker](components/clinic/patient-picker.tsx) | Spotlight-as-patient-search for Add-to-queue / triage intake |
-| **PatientRow / QueueRow / OrderRow** | [clinic/](components/clinic/) | Registry, queue, and order/worklist rows |
-| **DynamicForm** | [dynamic-form](components/ui/dynamic-form/dynamic-form.tsx) | Config-driven form engine — see below |
-| **OrderAccordion** | [clinic/order-accordion](components/clinic/order-accordion.tsx) | Expandable order row → `Accordion` + `AccordionItem` + `OrderTrigger` (calls `useAccordionItem()`) |
-| **RecordVitalsModal** | [clinic/record-vitals-modal](components/clinic/record-vitals-modal.tsx) | Hosts the vitals DynamicForm + optional queue move |
+| Component                     | Path                                                                        | Notes                                                                                                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button                        | [button](components/ui/button/button.tsx)                                   | `variant`: default(purple)/secondary/outline/ghost/destructive/link. One `default` per view.                                                                                                                                 |
+| Select                        | [select](components/ui/select/select.tsx)                                   | Dropdowns, filters                                                                                                                                                                                                           |
+| Tooltip                       | [tooltip](components/ui/tooltip/tooltip.tsx)                                | Rail labels when collapsed                                                                                                                                                                                                   |
+| Command menu                  | [command-menu](components/ui/command-menu/command-menu.tsx)                 | Patient-select spotlight; list & grid layouts                                                                                                                                                                                |
+| **Accordion**                 | [accordion](components/ui/accordion/accordion.tsx)                          | Expandable rows. `trigger` prop accepts `ReactNode`. If the trigger needs expand state, make it a component and call `useAccordionItem()` (re-exported from the same file) inside it. Never build a manual toggle accordion. |
+| Grid                          | [grid](components/ui/grid/grid.tsx)                                         | Responsive auto-columns                                                                                                                                                                                                      |
+| AdaptiveView                  | [adaptive-view](components/ui/adaptive-view/adaptive-view.tsx)              | Glass/blur surface                                                                                                                                                                                                           |
+| **StatusPill**                | [status-pill](components/ui/status-pill/status-pill.tsx)                    | Feed any schema enum → token + dot + label. `size="sm"` for dense rows. Use everywhere.                                                                                                                                      |
+| **FilterPills**               | [filter-pills](components/ui/filter-pills/filter-pills.tsx)                 | The All/Active/New… list filter row                                                                                                                                                                                          |
+| **AppLauncher ("Apps")**      | [app-launcher](components/ui/app-launcher/app-launcher.tsx)                 | Hero top-right; add/remove modules from the sidebar (stars)                                                                                                                                                                  |
+| **SearchModal**               | [search](components/search/index.tsx)                                       | Shell search button target. Module navigation + inline star toggles. Items sourced from `MODULE_REGISTRY` filtered by CASL; `useUIStore` drives starred state.                                                               |
+| **Avatar**                    | [ui/avatar](components/ui/avatar/index.tsx)                                 | Initials on muted circle                                                                                                                                                                                                     |
+| **PatientHeaderCard**         | [patients/patient-header-card](components/patients/patient-header-card.tsx) | Patient identity card (detail/triage/consult)                                                                                                                                                                                |
+| **PatientPicker**             | [patients/patient-picker](components/patients/patient-picker.tsx)           | Spotlight-as-patient-search for Add-to-queue / triage intake                                                                                                                                                                 |
+| **PatientRow**                | [patients/patient-row](components/patients/patient-row.tsx)                 | Registry list row                                                                                                                                                                                                            |
+| **QueueRow**                  | [triage/queue-row](components/triage/queue-row.tsx)                         | Queue/worklist row (triage, consult, pharmacy)                                                                                                                                                                               |
+| **OrderRow / OrderAccordion** | [orders/](components/orders/)                                               | Order rows; accordion uses `Accordion` + `AccordionItem`                                                                                                                                                                     |
+| **DynamicForm**               | [dynamic-form](components/ui/dynamic-form/dynamic-form.tsx)                 | Config-driven form engine — see below                                                                                                                                                                                        |
+| **RecordVitalsModal**         | [clinical/record-vitals-modal](components/clinical/record-vitals-modal.tsx) | Hosts the vitals DynamicForm + optional queue move                                                                                                                                                                           |
 
 ### DynamicForm — the config-driven engine (built)
 
@@ -239,22 +240,23 @@ echoes the `vitals` columns). Add a form by adding a config, not a component.
 The patient chart has a **fixed right rail + an Actions menu** that drive
 slide-in **`WorkspacePanel`**s (the OpenMRS Order-basket / Visit-note /
 Clinical-forms pattern). UI state lives in
-[store/chart-workspace.ts](store/chart-workspace.ts) so both the hero "Actions"
-button and the rail drive it. Panels:
+[store/workspace-store.ts](store/workspace-store.ts) so both the hero "Actions"
+button and the rail drive it. Panels live in
+[components/patients/workspace/](components/patients/workspace/):
 
-- **Order Basket** ([order-basket-panel](components/clinic/workspace/order-basket-panel.tsx))
+- **Order Basket** ([order-basket-panel](components/patients/workspace/order-basket-panel.tsx))
   — Drug + Lab sections; Add → DynamicForm `orderFields(kind)`
   ([lib/forms/orders.ts](lib/forms/orders.ts)) → basket → Sign and close →
   `addOrder`. This is the **OrderPanel**.
-- **Visit Note** ([visit-note-panel](components/clinic/workspace/visit-note-panel.tsx))
+- **Visit Note** ([visit-note-panel](components/patients/workspace/visit-note-panel.tsx))
   — DynamicForm (`VISIT_NOTE_FIELDS`) → `addVisitNote`.
-- **Clinical Forms** ([clinical-forms-panel](components/clinic/workspace/clinical-forms-panel.tsx))
+- **Clinical Forms** ([clinical-forms-panel](components/patients/workspace/clinical-forms-panel.tsx))
   — template list ([lib/forms/clinical.ts](lib/forms/clinical.ts) `CLINICAL_FORMS`)
   → DynamicForm. A clinical form is just a named field config.
 
 > When a screen's hero `action` needs local state (open a menu/panel), build the
 > `ScreenLayoutConfig` **inside** the component (see triage & patient detail),
-> or drive it from a small UI store like `chart-workspace`.
+> or drive it from a small UI store like `workspace-store`.
 
 ### Still to build (same pattern)
 
@@ -266,7 +268,135 @@ button and the rail drive it. Panels:
 
 ---
 
-## 7. Patterns & Conventions
+## 7. Module-First Folder Structure
+
+The frontend mirrors the backend module organisation (see
+`Backend/Tabibu-Server/modules/`). Adding a new end-to-end feature means
+touching clearly-scoped folders — not hunting through a flat structure.
+
+### App routes (`app/(tabs)/`)
+
+Each backend module gets its own subfolder. Plain folders, **no `_layout.tsx`
+per module** (avoids the nested-Stack-in-Stack instability in this Expo Router
+version). Expo Router auto-resolves navigation within each folder.
+
+```
+app/(tabs)/
+  index.tsx              # Dashboard
+  patients/              # Backend: patients + persons modules
+    index.tsx            # Patient list + queue
+    [id].tsx             # Patient chart / workspace
+    register.tsx         # New patient registration
+  triage/                # Triage workflow (visits:read privilege)
+    index.tsx
+  clinical/              # Backend: clinical module
+    index.tsx
+  orders/                # Backend: orders module
+    index.tsx
+  pharmacy/              # Backend: orders (kind=drug)
+    index.tsx
+  laboratory/            # Backend: orders (kind=lab/imaging)
+    index.tsx
+  billing/               # Backend: billing module (scaffold)
+  inventory/             # Backend: inventory module (scaffold)
+  notifications/         # Backend: notifications module (scaffold)
+  admin/                 # Backend: admin module (scaffold)
+  reports/
+  settings/
+```
+
+### Components (`components/`)
+
+Module-first — components live in the folder that matches their module:
+
+| Folder                  | Contains                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| `components/ui/`        | Generic reusable primitives (Button, Input, Avatar, BottomSheet, …) |
+| `components/patients/`  | PatientRow, PatientHeaderCard, PatientPicker, `workspace/`          |
+| `components/triage/`    | QueueRow                                                            |
+| `components/orders/`    | OrderRow, OrderAccordion                                            |
+| `components/clinical/`  | RecordVitalsModal                                                   |
+| `components/auth/`      | AuthForm, ProfilePicker, BackendUrlStep                             |
+| `components/screens/`   | ScreenLayout system (unchanged)                                     |
+| `components/dashboard/` | QuickActionGrid (unchanged)                                         |
+| `components/search/`    | SearchModal (unchanged)                                             |
+
+**Rule:** never recreate `components/clinic/` or any flat grab-bag. New
+clinical/domain components belong in their module folder.
+
+### Stores (`store/`)
+
+Stores follow the same module boundary. The monolithic `clinic-store.ts` no
+longer exists — it was split across:
+
+| Store                    | Module(s)         | Description                             |
+| ------------------------ | ----------------- | --------------------------------------- |
+| `patients-store.ts`      | patients, persons | Patient registry + demographics         |
+| `queue-store.ts`         | visits (workflow) | Queue entries + stage machine           |
+| `orders-store.ts`        | orders            | Lab, drug, imaging orders               |
+| `clinical-store.ts`      | clinical          | Vitals, visit notes                     |
+| `workspace-store.ts`     | —                 | Workspace panel open/close (ephemeral)  |
+| `session-store.ts`       | admin (auth)      | Profiles, auth, auth-flow form state    |
+| `ui-store.ts`            | —                 | Starred modules, sidebar, rail position |
+| `ability-store.ts`       | —                 | CASL rules                              |
+| `billing-store.ts`       | billing           | Scaffold                                |
+| `inventory-store.ts`     | inventory         | Scaffold                                |
+| `notifications-store.ts` | notifications     | Scaffold                                |
+| `admin-store.ts`         | admin             | Scaffold                                |
+
+### Store API client pattern
+
+Every store that fetches from the backend defines a module-level `getClient()` function and a matching `errorMessage()` helper. Copy this verbatim — do not inline the logic or capture values at import time:
+
+```ts
+import { getSessionClient } from "@/lib/api/session-client";
+import { useSessionStore } from "@/store/session-store";
+import { SDKError } from "@/lib/api/http-client";
+
+function getClient() {
+  const { activeProfileId, profiles } = useSessionStore.getState();
+  const profile = profiles.find((p) => p.id === activeProfileId);
+  if (!profile) throw new SDKError("No active profile", null);
+  return getSessionClient(profile.backendUrl, {
+    // Read live — HttpClient is memoized per backendUrl, so getAuthToken
+    // must not snapshot the token at call time.
+    getAuthToken: () => useSessionStore.getState().activeToken,
+  });
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof SDKError) return err.message;
+  return "Something went wrong.";
+}
+```
+
+**Why no `onUnauthorized` here**: `session-store`'s boot sequence (`onRehydrateStorage` on native, the async boot IIFE on web) calls `getSessionClient` with `onUnauthorized: handleUnauthorized` before `hasHydrated` flips to `true`. `getSessionClient` patches that handler onto the cached `HttpClient` for the active backend URL. Every subsequent `getClient()` call with the same URL returns the same already-patched instance. Adding `onUnauthorized` in domain stores is redundant — and would cause the toast to fire on boot-time 401s that should be silent.
+
+**Stores that use this pattern**: `extensions-store`, `patients-store`, `queue-store`, `orders-store`, `clinical-store`, `billing-store`, `inventory-store`, `admin-store`, `notifications-store`.
+
+**Stores that do NOT**: `session-store`, `ui-store`, `ability-store`, `workspace-store` — these never call backend endpoints directly.
+
+### API layer (`lib/api/`)
+
+One file per backend module. Pattern: typed functions that call `getSessionClient`
+and return typed data. `auth.ts`/`auth.web.ts` and `session-client.ts` are
+complete; all others are scaffolds waiting for backend endpoints.
+
+### Module registry (`lib/modules.ts`)
+
+14 modules registered (up from 8). IDs match backend module names exactly so
+`rulesFromPrivileges()` maps backend privilege strings (e.g. `clinical:read`)
+directly to frontend module visibility — no translation layer. Frontend CASL is
+**module-level only**: which tabs render, which quick-actions appear. Fine-grained
+within-module checks are backend responsibility.
+
+`requiredPrivilege: "always"` → visible to every signed-in user (`dashboard`,
+`settings`). All other modules require the matching privilege from the login
+response.
+
+---
+
+## 8. Patterns & Conventions
 
 - **Avatars:** initials on `muted` circle until `photo_url` exists.
 - **Empty states:** plain sentence in `text-muted-foreground` (e.g. "No recent
@@ -274,7 +404,7 @@ button and the rail drive it. Panels:
 - **Dates:** absolute + relative ("Jun 22, 2026 · 2 days ago"). `Never` in italic
   when null.
 - **Forms:** label overline (§3) above input; required marked; one primary submit
-  + a quiet "Save Draft". Validation inline, not on a toast only.
+  - a quiet "Save Draft". Validation inline, not on a toast only.
 - **Tap targets:** min 44×48 (buttons already enforce `min-h-12`).
 - **Accessibility:** every icon-only control has `accessibilityLabel`; active nav
   sets `accessibilityState={{ selected }}`.
@@ -290,7 +420,7 @@ button and the rail drive it. Panels:
 
 ---
 
-## 8. Hooks Reference
+## 9. Hooks Reference
 
 All hooks live in [hooks/](hooks/). Import from `@/hooks/<hook-name>`.
 For `className`-based layout decisions use Uniwind responsive prefixes instead
@@ -308,9 +438,9 @@ Matches the Tailwind / Uniwind breakpoints (`sm` 640 / `md` 768 / `lg` 1024 /
 `xl` 1280 / `2xl` 1536). Returns boolean shorthands (`md`, `lg`, …) and two
 helpers:
 
-| Helper | Signature | Use |
-|---|---|---|
-| `is(bp)` | `(bp: Breakpoint) => boolean` | Single breakpoint gate — `is('lg')` |
+| Helper        | Signature                                             | Use                                                                                 |
+| ------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `is(bp)`      | `(bp: Breakpoint) => boolean`                         | Single breakpoint gate — `is('lg')`                                                 |
 | `select(map)` | `(values: Partial<Record<BreakpointOrBase, T>>) => T` | Cascade the largest matching key, like Tailwind — `select({ xs: 1, md: 2, lg: 3 })` |
 
 **Rule:** use Uniwind `md:` / `lg:` prefixes in `className` strings; reach for
@@ -319,7 +449,7 @@ dimension, conditional render).
 
 ```tsx
 // className — prefer this
-<View className="flex-col md:flex-row" />
+<View className="flex-col md:flex-row" />;
 
 // StyleSheet value — use the hook
 const { md, select } = useBreakpoint();
@@ -339,8 +469,8 @@ Thin wrapper around `useAbilityStore` + CASL `ability.can(action, subject)`.
 Use for **inline** permission gates (show/hide a button, a column, an action).
 For whole-screen access use `useScreenAccess` instead.
 
-Available actions: `"view" | "create" | "update" | "delete"` (defined in
-[lib/ability.ts](lib/ability.ts) `AppActions`).
+Available actions: `"view" | "create" | "edit" | "delete" | "manage"` (defined
+in [lib/ability.ts](lib/ability.ts) `AppActions`).
 
 ### `useScreenAccess` — module-level screen guard
 
@@ -354,6 +484,91 @@ if (!allowed) return <Redirect href="/" />;
 Calls `useCan("view", MODULE_SUBJECT[module])`. Every screen must call this at
 the top and redirect (or return null) when `false`. The module registry +
 `MODULE_SUBJECT` map drive this automatically — no per-screen subject strings.
+
+### Where CASL rules come from — the backend RBAC bridge
+
+The backend (Tabibu-Server) is the source of truth for _who can do what_ — see
+its `design.md` §17. The frontend never re-derives that policy, it only
+translates the backend's output into CASL rules:
+
+```
+POST /v1/account/login → { token, role_id, is_super_admin, privileges }
+                              ↓
+        lib/ability.ts `rulesFromPrivileges(privileges, isSuperAdmin)`
+                              ↓
+              ability-store.setRules(...) — same store useCan reads
+```
+
+`rulesFromPrivileges` maps each `"<module-id>:<verb>"` privilege string (e.g.
+`"patients:read"`) to a CASL rule on that module's `caslSubject`; unknown
+module ids or verbs are skipped rather than guessed. `is_super_admin` short-
+circuits to `ADMIN_RULES` (`manage all`), mirroring the backend's super_admin
+bypass.
+
+`store/session-store.ts` (`signIn`) tries the real backend first; since no
+real user accounts are seeded yet, **any** failure (unreachable backend or a
+reachable one rejecting the demo credentials) falls back to the seeded
+`rulesForPersona` path, so the app stays demoable standalone per §12 below
+while becoming real for any account that actually exists in the backend. Once
+real and demo accounts need to coexist, that fallback should become an
+explicit user choice instead of silent.
+
+Record-level visibility (the backend's `restricted_resources` /
+`resource_access_grants` ACL) is **not** mirrored here — it stays
+server-enforced. The frontend shows the appropriate empty/error state on a
+403, it does not pre-compute which records are restricted.
+
+### Token transport — Bearer token everywhere
+
+The Tabibu deployment model is one shared client app (`app.tabibu.org`) calling
+many hospital backends (`nairobihospital.com`, `karenhospital.com`, …). HttpOnly
+cookies cannot cross origins, so the browser would silently drop them on every
+cross-origin request — making cookie-based auth fundamentally incompatible with
+this architecture.
+
+All platforms (web and native) use **`Authorization: Bearer <token>`** for every
+authenticated request. The token arrives in the login response body:
+
+```
+POST /v1/account/login → { token, user, person, is_super_admin, privileges }
+```
+
+The backend also sets an HttpOnly cookie on the same response as belt-and-suspenders
+for same-origin deployments, but the client never reads or relies on it.
+
+**Web token storage** (`store/session-store.web.ts`):
+- Token is written to `sessionStorage` under the key `tabibu-active-token`.
+- `sessionStorage` survives page refreshes within the same tab but is cleared
+  when the tab closes — active sessions survive accidental refresh; idle tabs
+  require re-login.
+- Token is loaded back on module init (`loadToken()`), so `isAuthenticated` and
+  `activeToken` are restored without a server round-trip.
+- CSRF is structurally impossible: `Authorization: Bearer` headers are never
+  auto-attached by the browser (unlike cookies), so a cross-site form POST gains
+  nothing.
+
+**Native token storage** (`store/session-store.ts`):
+- Token is stored via `expo-secure-store` (hardware-backed on device).
+- Read back on app launch via the same live `getAuthToken` closure pattern.
+
+**`getSessionClient` dual-cache** (`lib/api/session-client.ts`):
+Two separate `Map<string, HttpClient>` caches — `authClients` (with `getAuthToken`)
+and `anonClients` (login, health checks) — prevent a no-auth client created during
+login from being returned for subsequent authenticated requests. Always pass
+`getAuthToken: () => useSessionStore.getState().activeToken` to get the auth cache;
+omit it (or pass nothing) for anonymous calls.
+
+```ts
+// authenticated — reads live token on every request
+getSessionClient(url, { getAuthToken: () => useSessionStore.getState().activeToken })
+
+// anonymous — login, health check
+getSessionClient(url)
+```
+
+`signOut` fires `logout()` best-effort (not awaited) — clearing `sessionStorage`
+and resetting store state is what actually ends the session; the server call just
+clears the backend cookie for same-origin deployments.
 
 ### `useColorScheme` — dark/light mode
 
@@ -386,7 +601,7 @@ without this hook.
 
 ---
 
-## 9. Animation System
+## 10. Animation System
 
 All Reanimated animations **must** use presets from
 [components/ui/animate.tsx](components/ui/animate.tsx). Never hardcode
@@ -398,53 +613,59 @@ you get consistent timing without warnings. Never import from
 `react-native-reanimated` layout animation builders directly in component files.
 
 ```ts
-import { entering, exiting, duration, springs, easing } from "@/components/ui/animate";
+import {
+  entering,
+  exiting,
+  duration,
+  springs,
+  easing,
+} from "@/components/ui/animate";
 ```
 
 ### Duration presets
 
-| Key | ms | Use |
-|---|---|---|
-| `duration.fast` | 150 | Micro-interactions: tooltips, small fades |
-| `duration.ui` | 180 | Shell transitions: sidebar width, content `paddingLeft` shift |
-| `duration.normal` | 250 | Standard modal entry, page transitions |
-| `duration.slow` | 400 | Deliberate reveals: masked text, large overlays |
-| `duration.slower` | 600 | Progress fills, onboarding steps |
+| Key               | ms  | Use                                                           |
+| ----------------- | --- | ------------------------------------------------------------- |
+| `duration.fast`   | 150 | Micro-interactions: tooltips, small fades                     |
+| `duration.ui`     | 180 | Shell transitions: sidebar width, content `paddingLeft` shift |
+| `duration.normal` | 250 | Standard modal entry, page transitions                        |
+| `duration.slow`   | 400 | Deliberate reveals: masked text, large overlays               |
+| `duration.slower` | 600 | Progress fills, onboarding steps                              |
 
 ### Spring presets
 
 ```ts
 // withSpring(value, springs.snappy)
-springs.bouncy   // damping 12 / stiffness 150 — expressive
-springs.snappy   // damping 18 / stiffness 250 — press feedback
-springs.gentle   // damping 20 / stiffness 120 — subtle float
-springs.stiff    // damping 26 / stiffness 350 — tight snap
-springs.default  // damping 15 / stiffness 180 — balanced default
+springs.bouncy; // damping 12 / stiffness 150 — expressive
+springs.snappy; // damping 18 / stiffness 250 — press feedback
+springs.gentle; // damping 20 / stiffness 120 — subtle float
+springs.stiff; // damping 26 / stiffness 350 — tight snap
+springs.default; // damping 15 / stiffness 180 — balanced default
 ```
 
 ### Layout animation presets
 
 ```ts
 // Entering
-entering.fadeIn | fadeInUp | fadeInDown
-entering.slideInUp | slideInDown | slideInLeft | slideInRight
-entering.zoomIn | bounceIn | flipInX
+entering.fadeIn | fadeInUp | fadeInDown;
+entering.slideInUp | slideInDown | slideInLeft | slideInRight;
+entering.zoomIn | bounceIn | flipInX;
 
 // Exiting
-exiting.fadeOut | fadeOutUp | fadeOutDown
-exiting.slideOutUp | slideOutDown | slideOutLeft | slideOutRight
-exiting.zoomOut
+exiting.fadeOut | fadeOutUp | fadeOutDown;
+exiting.slideOutUp | slideOutDown | slideOutLeft | slideOutRight;
+exiting.zoomOut;
 ```
 
 Usage in components:
 
 ```tsx
 // Layout animations (Animated.View)
-<Animated.View entering={entering.fadeInDown} exiting={exiting.fadeOutUp} />
+<Animated.View entering={entering.fadeInDown} exiting={exiting.fadeOutUp} />;
 
 // Shared-value transitions
-withTiming(value, { duration: duration.ui })
-withSpring(1, springs.snappy)
+withTiming(value, { duration: duration.ui });
+withSpring(1, springs.snappy);
 
 // Staggered entrance
 import { stagger } from "@/components/ui/animate";
@@ -458,7 +679,7 @@ paddingLeftSV.value = stagger(index);
 
 ---
 
-## 10. Component Sourcing (mandatory lookup order)
+## 11. Component Sourcing (mandatory lookup order)
 
 Before writing a new component, follow this lookup order — **no exceptions**:
 
@@ -505,10 +726,10 @@ Use Metro's file extension resolution for web/native divergence. Never use large
 `if (Platform.OS === 'web') { ... }` blocks for fundamentally different
 implementations.
 
-| Extension | Resolved by Metro on |
-|---|---|
-| `.web.tsx` | Web bundle |
-| `.native.tsx` | iOS + Android |
+| Extension          | Resolved by Metro on      |
+| ------------------ | ------------------------- |
+| `.web.tsx`         | Web bundle                |
+| `.native.tsx`      | iOS + Android             |
 | `.tsx` (no suffix) | Fallback for any platform |
 
 **Rule:** write the common/native behaviour in the unsuffixed file; override only
@@ -516,6 +737,7 @@ the platform-specific divergence in the suffixed file. Keep exports identical so
 consumers never need to know which file was loaded.
 
 Real examples in this codebase:
+
 - `store/ui-store.ts` (native — uses `zustand/middleware` + AsyncStorage) /
   `store/ui-store.web.ts` (web — manual `localStorage`, no `import.meta`).
 - `components/ui/animate.tsx` (native — cubic easing, springify) /
@@ -523,7 +745,7 @@ Real examples in this codebase:
 
 ---
 
-## 11. Adding a new screen (the checklist)
+## 12. Adding a new screen (the checklist)
 
 1. Add the module to [lib/modules.ts](lib/modules.ts) (id, label, caslSubject,
    sfSymbol, routes, apiPrefix, group, quickAction). Access + sidebar + spotlight
@@ -540,7 +762,7 @@ Real examples in this codebase:
 
 ---
 
-## 12. Reference flow (the demo we build toward)
+## 13. Reference flow (the demo we build toward)
 
 `Register patient` → `patients` + `persons` row → enqueue to `patient_queues`
 (priority from triage) → **Triage** captures `vitals` (DynamicForm) → patient
@@ -552,6 +774,82 @@ fulfil → status advances stage-by-stage.
 (zustand, seeded) — a `Stage` machine (`waiting → triage → ready_for_consult →
 in_consult → completed`) so the flow is demoable without a backend. Entry points:
 [Register](app/register.tsx) (the `action` on Patients/Triage) →
-[Patients registry](app/(tabs)/patients/index.tsx) → [Triage queue](app/(tabs)/triage/index.tsx)
+[Patients registry](<app/(tabs)/patients/index.tsx>) → [Triage queue](<app/(tabs)/triage/index.tsx>)
 with `advanceStage`. Next: replace the inline register/vitals forms with the
 config-driven `DynamicForm`, and consult orders with `OrderPanel`.
+
+---
+
+## 14. Extensions
+
+Extensions are third-party or hospital-specific features distributed as standalone
+binaries. The backend hosts and manages their process lifecycle; the frontend provides
+a management UI and a mechanism to embed extension UIs inside WebViews.
+
+### Files
+
+| File | Purpose |
+| --- | --- |
+| `app/(tabs)/extensions/index.tsx` | Extension list screen (`ScreenLayout`) |
+| `app/(tabs)/extensions/[name].tsx` | Extension detail / WebView wrapper |
+| `app/(tabs)/extensions/_layout.tsx` | Expo Router layout for the extensions subfolder |
+| `store/extensions-store.ts` | Zustand store — list, enable/disable, reload, remove, update config |
+| `lib/api/extensions.ts` | API layer — typed functions over `HttpClient` for every extension endpoint |
+| `types/extensions.ts` | `Extension` interface — mirrors the backend's extension DB row shape |
+
+### `Extension` type (`types/extensions.ts`)
+
+The `Extension` interface mirrors the backend's extension DB row. Key fields used by the
+UI: `name`, `description`, `version`, `category`, `is_enabled`, `required_privilege`,
+`has_ui`. Do not add fields here that don't exist in the backend response.
+
+### `useExtensionsStore` (`store/extensions-store.ts`)
+
+Follows the same pattern as all other domain stores:
+
+- `getClient()` always reads the live token via `useSessionStore.getState().activeToken`
+  (never snapshots it — `HttpClient` is memoized per URL).
+- All mutation actions (`enableExtension`, `disableExtension`, `reloadExtension`,
+  `removeExtension`, `updateConfig`) optimistically update local state after the API
+  call succeeds.
+- Error messages extracted via `SDKError.message`.
+
+### Extension token flow (for WebView embedding)
+
+An extension UI runs inside the extension's own HTTP server. The frontend fetches a
+short-lived JWT before opening the WebView:
+
+```
+GET /v1/admin/extensions/:name/token  →  { token, expires_in, token_type }
+```
+
+The backend checks that the calling user holds the extension's `required_privilege`
+before issuing the token. The token is then passed to the WebView as a query parameter
+(`?token=<jwt>`) or `Authorization: Bearer` header; `ProxyUI` on the backend validates
+it and reverse-proxies to the extension process.
+
+Call `extensionsApi.getExtensionToken(client, name)` from `lib/api/extensions.ts` to
+fetch the token. Do not cache it beyond the WebView session — the TTL is 1 hour.
+
+### RBAC gating on the extensions screen
+
+The extensions management screen is gated by `ManageExtensions` privilege. The
+capability discovery endpoint (`GET /v1/capabilities`) is available to any authenticated
+user — capabilities returned are already RBAC-filtered by the backend based on the
+caller's privilege set. Do not apply an additional frontend privilege check on top of
+what the backend already filters.
+
+### API endpoint mapping (`lib/api/extensions.ts`)
+
+| Function | Method + Path |
+| --- | --- |
+| `listExtensions` | `GET /v1/admin/extensions` |
+| `getExtension` | `GET /v1/admin/extensions/:name` |
+| `setEnabled` | `PUT /v1/admin/extensions/:name/enabled` |
+| `reloadExtension` | `POST /v1/admin/extensions/:name/reload` |
+| `removeExtension` | `DELETE /v1/admin/extensions/:name` |
+| `updateConfig` | `PUT /v1/admin/extensions/:name/config` |
+| `getExtensionToken` | `GET /v1/admin/extensions/:name/token` |
+
+All calls go through the auth-cached `HttpClient` from `getSessionClient(url, { getAuthToken })`.
+No `withCredentials` — the backend uses Bearer token auth on these routes.

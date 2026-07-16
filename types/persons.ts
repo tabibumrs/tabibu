@@ -1,0 +1,25 @@
+export type Person = {
+  id: string;
+  sex: string;
+  salutation: string;
+  given_name: string;
+  middle_name: string;
+  family_name: string;
+  birthdate: string;
+  birthdate_estimated: boolean;
+  dead: boolean;
+  death_date: string;
+  cause_of_death: number;
+  primary_phone: string;
+  alt_phone: string;
+  email: string;
+  photo_url: string;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+  voided: boolean;
+  voided_by: string;
+  date_voided: string;
+  void_reason: string;
+};

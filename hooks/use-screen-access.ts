@@ -1,5 +1,5 @@
 import { MODULE_SUBJECT } from "@/lib/ability";
-import type { ScreenModule } from "@/components/screens/screen-layout/types";
+import type { ScreenModule } from "@/lib/modules";
 import { useCan } from "./use-can";
 
 export function useScreenAccess(module: ScreenModule): boolean {

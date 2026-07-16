@@ -3,8 +3,7 @@ import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-sc
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { ScreenHeader } from "./screen-header";
 import { TOP_BAR_H } from "./screen-top-bar";
-import { TAB_STRIP_H } from "./screen-tab-strip";
-import type { ScreenLayoutConfig } from "./types";
+import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ScreenLayoutContext,
@@ -27,18 +26,10 @@ const HEADER_TOP_EXTRA = 10;
 interface ScreenLayoutProps {
   config: ScreenLayoutConfig;
   children: ReactNode;
-  activeTab?: string;
-  onTabChange?: (id: string) => void;
 }
 
-export function ScreenLayout({
-  config,
-  children,
-  activeTab: controlledTab,
-  onTabChange: controlledOnTabChange,
-}: ScreenLayoutProps) {
+export function ScreenLayout({ config, children }: ScreenLayoutProps) {
   const { select, md } = useBreakpoint();
-  const [internalTab, setInternalTab] = useState(config.tabs?.[0]?.id ?? "");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedOption, setSelectedOption] = useState(
@@ -49,16 +40,10 @@ export function ScreenLayout({
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
 
-  const activeTab = controlledTab ?? internalTab;
-  const onTabChange = controlledOnTabChange ?? setInternalTab;
-
-  const hasTabs = (config.tabs?.length ?? 0) > 0;
   const cardCount = config.summaryCards?.length ?? 0;
   const columns = select({ xs: 2, md: 4 }) ?? 2;
   const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
 
-  // n cards × CARD_H + (n−1) gaps + container padding.
-  // The last row has no trailing gap, so total = n×120 + 4, not n×120 + 16.
   const cardsAreaHeight =
     cardRows > 0
       ? CARDS_PADDING + cardRows * CARD_H + (cardRows - 1) * CARD_GAP
@@ -67,23 +52,22 @@ export function ScreenLayout({
   const expandedHeight =
     TOP_BAR_H +
     cardsAreaHeight +
-    (hasTabs ? TAB_STRIP_H : 0) +
     insets.top +
     HEADER_TOP_EXTRA +
     (config.headerExtraHeight ?? 0);
-  const collapsedHeight =
-    TOP_BAR_H + (hasTabs ? TAB_STRIP_H : 0) + insets.top + HEADER_TOP_EXTRA;
+  const collapsedHeight = TOP_BAR_H + insets.top + HEADER_TOP_EXTRA;
 
-  // Clean, flat hero that matches the page surface — no decorative image.
   const headerBackgroundColor = config.headerBackgroundColor ?? {
     light: "#F7F7F8",
     dark: "#0A0A0B",
   };
 
-  const targetPaddingLeft = md ? (pinned ? 230 : 72) : 0;
+  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
-    paddingLeftSV.value = withTiming(targetPaddingLeft, { duration: duration.ui });
+    paddingLeftSV.value = withTiming(targetPaddingLeft, {
+      duration: duration.ui,
+    });
   }, [targetPaddingLeft, paddingLeftSV]);
 
   const contentStyle = useAnimatedStyle(() => ({
@@ -91,8 +75,8 @@ export function ScreenLayout({
   }));
 
   const ctx: ScreenLayoutContextValue = {
-    activeTab,
-    onTabChange,
+    activeTab: "",
+    onTabChange: () => {},
     searchQuery,
     selectedDate,
     setSelectedDate,
@@ -111,8 +95,6 @@ export function ScreenLayout({
           <ScreenHeader
             config={config}
             cardsAreaHeight={cardsAreaHeight}
-            activeTab={activeTab}
-            onTabChange={onTabChange}
             onSearchChange={setSearchQuery}
             onSelectChange={setSelectedOption}
             style={contentStyle}

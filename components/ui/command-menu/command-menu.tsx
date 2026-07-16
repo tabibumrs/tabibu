@@ -29,6 +29,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Grid } from "@/components/ui/grid";
 import { AdaptiveView } from "@/components/ui/adaptive-view";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { PILL_MARGIN } from "../floating-tab-bar";
 
 export interface CommandItem {
   id?: number;
@@ -120,7 +121,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
           isNative && "border border-border",
         )}
         style={{
-          height: 52,
+          height: 56,
           width: containerWidth - (isNative ? 60 : 0),
         }}
       >
@@ -147,7 +148,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
           autoFocus
           returnKeyType="search"
           accessibilityLabel="Command search"
-          style={{ height: 52, width: "100%", zIndex: 10 }}
+          style={{ height: 56, width: "100%", zIndex: 10 }}
         />
         <AdaptiveView
           style={StyleSheet.absoluteFillObject}
@@ -188,13 +189,15 @@ const SearchInputRow = React.memo(function SearchInputRow({
           onPress={onClose}
           hitSlop={8}
           className="rounded-full transparent relative flex-row items-center justify-center overflow-hidden border border-border"
-          style={{ height: 52, width: 52 }}
+          style={{ height: 56, width: 56 }}
         >
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
             activate={isIOS}
+            className="bg-card"
             glassEffect="regular"
+            opacity={1}
           />
           <IconSymbol
             name="xmark"
@@ -239,7 +242,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
     >
       <HapticPressable
         className={cn(
-          "px-3 py-1.5 rounded-full h-max relative overflow-hidden",
+          "px-3 py-1.5 rounded-full h-max relative overflow-hidden flex flex-row items-center",
           !activeGroup ? "bg-primary" : "bg-transparent",
         )}
         onPress={() => onGroupChange(null)}
@@ -249,7 +252,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
           blurIntensity={80}
           glassEffect="regular"
           activate={isIOS}
-          className={cn(!activeGroup ? "bg-primary" : "bg-transparent")}
+          className={cn(!activeGroup ? "bg-primary" : "bg-card")}
           opacity={1}
         />
         <Text className="text-xs font-semibold text-primary-foreground">
@@ -260,7 +263,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
         <HapticPressable
           key={group}
           className={cn(
-            "px-3 py-1.5 rounded-full h-max relative overflow-hidden",
+            "px-3 py-1.5 rounded-full h-max relative overflow-hidden flex flex-row items-center",
             activeGroup === group ? "bg-primary" : "bg-transparent",
           )}
           onPress={() => onGroupChange(activeGroup === group ? null : group)}
@@ -270,9 +273,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
             blurIntensity={80}
             glassEffect="regular"
             activate={isIOS}
-            className={cn(
-              activeGroup === group ? "bg-primary" : "bg-transparent",
-            )}
+            className={cn(activeGroup === group ? "bg-primary" : "bg-card")}
             opacity={1}
           />
           <Text className="text-xs font-semibold text-primary-foreground">
@@ -403,6 +404,7 @@ export function CommandMenu({
   const dark = useColorScheme() === "dark";
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const InsetBottom = !isIOS ? insets.bottom + PILL_MARGIN : insets.bottom;
 
   // Track the real keyboard height so we can compute available results space
   // correctly in any orientation. iOS fires Will* events so the resize happens
@@ -689,7 +691,7 @@ export function CommandMenu({
               dark={dark}
               onClose={close}
             />
-            <View style={{ height: insets.bottom }} />
+            <View style={{ height: InsetBottom }} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

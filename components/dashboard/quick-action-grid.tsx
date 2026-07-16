@@ -7,6 +7,7 @@ import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useAbilityStore } from "@/store/ability-store";
 import { MODULE_SUBJECT } from "@/lib/ability";
 import { MODULE_IDS, MODULES, type ScreenModule } from "@/lib/modules";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 /**
  * Dashboard quick actions (design.md §5.6) — the default dashboard is a grid of
@@ -26,13 +27,13 @@ export function QuickActionGrid({ onAction }: QuickActionGridProps) {
   const ability = useAbilityStore((s) => s.ability);
   const { select } = useBreakpoint();
   const columns = select({ xs: 2, sm: 3, lg: 4 }) ?? 2;
+  const primaryColor = useThemeColor("primary");
 
   const actions = useMemo(
     () =>
       MODULE_IDS.filter(
         (id) =>
-          MODULES[id].quickAction &&
-          ability.can("view", MODULE_SUBJECT[id]),
+          MODULES[id].quickAction && ability.can("view", MODULE_SUBJECT[id]),
       ),
     [ability],
   );
@@ -65,9 +66,15 @@ export function QuickActionGrid({ onAction }: QuickActionGridProps) {
               className="rounded-2xl border border-border bg-card p-5 active:opacity-80"
             >
               <View className="h-11 w-11 items-center justify-center rounded-2xl bg-accent">
-                <IconSymbol name={a.sfSymbol as any} size={22} color="#7C3AED" />
+                <IconSymbol
+                  name={a.sfSymbol as any}
+                  size={22}
+                  color={primaryColor}
+                />
               </View>
-              <Text className="mt-4 text-base font-semibold text-foreground">{a.label}</Text>
+              <Text className="mt-4 text-base font-semibold text-foreground">
+                {a.label}
+              </Text>
               <Text className="mt-0.5 text-xs text-muted-foreground">
                 {MODULES[id].label}
               </Text>

@@ -5,55 +5,101 @@ import {
 } from "@react-navigation/native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import * as SplashScreen from "expo-splash-screen";
+import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
-import { Uniwind } from "uniwind";
-import "react-native-reanimated";
-import "../global.css";
-import { PortalHost } from "@rn-primitives/portal";
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useSessionStore } from "@/store/session-store";
+import { useUIStore } from "@/store/ui-store";
+import { ACCENT_VARS } from "@/lib/theme";
+import { PortalHost } from "@rn-primitives/portal";
+import { Toaster } from "@/components/ui/toast";
+import { Uniwind } from "uniwind";
+import {
+  configureReanimatedLogger,
+  ReanimatedLogLevel,
+} from "react-native-reanimated";
+import "../global.css";
 
-export const unstable_settings = {
-  anchor: "(tabs)",
-};
+// react-native-collapsible-tab-view reads `index.value` during render to seed
+// `indexDecimal` — it's a known pattern in that library, not a bug in our code.
+// Suppress the strict-mode warning so it doesn't pollute the dev console.
+configureReanimatedLogger({
+  level: ReanimatedLogLevel.warn,
+  strict: false,
+});
+
+// Expo Go doesn't register a native splash controller per view, so these
+// calls throw there — swallow silently; standalone builds work as expected.
+try {
+  SplashScreen.preventAutoHideAsync();
+} catch {}
+
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  Uniwind.setTheme(colorScheme === "dark" ? "dark" : "light");
+  const deviceScheme = useColorScheme();
+  const prefScheme = useUIStore((s) => s.colorSchemePreference);
+  const accentTheme = useUIStore((s) => s.accentTheme);
+  const activeScheme = prefScheme === "system" ? (deviceScheme ?? "light") : prefScheme;
+
+  useEffect(() => {
+    Uniwind.setTheme(activeScheme);
+  }, [activeScheme]);
+
+  useEffect(() => {
+    const vars = ACCENT_VARS[accentTheme];
+    Uniwind.updateCSSVariables("light", vars.light);
+    Uniwind.updateCSSVariables("dark", vars.dark);
+  }, [accentTheme]);
 
   const isAuthenticated = useSessionStore((s) => s.isAuthenticated);
   const hasHydrated = useSessionStore((s) => s.hasHydrated);
+
+  useEffect(() => {
+    if (hasHydrated) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [hasHydrated]);
+
+  if (!hasHydrated) {
+    return null;
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <BottomSheetModalProvider>
           <ThemeProvider
-            value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
+            value={activeScheme === "dark" ? DarkTheme : DefaultTheme}
           >
-            {!hasHydrated ? (
-              <View className="flex-1 items-center justify-center bg-background">
-                <ActivityIndicator color="#7C3AED" />
-              </View>
-            ) : (
-              <Stack>
-                <Stack.Protected guard={isAuthenticated}>
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  <Stack.Screen
-                    name="register"
-                    options={{ presentation: "modal", headerShown: false }}
-                  />
-                </Stack.Protected>
+            <Stack
+              screenOptions={{
+                fullScreenGestureEnabled: true,
+                gestureDirection: "horizontal",
+                headerShown: false,
+              }}
+            >
+              <Stack.Protected guard={isAuthenticated}>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              </Stack.Protected>
 
-                <Stack.Protected guard={!isAuthenticated}>
-                  <Stack.Screen name="login" options={{ headerShown: false }} />
-                </Stack.Protected>
-              </Stack>
-            )}
+              <Stack.Protected guard={!isAuthenticated}>
+                <Stack.Screen name="auth" options={{ headerShown: false }} />
+              </Stack.Protected>
+
+              <Stack.Screen
+                name="add-profile"
+                options={{ presentation: "modal", headerShown: false }}
+              />
+              <Stack.Screen
+                name="change-url"
+                options={{ presentation: "modal", headerShown: false }}
+              />
+            </Stack>
             <StatusBar style="auto" />
+            <Toaster />
           </ThemeProvider>
           <PortalHost />
         </BottomSheetModalProvider>

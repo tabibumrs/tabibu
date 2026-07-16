@@ -2,9 +2,10 @@ import { useMemo, useState } from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
 import {
-  ScreenLayout,
-  useScreenLayout,
-} from "@/components/screens/screen-layout";
+  ScreenLayoutTabs,
+  ScreenTabs,
+  ScreenLayoutFlashList,
+} from "@/components/screens/screen-layout-tabs";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
 import {
   FilterPills,
@@ -12,17 +13,26 @@ import {
 } from "@/components/ui/filter-pills";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { PatientRow } from "@/components/clinic/patient-row";
-import { QueueRow } from "@/components/clinic/queue-row";
-import { PatientPicker } from "@/components/clinic/patient-picker";
+import { PatientRow } from "@/components/patients/patient-row";
+import { QueueRow } from "@/components/triage/queue-row";
+import { PatientPicker } from "@/components/patients/patient-picker";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { useClinicStore, type PatientStatus } from "@/store/clinic-store";
+import {
+  usePatientsStore,
+  type PatientStatus,
+  type ClinicPatient,
+} from "@/store/patients-store";
+import { useQueueStore, type QueueEntry } from "@/store/queue-store";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 const CONFIG: ScreenLayoutConfig = {
   module: "patients",
   title: "Service Queues",
   subtitle: "Outpatient Clinic",
-  action: { label: "New Patient", onPress: () => router.push("/register") },
+  action: {
+    label: "New Patient",
+    onPress: () => router.push("/patients/register"),
+  },
   tabs: [
     { id: "queue", label: "Service Queue" },
     { id: "registry", label: "All Patients" },
@@ -31,23 +41,46 @@ const CONFIG: ScreenLayoutConfig = {
 
 export default function PatientsScreen() {
   return (
-    <ScreenLayout config={CONFIG}>
-      <Body />
-    </ScreenLayout>
+    <ScreenLayoutTabs config={CONFIG}>
+      <ScreenTabs.Tab name="queue">
+        <ServiceQueue />
+      </ScreenTabs.Tab>
+      <ScreenTabs.Tab name="registry">
+        <Registry />
+      </ScreenTabs.Tab>
+    </ScreenLayoutTabs>
   );
-}
-
-function Body() {
-  const { activeTab } = useScreenLayout();
-  return activeTab === "registry" ? <Registry /> : <ServiceQueue />;
 }
 
 // ── Service queue tab ────────────────────────────────────────────────────────
 
+function QueueHeader({ count, onAdd }: { count: number; onAdd: () => void }) {
+  const primaryColor = useThemeColor("primary");
+  return (
+    <View className="flex-row items-center justify-between pb-3">
+      <Text className="text-sm font-semibold text-foreground">
+        Patients in queue ({count})
+      </Text>
+      <Button
+        size="sm"
+        variant="outline"
+        onPress={onAdd}
+        className="h-9 min-h-0 rounded-full px-4"
+        textClassName="text-sm"
+        icon={
+          <IconSymbol name="person.badge.plus" size={15} color={primaryColor} />
+        }
+      >
+        Add to queue
+      </Button>
+    </View>
+  );
+}
+
 function ServiceQueue() {
-  const queue = useClinicStore((s) => s.queue);
-  const patientById = useClinicStore((s) => s.patientById);
-  const enqueue = useClinicStore((s) => s.enqueue);
+  const queue = useQueueStore((s) => s.queue);
+  const patientById = usePatientsStore((s) => s.patientById);
+  const enqueue = useQueueStore((s) => s.enqueue);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const active = useMemo(
@@ -63,52 +96,32 @@ function ServiceQueue() {
   );
 
   return (
-    <View className="gap-4 pt-2">
-      <View className="flex-row items-center justify-between">
-        <Text className="text-sm font-semibold text-foreground">
-          Patients in queue ({active.length})
-        </Text>
-        <Button
-          size="sm"
-          variant="outline"
-          onPress={() => setPickerOpen(true)}
-          className="h-9 min-h-0 rounded-full px-4"
-          textClassName="text-sm"
-          icon={
-            <IconSymbol name="person.badge.plus" size={15} color="#7C3AED" />
-          }
-        >
-          Add to queue
-        </Button>
-      </View>
-
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {active.length === 0 ? (
-          <View className="items-center px-4 py-10">
+    <>
+      <ScreenLayoutFlashList<QueueEntry>
+        data={active}
+        keyExtractor={(e) => e.id}
+        renderItem={({ item }) => (
+          <QueueRow
+            entry={item}
+            patient={patientById(item.patientId)}
+            onPressPatient={() => router.push(`/patients/${item.patientId}`)}
+          />
+        )}
+        ListEmptyComponent={
+          <View className="items-center py-10">
             <Text className="text-sm text-muted-foreground">
               Queue is empty.
             </Text>
           </View>
-        ) : (
-          active.map((entry) => (
-            <QueueRow
-              key={entry.id}
-              entry={entry}
-              patient={patientById(entry.patientId)}
-              // onAdvance={() => advanceStage(entry.id)}
-              onPressPatient={() => router.push(`/patients/${entry.patientId}`)}
-            />
-          ))
-        )}
-      </View>
-
+        }
+      />
       <PatientPicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         excludeIds={activePatientIds}
         onSelect={(patientId) => enqueue(patientId, "not_urgent")}
       />
-    </View>
+    </>
   );
 }
 
@@ -116,8 +129,53 @@ function ServiceQueue() {
 
 type FilterValue = "all" | PatientStatus;
 
+function RegistryHeader({
+  options,
+  filter,
+  onChange,
+  wide,
+}: {
+  options: FilterPillOption[];
+  filter: FilterValue;
+  onChange: (v: FilterValue) => void;
+  wide: boolean;
+}) {
+  return (
+    <View className="gap-3 pb-2">
+      <FilterPills
+        options={options}
+        value={filter}
+        onChange={(v) => onChange(v as FilterValue)}
+      />
+      {wide ? (
+        <View className="flex-row items-center gap-3 border-b border-border bg-muted px-4 py-2.5">
+          <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            ID
+          </Text>
+          <Text className="w-9" />
+          <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Patient
+          </Text>
+          <Text className="w-28 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Age / Gender
+          </Text>
+          <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Contact
+          </Text>
+          <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Last Visit
+          </Text>
+          <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Status
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function Registry() {
-  const patients = useClinicStore((s) => s.patients);
+  const patients = usePatientsStore((s) => s.patients);
   const [filter, setFilter] = useState<FilterValue>("all");
   const { md } = useBreakpoint();
 
@@ -142,53 +200,33 @@ function Registry() {
   );
 
   return (
-    <View className="gap-4 px-3 pt-2">
-      <FilterPills
-        options={options}
-        value={filter}
-        onChange={(v) => setFilter(v as FilterValue)}
-      />
-
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {md ? (
-          <View className="flex-row items-center gap-3 border-b border-border bg-muted px-4 py-2.5">
-            <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              ID
-            </Text>
-            <Text className="w-9" />
-            <Text className="flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Patient
-            </Text>
-            <Text className="w-28 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Age / Gender
-            </Text>
-            <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Contact
-            </Text>
-            <Text className="w-32 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Last Visit
-            </Text>
-            <Text className="w-24 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Status
+    <>
+      <ScreenLayoutFlashList<ClinicPatient>
+        data={filtered}
+        keyExtractor={(p) => p.id}
+        renderItem={({ item }) => (
+          <PatientRow
+            patient={item}
+            wide={md}
+            onPress={() => router.push(`/patients/${item.id}`)}
+          />
+        )}
+        ListEmptyComponent={
+          <View className="items-center py-10">
+            <Text className="text-sm text-muted-foreground">
+              No patients found.
             </Text>
           </View>
-        ) : null}
-
-        {filtered.map((p) => (
-          <PatientRow
-            key={p.id}
-            patient={p}
-            wide={md}
-            onPress={() => router.push(`/patients/${p.id}`)}
-          />
-        ))}
-
-        <View className="px-4 py-3">
-          <Text className="text-xs text-muted-foreground">
-            Showing {filtered.length} patient{filtered.length === 1 ? "" : "s"}
-          </Text>
-        </View>
-      </View>
-    </View>
+        }
+        ListFooterComponent={
+          <View className="px-4 py-3">
+            <Text className="text-xs text-muted-foreground">
+              Showing {filtered.length} patient
+              {filtered.length === 1 ? "" : "s"}
+            </Text>
+          </View>
+        }
+      />
+    </>
   );
 }

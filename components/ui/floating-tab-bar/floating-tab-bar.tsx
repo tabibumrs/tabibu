@@ -1,8 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Platform,
+} from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -22,6 +30,7 @@ import { MODULE_SUBJECT } from "@/lib/ability";
 import { useAbilityStore } from "@/store/ability-store";
 import { useUIStore } from "@/store/ui-store";
 import { duration } from "@/components/ui/animate";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 // ── Layout constants (exported so _layout.tsx can compute matching padding) ──
 // SIDEBAR_W is the COLLAPSED width — content padding never shifts when the rail
@@ -31,14 +40,16 @@ export const SIDEBAR_W = 60;
 export const SIDEBAR_EXPANDED_W = 236;
 export const MOBILE_PILL_H = 60;
 export const SEARCH_SIZE = 56;
-const SIDEBAR_RADIUS = 30;
+const SIDEBAR_RADIUS = 60;
 const SIDEBAR_RADIUS_EXPANDED = 24;
 const ICON_SIZE = 24;
+const IsIOS = Platform.OS === "ios";
 const IsAndroid = Platform.OS === "android";
 
 const GROUP_ORDER: ModuleGroup[] = [
   "Clinical",
   "Diagnostics",
+  "Finance",
   "Insights",
   "System",
 ];
@@ -48,7 +59,6 @@ const isWeb = Platform.OS === "web";
 
 function navColors(dark: boolean) {
   return {
-    active: dark ? "#A78BFA" : "#7C3AED", // brand violet
     inactive: dark ? "#6b7280" : "#9ca3af",
     label: dark ? "#e5e7eb" : "#374151",
     labelMuted: dark ? "#9ca3af" : "#6b7280",
@@ -80,6 +90,7 @@ const RailRow = React.memo(function RailRow({
 }: RailRowProps) {
   const c = navColors(dark);
   const entry = MODULE_REGISTRY[module];
+  const primaryColor = useThemeColor("primary");
 
   return (
     <HapticPressable
@@ -87,20 +98,21 @@ const RailRow = React.memo(function RailRow({
       accessibilityRole="button"
       accessibilityLabel={entry.label}
       accessibilityState={{ selected: active }}
-      style={[s.row, active && s.rowActive]}
+      style={s.row}
+      className={active ? "bg-accent" : ""}
     >
       <View style={s.iconSlot}>
         <IconSymbol
           name={entry.sfSymbol as any}
           size={ICON_SIZE}
-          color={active ? c.active : c.inactive}
+          color={active ? primaryColor : c.inactive}
         />
       </View>
       {expanded && (
         <>
           <Text
             numberOfLines={1}
-            style={[s.rowLabel, { color: active ? c.active : c.label }]}
+            style={[s.rowLabel, { color: active ? primaryColor : c.label }]}
           >
             {entry.label}
           </Text>
@@ -117,7 +129,7 @@ const RailRow = React.memo(function RailRow({
               <IconSymbol
                 name={starred ? "star.fill" : "star"}
                 size={15}
-                color={starred ? "#7C3AED" : c.labelMuted}
+                color={starred ? primaryColor : c.labelMuted}
               />
             </Pressable>
           )}
@@ -137,7 +149,9 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const InsetBottom = !IsIOS ? insets.bottom + PILL_MARGIN : insets.bottom;
   const c = navColors(dark);
+  const primaryColor = useThemeColor("primary");
 
   const ability = useAbilityStore((st) => st.ability);
   const starred = useUIStore((s) => s.starred);
@@ -150,12 +164,25 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   const expanded = md && (hovered || pinned);
 
   const widthSV = useSharedValue(SIDEBAR_W);
+  const searchWidthSV = useSharedValue(SEARCH_SIZE);
   useEffect(() => {
     widthSV.value = withTiming(expanded ? SIDEBAR_EXPANDED_W : SIDEBAR_W, {
       duration: duration.ui,
     });
-  }, [expanded, widthSV]);
+    searchWidthSV.value = withTiming(
+      expanded ? SIDEBAR_EXPANDED_W : SEARCH_SIZE,
+      { duration: duration.ui },
+    );
+  }, [expanded, widthSV, searchWidthSV]);
   const railAnimStyle = useAnimatedStyle(() => ({ width: widthSV.value }));
+  const searchAnimStyle = useAnimatedStyle(() => ({
+    width: searchWidthSV.value,
+    borderRadius: interpolate(
+      searchWidthSV.value,
+      [SEARCH_SIZE, SIDEBAR_EXPANDED_W],
+      [SEARCH_SIZE / 2, SIDEBAR_RADIUS_EXPANDED],
+    ),
+  }));
 
   // Web hover drives expansion. Pointer props aren't in the RN View types, so
   // pass them through an any-typed object. Native ignores these (uses the pin).
@@ -190,7 +217,10 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
   );
 
   const grouped = useMemo(() => {
-    const main = accessible.filter((id) => id !== "settings");
+    // dashboard is pinned above all groups; settings is pinned below
+    const main = accessible.filter(
+      (id) => id !== "settings" && id !== "dashboard",
+    );
     return GROUP_ORDER.map((group) => ({
       group,
       modules: main.filter((id) => MODULE_REGISTRY[id].group === group),
@@ -218,8 +248,8 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
         pointerEvents="box-none"
       >
         <Animated.View
-          // Web pointer events drive hover-to-expand; native uses the pin toggle.
           {...hoverProps}
+          // Web pointer events drive hover-to-expand; native uses the pin toggle.
           style={[
             s.sidebarPill,
             railAnimStyle,
@@ -235,9 +265,10 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
-            glassEffect="regular"
             activate={!IsAndroid}
             className="bg-card"
+            glassEffect="regular"
+            opacity={1}
           />
 
           <View style={s.sidebarContent}>
@@ -263,8 +294,25 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
             </Pressable>
 
             <View style={s.scrollArea}>
-              {expanded
-                ? grouped.map(({ group, modules }) => (
+              {expanded ? (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={{ flex: 1 }}
+                >
+                  {/* Dashboard always at top — mirroring Settings pinned at bottom */}
+                  {accessible.includes("dashboard") && (
+                    <RailRow
+                      module="dashboard"
+                      active={isActive("dashboard")}
+                      expanded
+                      starred={false}
+                      canStar={false}
+                      onPress={() => navigate("dashboard")}
+                      onToggleStar={() => {}}
+                      dark={dark}
+                    />
+                  )}
+                  {grouped.map(({ group, modules }) => (
                     <View key={group} style={s.group}>
                       <Text style={[s.groupLabel, { color: c.labelMuted }]}>
                         {group}
@@ -276,15 +324,22 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
                           active={isActive(id)}
                           expanded
                           starred={starred.includes(id)}
-                          canStar={id !== "dashboard"}
+                          canStar
                           onPress={() => navigate(id)}
                           onToggleStar={() => toggleStar(id)}
                           dark={dark}
                         />
                       ))}
                     </View>
-                  ))
-                : pinnedModules.map((id) => (
+                  ))}
+                </ScrollView>
+              ) : (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ gap: 2 }}
+                >
+                  {pinnedModules.map((id) => (
                     <RailRow
                       key={id}
                       module={id}
@@ -297,6 +352,8 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
                       dark={dark}
                     />
                   ))}
+                </ScrollView>
+              )}
             </View>
 
             {/* Settings pinned to the bottom */}
@@ -316,12 +373,14 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
         </Animated.View>
 
         {/* Search button — sits below the sidebar pill */}
-        <View
+        <Animated.View
+          {...hoverProps}
           style={[
             s.absoluteSearchButton,
+            searchAnimStyle,
             {
               left: PILL_MARGIN + insets.left,
-              bottom: insets.bottom + PILL_MARGIN,
+              bottom: InsetBottom,
             },
           ]}
           className="border border-border"
@@ -329,20 +388,36 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
           <AdaptiveView
             style={StyleSheet.absoluteFillObject}
             blurIntensity={80}
-            glassEffect="regular"
             activate={!IsAndroid}
             className="bg-card"
+            glassEffect="regular"
+            opacity={1}
           />
           <HapticPressable
             onPress={() => setSearchOpen(true)}
-            style={StyleSheet.absoluteFillObject}
+            style={[
+              StyleSheet.absoluteFillObject,
+              {
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+              },
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Search"
-            className="items-center justify-center"
           >
-            <IconSymbol name="magnifyingglass" size={20} color={c.labelMuted} />
+            <View style={s.iconSlot}>
+              <IconSymbol
+                name="magnifyingglass"
+                size={20}
+                color={c.labelMuted}
+              />
+            </View>
+            {expanded && (
+              <Text style={[s.rowLabel, { color: c.labelMuted }]}>Search</Text>
+            )}
           </HapticPressable>
-        </View>
+        </Animated.View>
       </View>
     );
   }
@@ -357,7 +432,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
           s.mobileRow,
           { pointerEvents: "box-none" },
           {
-            bottom: insets.bottom + PILL_MARGIN,
+            bottom: InsetBottom,
             left: PILL_MARGIN + insets.left,
             right: PILL_MARGIN + insets.right,
           },
@@ -369,6 +444,8 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
             blurIntensity={80}
             activate={!IsAndroid}
             className="bg-card"
+            glassEffect="regular"
+            opacity={1}
           />
           <View style={s.mobileTabRow}>
             {mobileModules.map((id) => (
@@ -383,7 +460,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
                 <IconSymbol
                   name={MODULE_REGISTRY[id].sfSymbol as any}
                   size={ICON_SIZE}
-                  color={isActive(id) ? c.active : c.inactive}
+                  color={isActive(id) ? primaryColor : c.inactive}
                 />
               </HapticPressable>
             ))}
@@ -398,7 +475,7 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
                 <IconSymbol
                   name={MODULE_REGISTRY.settings.sfSymbol as any}
                   size={ICON_SIZE}
-                  color={isActive("settings") ? c.active : c.inactive}
+                  color={isActive("settings") ? primaryColor : c.inactive}
                 />
               </HapticPressable>
             )}
@@ -412,6 +489,8 @@ export function FloatingTabBar({}: FloatingTabBarProps) {
             blurIntensity={80}
             activate={!IsAndroid}
             className="bg-card"
+            glassEffect="regular"
+            opacity={1}
           />
           <HapticPressable
             onPress={() => setSearchOpen(true)}
@@ -438,7 +517,7 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     justifyContent: "space-between",
   },
-  scrollArea: { flex: 1, gap: 2 },
+  scrollArea: { flex: 1 },
   group: { marginBottom: 6 },
   groupLabel: {
     fontSize: 10,
@@ -453,10 +532,9 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginHorizontal: 6,
-    borderRadius: 14,
+    borderRadius: SIDEBAR_RADIUS,
     minHeight: 44,
   },
-  rowActive: { backgroundColor: "rgba(124,58,237,0.10)" },
   pinRow: { marginBottom: 4 },
   iconSlot: {
     width: SIDEBAR_W - 12,
@@ -488,18 +566,15 @@ const s = StyleSheet.create({
     position: "relative",
     width: SEARCH_SIZE,
     height: SEARCH_SIZE,
-    borderRadius: SEARCH_SIZE / 2,
+    borderRadius: SIDEBAR_RADIUS,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
   absoluteSearchButton: {
     position: "absolute",
-    width: SEARCH_SIZE,
     height: SEARCH_SIZE,
-    borderRadius: SEARCH_SIZE / 2,
+    borderRadius: SIDEBAR_RADIUS,
     overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

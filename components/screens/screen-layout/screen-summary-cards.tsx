@@ -1,7 +1,7 @@
 import { Grid } from "@/components/ui/grid/grid";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { SummaryCard } from "./summary-card";
-import type { SummaryCardConfig } from "./types";
+import type { SummaryCardConfig } from "@/types/screen-layout";
 
 interface ScreenSummaryCardsProps {
   cards: SummaryCardConfig[];

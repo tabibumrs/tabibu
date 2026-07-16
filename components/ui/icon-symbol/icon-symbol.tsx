@@ -23,8 +23,8 @@ const MAPPING = {
   "chevron.right": "chevron-right",
   "eye.fill": "visibility",
   "eye.slash": "visibility-off",
-  "magnifyingglass": "search",
-  "xmark": "close",
+  magnifyingglass: "search",
+  xmark: "close",
   "square.grid.2x2.fill": "apps",
   "person.2.fill": "group",
   "waveform.path.ecg": "timeline",
@@ -34,39 +34,49 @@ const MAPPING = {
   "chart.xyaxis.line": "show-chart",
   "gearshape.fill": "settings",
   // Sidebar rail + star/pin controls
-  "star": "star-border",
+  star: "star-border",
   "star.fill": "star",
   "line.3.horizontal": "menu",
   "chevron.left": "chevron-left",
   // Module quick actions
   "person.badge.plus": "person-add",
   "heart.text.square": "monitor-heart",
-  "stethoscope": "medical-services",
-  "pills": "medication",
+  stethoscope: "medical-services",
+  pills: "medication",
   // Top bar + filters
-  "calendar": "calendar-today",
+  calendar: "calendar-today",
   "line.3.horizontal.decrease": "filter-list",
   // Patient detail
   "phone.fill": "call",
-  "pencil": "edit",
+  pencil: "edit",
   "doc.text": "description",
   // Chart workspace
-  "cart": "shopping-cart",
+  cart: "shopping-cart",
   "cart.fill": "shopping-cart",
-  "ellipsis": "more-horiz",
+  ellipsis: "more-horiz",
   "ellipsis.circle": "more-horiz",
   "person.3.fill": "groups",
-  "plus": "add",
+  plus: "add",
   // Visit / queue actions
   "play.circle": "play-circle-outline",
   "xmark.circle": "cancel",
   "arrow.right.circle": "arrow-forward-ios",
-  "checkmark": "check",
+  checkmark: "check",
   // Drag handle
   "arrow.up.and.down.and.arrow.left.and.right": "open-with",
   // Auth / login
   "lock.fill": "lock",
   "person.fill": "person",
+  link: "link",
+  trash: "delete",
+  // New modules
+  "shield.fill": "shield",
+  "list.clipboard": "assignment",
+  "calendar.badge.plus": "event-available",
+  "creditcard.fill": "credit-card",
+  "shippingbox.fill": "inventory",
+  "bell.fill": "notifications",
+  "puzzlepiece.extension.fill": "extension",
 } as IconMapping;
 
 /**

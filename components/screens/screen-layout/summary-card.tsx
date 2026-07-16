@@ -2,15 +2,15 @@ import { View, Text, StyleSheet } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { ThemedText } from "@/components/ui/themed-text/themed-text";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import type { SummaryCardConfig } from "./types";
+import type { SummaryCardConfig } from "@/types/screen-layout";
 
 interface SummaryCardProps {
   card: SummaryCardConfig;
 }
 
 export function SummaryCard({ card }: SummaryCardProps) {
-  const borderColor = useThemeColor({}, "border" as any);
-  const cardBg = useThemeColor({}, "card" as any);
+  const borderColor = useThemeColor("border");
+  const cardBg = useThemeColor("card");
 
   const changeColor =
     card.change == null || card.change === 0
@@ -25,15 +25,7 @@ export function SummaryCard({ card }: SummaryCardProps) {
       : `${card.change > 0 ? "+" : ""}${card.change}%`;
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: cardBg ?? "#fff",
-          borderColor: borderColor ?? "#e5e7eb",
-        },
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
       <View style={styles.header}>
         {card.icon ? (
           <View style={styles.iconCircle}>

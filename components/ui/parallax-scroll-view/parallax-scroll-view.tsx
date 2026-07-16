@@ -51,7 +51,7 @@ export default function ParallaxScrollView({
   collapsedHeight = DEFAULT_COLLAPSED_HEIGHT,
   className,
 }: Props) {
-  const backgroundColor = useThemeColor({}, "background");
+  const backgroundColor = useThemeColor("background");
   const colorScheme = useColorScheme() ?? "light";
 
   const scrollY = useSharedValue(0);

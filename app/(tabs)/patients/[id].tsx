@@ -1,28 +1,28 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { View, Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { ScreenLayout } from "@/components/screens/screen-layout";
 import {
-  ScreenLayout,
-  useScreenLayout,
-} from "@/components/screens/screen-layout";
+  ScreenLayoutTabs,
+  ScreenTabs,
+  ScreenLayoutScrollView,
+} from "@/components/screens/screen-layout-tabs";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { PatientHeaderCard } from "@/components/clinic/patient-header-card";
-import { Avatar } from "@/components/clinic/avatar";
-import { RecordVitalsModal } from "@/components/clinic/record-vitals-modal";
-import { PatientWorkspace } from "@/components/clinic/workspace/patient-workspace";
-import { useChartWorkspace } from "@/store/chart-workspace";
+import { PatientHeaderCard } from "@/components/patients/patient-header-card";
+import { Avatar } from "@/components/ui/avatar";
+import { RecordVitalsModal } from "@/components/clinical/record-vitals-modal";
+import { PatientWorkspace } from "@/components/patients/workspace/patient-workspace";
+import { useWorkspaceStore } from "@/store/workspace-store";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import {
-  useClinicStore,
-  type ClinicalOrder,
-  type VitalsRecord,
-  type ClinicPatient,
-} from "@/store/clinic-store";
+import { usePatientsStore, type ClinicPatient } from "@/store/patients-store";
+import { useOrdersStore, type ClinicalOrder } from "@/store/orders-store";
+import { useClinicalStore, type VitalsRecord } from "@/store/clinical-store";
 import { formatDate, fullName, ageFromBirthdate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 const TABS = [
   { id: "summary", label: "Summary" },
@@ -39,6 +39,11 @@ const TABS = [
   { id: "appointments", label: "Appointments" },
   { id: "billing", label: "Billing" },
 ];
+
+const NOT_FOUND_CONFIG: ScreenLayoutConfig = {
+  module: "patients",
+  title: "Patient",
+};
 
 /** Compact persistent strip in the hero showing key patient identity facts. */
 function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
@@ -60,10 +65,7 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
   ].filter(Boolean) as string[];
 
   return (
-    <View
-      className="flex-row items-center gap-3 pb-2 pt-1"
-      style={{ paddingHorizontal: 16 }}
-    >
+    <View className="flex-row items-center gap-3 pb-2 pt-1">
       <Avatar given={patient.givenName} family={patient.familyName} size={36} />
       <View className="flex-1 min-w-0">
         <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">
@@ -108,29 +110,101 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
 
 export default function PatientDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const patient = useClinicStore((s) => s.patients.find((p) => p.id === id));
-  const setActions = useChartWorkspace((s) => s.setActions);
+  const patient = usePatientsStore((s) => s.patients.find((p) => p.id === id));
+  const setActions = useWorkspaceStore((s) => s.setActions);
   const { md } = useBreakpoint();
+
+  if (!patient) {
+    return (
+      <ScreenLayout config={NOT_FOUND_CONFIG}>
+        <NotFound />
+      </ScreenLayout>
+    );
+  }
 
   const config: ScreenLayoutConfig = {
     module: "patients",
-    title: patient
-      ? fullName(patient.givenName, patient.familyName)
-      : "Patient",
-    headerExtra: patient ? <PatientBioStrip patient={patient} /> : undefined,
+    title: fullName(patient.givenName, patient.familyName),
+    headerExtra: <PatientBioStrip patient={patient} />,
     headerExtraHeight: md ? 60 : 90,
-    action: patient
-      ? { label: "Actions", icon: "ellipsis", onPress: () => setActions(true) }
-      : undefined,
+    action: {
+      label: "Actions",
+      icon: "ellipsis",
+      onPress: () => setActions(true),
+    },
     tabs: TABS,
   };
 
   return (
     <View style={{ flex: 1 }}>
-      <ScreenLayout config={config}>
-        {patient ? <Body /> : <NotFound />}
-      </ScreenLayout>
-      {patient ? <PatientWorkspace patientId={patient.id} /> : null}
+      <ScreenLayoutTabs config={config}>
+        <ScreenTabs.Tab name="summary">
+          <ScreenLayoutScrollView>
+            <Summary />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="vitals">
+          <ScreenLayoutScrollView>
+            <Vitals />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="medications">
+          <ScreenLayoutScrollView>
+            <Orders kinds={["drug"]} empty="No active medications." />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="orders">
+          <ScreenLayoutScrollView>
+            <Orders kinds={["lab", "imaging"]} empty="No orders placed." />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="results">
+          <ScreenLayoutScrollView>
+            <Results />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="visits">
+          <ScreenLayoutScrollView>
+            <Visits />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="allergies">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Allergies" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="conditions">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Conditions" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="immunizations">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Immunizations" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="attachments">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Attachments" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="programs">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Programs" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="appointments">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Appointments" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="billing">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Billing" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+      </ScreenLayoutTabs>
+      <PatientWorkspace patientId={patient.id} />
     </View>
   );
 }
@@ -151,35 +225,6 @@ function NotFound() {
   );
 }
 
-function Body() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { activeTab } = useScreenLayout();
-  const patient = useClinicStore((s) => s.patients.find((p) => p.id === id));
-  if (!patient) return null;
-
-  switch (activeTab) {
-    case "vitals":
-      return <Vitals />;
-    case "medications":
-      return <Orders kinds={["drug"]} empty="No active medications." />;
-    case "orders":
-      return <Orders kinds={["lab", "imaging"]} empty="No orders placed." />;
-    case "results":
-      return <Results />;
-    case "visits":
-      return <Visits />;
-    case "summary":
-    case "":
-      return <Summary />;
-    default:
-      return (
-        <EmptyTab
-          label={TABS.find((t) => t.id === activeTab)?.label ?? "Section"}
-        />
-      );
-  }
-}
-
 // ── Shared bits ──────────────────────────────────────────────────────────────
 
 function Card({
@@ -193,12 +238,13 @@ function Card({
   children: ReactNode;
   action?: ReactNode;
 }) {
+  const primaryColor = useThemeColor("primary");
   return (
     <View className="gap-3 rounded-2xl border border-border bg-card p-5">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           {icon ? (
-            <IconSymbol name={icon as any} size={16} color="#7C3AED" />
+            <IconSymbol name={icon as any} size={16} color={primaryColor} />
           ) : null}
           <Text className="text-base font-semibold text-foreground">
             {title}
@@ -224,20 +270,18 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
 
 function EmptyTab({ label }: { label: string }) {
   return (
-    <View className=" pt-2">
-      <View className="items-center rounded-2xl border border-border bg-card px-4 py-12">
-        <Text className="text-sm font-medium text-foreground">{label}</Text>
-        <Text className="mt-1 text-sm text-muted-foreground">
-          No records yet.
-        </Text>
-      </View>
+    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12">
+      <Text className="text-sm font-medium text-foreground">{label}</Text>
+      <Text className="mt-1 text-sm text-muted-foreground">
+        No records yet.
+      </Text>
     </View>
   );
 }
 
 function usePatient() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return useClinicStore((s) => s.patients.find((p) => p.id === id))!;
+  return usePatientsStore((s) => s.patients.find((p) => p.id === id))!;
 }
 
 // ── Summary ──────────────────────────────────────────────────────────────────
@@ -245,9 +289,10 @@ function usePatient() {
 function Summary() {
   const patient = usePatient();
   const { md } = useBreakpoint();
+  const primaryColor = useThemeColor("primary");
 
   return (
-    <View className="gap-4  pt-2">
+    <View className="gap-4">
       <PatientHeaderCard
         patient={patient}
         actions={
@@ -256,7 +301,7 @@ function Summary() {
             size="sm"
             className="h-9 min-h-0 rounded-full px-4"
             textClassName="text-sm"
-            icon={<IconSymbol name="pencil" size={15} color="#7C3AED" />}
+            icon={<IconSymbol name="pencil" size={15} color={primaryColor} />}
           >
             Edit Info
           </Button>
@@ -363,8 +408,9 @@ function tempTone(t?: string): "danger" | "warning" | undefined {
 
 function Vitals() {
   const patient = usePatient();
-  const records = useClinicStore((s) => s.vitals);
+  const records = useClinicalStore((s) => s.vitals);
   const [open, setOpen] = useState(false);
+  const primaryColor = useThemeColor("primary");
 
   const list = useMemo(
     () =>
@@ -376,8 +422,7 @@ function Vitals() {
   const latest = list[0];
 
   return (
-    <View className="gap-4  pt-2">
-      {/* Latest strip */}
+    <View className="gap-4">
       <View className="flex-row flex-wrap gap-2 rounded-2xl border border-border bg-card p-4">
         <StatBox label="BP" value={latest?.bp} unit="mmHg" />
         <StatBox label="Heart rate" value={latest?.hr} unit="bpm" />
@@ -404,7 +449,11 @@ function Vitals() {
             textClassName="text-sm"
             onPress={() => setOpen(true)}
             icon={
-              <IconSymbol name="heart.text.square" size={15} color="#7C3AED" />
+              <IconSymbol
+                name="heart.text.square"
+                size={15}
+                color={primaryColor}
+              />
             }
           >
             Record vitals
@@ -481,7 +530,7 @@ function Orders({
   empty: string;
 }) {
   const patient = usePatient();
-  const orders = useClinicStore((s) => s.orders);
+  const orders = useOrdersStore((s) => s.orders);
   const list = useMemo(
     () =>
       orders
@@ -491,41 +540,36 @@ function Orders({
   );
 
   return (
-    <View className=" pt-2">
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {list.length === 0 ? (
-          <View className="items-center px-4 py-10">
-            <Text className="text-sm text-muted-foreground">{empty}</Text>
-          </View>
-        ) : (
-          list.map((o) => (
-            <View
-              key={o.id}
-              className="flex-row items-center justify-between gap-3 border-b border-border px-4 py-3"
-            >
-              <View className="flex-1 min-w-0">
-                <Text
-                  className="font-semibold text-foreground"
-                  numberOfLines={1}
-                >
-                  {o.name}
-                </Text>
-                <Text className="font-mono text-xs text-muted-foreground">
-                  {o.orderNumber}
-                </Text>
-              </View>
-              <StatusPill status={o.status} size="sm" />
+    <View className="overflow-hidden rounded-2xl border border-border bg-card">
+      {list.length === 0 ? (
+        <View className="items-center px-4 py-10">
+          <Text className="text-sm text-muted-foreground">{empty}</Text>
+        </View>
+      ) : (
+        list.map((o) => (
+          <View
+            key={o.id}
+            className="flex-row items-center justify-between gap-3 border-b border-border px-4 py-3"
+          >
+            <View className="flex-1 min-w-0">
+              <Text className="font-semibold text-foreground" numberOfLines={1}>
+                {o.name}
+              </Text>
+              <Text className="font-mono text-xs text-muted-foreground">
+                {o.orderNumber}
+              </Text>
             </View>
-          ))
-        )}
-      </View>
+            <StatusPill status={o.status} size="sm" />
+          </View>
+        ))
+      )}
     </View>
   );
 }
 
 function Results() {
   const patient = usePatient();
-  const orders = useClinicStore((s) => s.orders);
+  const orders = useOrdersStore((s) => s.orders);
   const list = useMemo(
     () =>
       orders
@@ -535,28 +579,26 @@ function Results() {
   );
 
   return (
-    <View className=" pt-2">
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {list.length === 0 ? (
-          <View className="items-center px-4 py-10">
-            <Text className="text-sm text-muted-foreground">
-              No results available.
+    <View className="overflow-hidden rounded-2xl border border-border bg-card">
+      {list.length === 0 ? (
+        <View className="items-center px-4 py-10">
+          <Text className="text-sm text-muted-foreground">
+            No results available.
+          </Text>
+        </View>
+      ) : (
+        list.map((o) => (
+          <View key={o.id} className="gap-1 border-b border-border px-4 py-3">
+            <View className="flex-row items-center justify-between">
+              <Text className="font-semibold text-foreground">{o.name}</Text>
+              <StatusPill status="completed" label="Resulted" size="sm" />
+            </View>
+            <Text className="text-xs text-muted-foreground">
+              {o.orderNumber} · within normal limits
             </Text>
           </View>
-        ) : (
-          list.map((o) => (
-            <View key={o.id} className="gap-1 border-b border-border px-4 py-3">
-              <View className="flex-row items-center justify-between">
-                <Text className="font-semibold text-foreground">{o.name}</Text>
-                <StatusPill status="completed" label="Resulted" size="sm" />
-              </View>
-              <Text className="text-xs text-muted-foreground">
-                {o.orderNumber} · within normal limits
-              </Text>
-            </View>
-          ))
-        )}
-      </View>
+        ))
+      )}
     </View>
   );
 }
@@ -565,7 +607,7 @@ function Visits() {
   const patient = usePatient();
   if (!patient.lastVisit) return <EmptyTab label="Visits" />;
   return (
-    <View className="gap-3  pt-2">
+    <View className="gap-3">
       <View className="gap-2 rounded-2xl border border-border bg-card p-4">
         <View className="flex-row items-center justify-between">
           <Text className="font-semibold text-foreground">

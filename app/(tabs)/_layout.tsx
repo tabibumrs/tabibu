@@ -10,15 +10,30 @@ export default function TabLayout() {
   return (
     <>
       <Tabs tabBar={() => null} screenOptions={{ headerShown: false }}>
+        {/* Core clinical workflow */}
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="patients/index" />
-        <Tabs.Screen name="patients/[id]" options={{ href: null }} />
+        {/* patients/_layout.tsx owns a nested Stack — [id] and register push onto it */}
+        <Tabs.Screen name="patients" />
         <Tabs.Screen name="triage" />
-        <Tabs.Screen name="clinical-operations" />
+        <Tabs.Screen name="visits" options={{ href: null }} />
+        <Tabs.Screen name="clinical" />
+        <Tabs.Screen name="orders" />
+
+        {/* Diagnostics */}
         <Tabs.Screen name="pharmacy" />
         <Tabs.Screen name="laboratory" />
+
+        {/* Insights */}
+        <Tabs.Screen name="billing" />
         <Tabs.Screen name="reports" />
+
+        {/* System */}
+        <Tabs.Screen name="inventory" />
+        <Tabs.Screen name="notifications" />
+        <Tabs.Screen name="admin" />
+        <Tabs.Screen name="extensions" />
         <Tabs.Screen name="settings" />
+
         {/* Routes that exist but are not tab entries */}
         <Tabs.Screen name="search" options={{ href: null }} />
       </Tabs>

@@ -14,7 +14,7 @@ export function ThemedText({
   type = "default",
   ...children
 }: ThemedTextProps) {
-  const color = useThemeColor({ light: lightColor, dark: darkColor }, "text");
+  const color = useThemeColor("foreground", { light: lightColor, dark: darkColor });
 
   return (
     <Text

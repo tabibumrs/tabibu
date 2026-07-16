@@ -11,6 +11,8 @@ const passwordVariants = cva(
       variant: {
         default: "border-input bg-background",
         ghost: "border-transparent bg-transparent",
+        // Mirrors Input's "card" variant — sitting inside a bg-card surface.
+        card: "rounded-xl border-border bg-card",
       },
       size: {
         sm: "min-h-9 px-3",
@@ -51,12 +53,15 @@ export const PasswordInput = React.forwardRef<
   React.ElementRef<typeof TextInput>,
   PasswordInputProps
 >(function PasswordInput(
-  { variant, size, className, showStrength, onChangeText, ...props },
+  { variant, size, className, showStrength, value, onChangeText, ...props },
   ref,
 ) {
   const [visible, setVisible] = useState(false);
-  const [value, setValue] = useState("");
-  const strength = getStrength(value);
+  // Controlled when the caller passes `value` (e.g. clearing the field when
+  // navigating back a step); falls back to internal state when uncontrolled.
+  const [internalValue, setInternalValue] = useState("");
+  const currentValue = value ?? internalValue;
+  const strength = getStrength(currentValue);
   const dark = useColorScheme() === "dark";
   const caret = dark ? "#fafafa" : "#18181b";
 
@@ -71,8 +76,9 @@ export const PasswordInput = React.forwardRef<
           selectionColor={caret}
           cursorColor={caret}
           secureTextEntry={!visible}
+          value={currentValue}
           onChangeText={(text) => {
-            setValue(text);
+            setInternalValue(text);
             onChangeText?.(text);
           }}
           accessibilityLabel="Password"
@@ -111,7 +117,7 @@ export const PasswordInput = React.forwardRef<
           </Svg>
         </Pressable>
       </View>
-      {showStrength && value.length > 0 && (
+      {showStrength && currentValue.length > 0 && (
         <View className="flex-row items-center gap-2">
           <View className="flex-1 flex-row gap-1">
             {[0, 1, 2, 3].map((i) => (

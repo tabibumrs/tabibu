@@ -15,6 +15,7 @@ import {
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface BottomSheetMethods {
   present: () => void;
@@ -48,6 +49,7 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
     //   swipe-dismiss → onDismiss → state update → dismiss() → onDismiss again
     const isPresentedRef = useRef(false);
     const closedByGestureRef = useRef(false);
+    const insets = useSafeAreaInsets();
 
     const colorScheme = useColorScheme();
     const bgColor = colorScheme === "dark" ? "#09090b" : "#ffffff";
@@ -91,7 +93,15 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
 
     const renderFooter = useCallback(
       (props: BottomSheetFooterProps) => (
-        <BottomSheetFooter {...props}>{footer}</BottomSheetFooter>
+        <BottomSheetFooter
+          {...props}
+          style={{
+            paddingBottom: insets.bottom + 12,
+            backgroundColor: bgColor,
+          }}
+        >
+          {footer}
+        </BottomSheetFooter>
       ),
       [footer],
     );
