@@ -537,6 +537,7 @@ The backend also sets an HttpOnly cookie on the same response as belt-and-suspen
 for same-origin deployments, but the client never reads or relies on it.
 
 **Web token storage** (`store/session-store.web.ts`):
+
 - Token is written to `sessionStorage` under the key `tabibu-active-token`.
 - `sessionStorage` survives page refreshes within the same tab but is cleared
   when the tab closes — active sessions survive accidental refresh; idle tabs
@@ -548,6 +549,7 @@ for same-origin deployments, but the client never reads or relies on it.
   nothing.
 
 **Native token storage** (`store/session-store.ts`):
+
 - Token is stored via `expo-secure-store` (hardware-backed on device).
 - Read back on app launch via the same live `getAuthToken` closure pattern.
 
@@ -560,10 +562,12 @@ omit it (or pass nothing) for anonymous calls.
 
 ```ts
 // authenticated — reads live token on every request
-getSessionClient(url, { getAuthToken: () => useSessionStore.getState().activeToken })
+getSessionClient(url, {
+  getAuthToken: () => useSessionStore.getState().activeToken,
+});
 
 // anonymous — login, health check
-getSessionClient(url)
+getSessionClient(url);
 ```
 
 `signOut` fires `logout()` best-effort (not awaited) — clearing `sessionStorage`
@@ -788,14 +792,14 @@ a management UI and a mechanism to embed extension UIs inside WebViews.
 
 ### Files
 
-| File | Purpose |
-| --- | --- |
-| `app/(tabs)/extensions/index.tsx` | Extension list screen (`ScreenLayout`) |
-| `app/(tabs)/extensions/[name].tsx` | Extension detail / WebView wrapper |
-| `app/(tabs)/extensions/_layout.tsx` | Expo Router layout for the extensions subfolder |
-| `store/extensions-store.ts` | Zustand store — list, enable/disable, reload, remove, update config |
-| `lib/api/extensions.ts` | API layer — typed functions over `HttpClient` for every extension endpoint |
-| `types/extensions.ts` | `Extension` interface — mirrors the backend's extension DB row shape |
+| File                                | Purpose                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `app/(tabs)/extensions/index.tsx`   | Extension list screen (`ScreenLayout`)                                     |
+| `app/(tabs)/extensions/[name].tsx`  | Extension detail / WebView wrapper                                         |
+| `app/(tabs)/extensions/_layout.tsx` | Expo Router layout for the extensions subfolder                            |
+| `store/extensions-store.ts`         | Zustand store — list, enable/disable, reload, remove, update config        |
+| `lib/api/extensions.ts`             | API layer — typed functions over `HttpClient` for every extension endpoint |
+| `types/extensions.ts`               | `Extension` interface — mirrors the backend's extension DB row shape       |
 
 ### `Extension` type (`types/extensions.ts`)
 
@@ -841,15 +845,89 @@ what the backend already filters.
 
 ### API endpoint mapping (`lib/api/extensions.ts`)
 
-| Function | Method + Path |
-| --- | --- |
-| `listExtensions` | `GET /v1/admin/extensions` |
-| `getExtension` | `GET /v1/admin/extensions/:name` |
-| `setEnabled` | `PUT /v1/admin/extensions/:name/enabled` |
-| `reloadExtension` | `POST /v1/admin/extensions/:name/reload` |
-| `removeExtension` | `DELETE /v1/admin/extensions/:name` |
-| `updateConfig` | `PUT /v1/admin/extensions/:name/config` |
-| `getExtensionToken` | `GET /v1/admin/extensions/:name/token` |
+| Function            | Method + Path                            |
+| ------------------- | ---------------------------------------- |
+| `listExtensions`    | `GET /v1/admin/extensions`               |
+| `getExtension`      | `GET /v1/admin/extensions/:name`         |
+| `setEnabled`        | `PUT /v1/admin/extensions/:name/enabled` |
+| `reloadExtension`   | `POST /v1/admin/extensions/:name/reload` |
+| `removeExtension`   | `DELETE /v1/admin/extensions/:name`      |
+| `updateConfig`      | `PUT /v1/admin/extensions/:name/config`  |
+| `getExtensionToken` | `GET /v1/admin/extensions/:name/token`   |
 
 All calls go through the auth-cached `HttpClient` from `getSessionClient(url, { getAuthToken })`.
 No `withCredentials` — the backend uses Bearer token auth on these routes.
+
+---
+
+## 15. Realtime & WebSockets
+
+The backend (`Backend/tabibu-server`) exposes two WebSocket endpoints. Both use the
+same `?token=` query-param auth pattern — a browser cannot set custom headers on a WS
+handshake, unlike a normal HTTP request — so this is deliberately _not_ a new auth
+mechanism to learn: pass the exact same token `session-store` already holds
+(`activeToken`), the one sent as `Authorization: Bearer` on every REST call.
+
+### `GET /v1/notifications/realtime/ws?token=<jwt>`
+
+One connection for the whole app session — open it once after login (alongside, not
+instead of, the existing REST flow) and keep it open for as long as the user is
+signed in. It replaces push notifications while it's open (the backend stops sending
+Expo push to a person with an active connection here — see the notifications module's
+dispatch hierarchy), carries live data-update pushes so screens don't need to poll,
+and will carry realtime audit-log pushes once audit logging itself ships.
+
+**Every frame, both directions, is one JSON object:**
+
+```json
+{
+  "type": "notification",
+  "data": {
+    /* shape depends on type */
+  }
+}
+```
+
+| `type`         | Direction | `data` shape                                                                                                                                                                                   |
+| -------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notification` | in        | `{ title, body, data? }` — same content a push notification would have carried                                                                                                                 |
+| `update`       | in        | `{ module, action, resource_table?, resource_id?, data? }` — "this changed," refetch or patch local state; not every module publishes these yet                                                |
+| `audit_log`    | in        | `{ entity_table, row_id, action, performed_by?, data? }` — admin-only (server filters by privilege before sending); reserved, not populated until audit logging ships                          |
+| `ping`         | out       | reserved — currently unused; the connection is bidirectional-ready but there is no client→server feature built on it yet (a candidate for later: user-to-user messaging over this same socket) |
+
+The server also sends WebSocket protocol-level ping frames periodically for
+keepalive — a standard WebSocket client library (including the platform's native
+`WebSocket`) answers these automatically with no app code required.
+
+**Privilege filtering happens server-side.** A connection only ever receives
+`update`/`audit_log` messages the signed-in user's role is allowed to see — there is
+nothing to filter or gate on the client for these two types.
+
+**Reconnection is the client's responsibility.** The backend does not attempt to
+resume a dropped connection — on close (network change, backgrounding, server
+restart), reconnect with exponential backoff, the same pattern the REST layer's own
+error handling already assumes. Missed `update`/`audit_log` events are not replayed;
+a client should treat an initial connect (or a reconnect) as a cue to refetch whatever
+screen data it cares about via the normal REST endpoints, then rely on the socket for
+incremental updates from that point on.
+
+### `GET /v1/admin/logs/ws?token=<jwt>`
+
+Admin-only (`admin:logs:view`), page-scoped — open it only while the admin has the
+system logs viewer open, close it when they navigate away. One connection for the
+whole viewer session: it defaults to tailing the server's own unstructured log
+(`tabibu-server.log`); switch to the structured JSON access log
+(`tabibu-access.log`) by sending a plain text frame on the same connection —
+
+```json
+{ "file": "access" }
+```
+
+— no reconnect needed. On connect (and on every switch) the server sends up to 5 MB
+of the selected file's tail as one frame, then streams newly appended bytes as
+individual frames going forward. Frames from this endpoint are raw log bytes, not the
+`{type, data}` envelope the primary realtime endpoint uses — this is a separate,
+simpler protocol on purpose (see the backend's own `design.md` §15 for why it's a
+second connection rather than folded into the first: fundamentally different traffic
+shape — potentially high-volume raw lines vs. sparse structured events — and a
+different lifecycle, page-scoped vs. whole-session).
