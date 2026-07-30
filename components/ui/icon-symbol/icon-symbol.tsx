@@ -85,6 +85,15 @@ const MAPPING = {
   "shippingbox.fill": "inventory",
   "bell.fill": "notifications",
   "puzzlepiece.extension.fill": "extension",
+  // Settings screens
+  "paintbrush.fill": "palette",
+  "envelope.fill": "email",
+  "questionmark.circle": "help-outline",
+  wrench: "build",
+  faceid: "fingerprint",
+  "chart.bar.fill": "bar-chart",
+  "exclamationmark.triangle.fill": "warning",
+  "hand.raised.fill": "privacy-tip",
 } as IconMapping;
 
 /**

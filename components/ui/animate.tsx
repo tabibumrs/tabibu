@@ -1,11 +1,22 @@
 import { useCallback } from "react";
 import {
   Easing,
-  FadeIn, FadeOut,
-  FadeInUp, FadeInDown, FadeOutUp, FadeOutDown,
-  SlideInUp, SlideInDown, SlideInLeft, SlideInRight,
-  SlideOutUp, SlideOutDown, SlideOutLeft, SlideOutRight,
-  ZoomIn, ZoomOut,
+  FadeIn,
+  FadeOut,
+  FadeInUp,
+  FadeInDown,
+  FadeOutUp,
+  FadeOutDown,
+  SlideInUp,
+  SlideInDown,
+  SlideInLeft,
+  SlideInRight,
+  SlideOutUp,
+  SlideOutDown,
+  SlideOutLeft,
+  SlideOutRight,
+  ZoomIn,
+  ZoomOut,
   BounceIn,
   FlipInXUp,
   ReduceMotion,
@@ -19,10 +30,10 @@ import {
 
 // ── Spring Presets (iOS-quality physics) ──────────────────────
 export const springs: Record<string, WithSpringConfig> = {
-  bouncy:  { damping: 12, stiffness: 150, mass: 0.5 },
-  snappy:  { damping: 18, stiffness: 250, mass: 0.8 },
-  gentle:  { damping: 20, stiffness: 120, mass: 1 },
-  stiff:   { damping: 26, stiffness: 350, mass: 1 },
+  bouncy: { damping: 12, stiffness: 150, mass: 0.5 },
+  snappy: { damping: 18, stiffness: 250, mass: 0.8 },
+  gentle: { damping: 20, stiffness: 120, mass: 1 },
+  stiff: { damping: 26, stiffness: 350, mass: 1 },
   default: { damping: 15, stiffness: 180, mass: 0.8 },
 };
 
@@ -38,50 +49,69 @@ export const springs: Record<string, WithSpringConfig> = {
 // animation to always run so content is guaranteed to reach its final visible
 // state on every device. A short fade/slide is reduced-motion friendly anyway.
 export const entering = {
-  fadeIn:       FadeIn.duration(200).reduceMotion(ReduceMotion.Never),
-  fadeInUp:     FadeInUp.duration(220).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
-  fadeInDown:   FadeInDown.duration(220).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
-  slideInUp:    SlideInUp.duration(300).springify().reduceMotion(ReduceMotion.Never),
-  slideInDown:  SlideInDown.duration(300).springify().reduceMotion(ReduceMotion.Never),
-  slideInLeft:  SlideInLeft.duration(300).springify().reduceMotion(ReduceMotion.Never),
-  slideInRight: SlideInRight.duration(300).springify().reduceMotion(ReduceMotion.Never),
-  zoomIn:       ZoomIn.duration(200).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
-  bounceIn:     BounceIn.duration(400).reduceMotion(ReduceMotion.Never),
-  flipInX:      FlipInXUp.duration(400).reduceMotion(ReduceMotion.Never),
+  fadeIn: FadeIn.duration(200).reduceMotion(ReduceMotion.Never),
+  fadeInUp: FadeInUp.duration(220)
+    .easing(Easing.out(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never),
+  fadeInDown: FadeInDown.duration(220)
+    .easing(Easing.out(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never),
+  slideInUp: SlideInUp.duration(300)
+    .springify()
+    .reduceMotion(ReduceMotion.Never),
+  slideInDown: SlideInDown.duration(300)
+    .springify()
+    .reduceMotion(ReduceMotion.Never),
+  slideInLeft: SlideInLeft.duration(300)
+    .springify()
+    .reduceMotion(ReduceMotion.Never),
+  slideInRight: SlideInRight.duration(300)
+    .springify()
+    .reduceMotion(ReduceMotion.Never),
+  zoomIn: ZoomIn.duration(200)
+    .easing(Easing.out(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never),
+  bounceIn: BounceIn.duration(400).reduceMotion(ReduceMotion.Never),
+  flipInX: FlipInXUp.duration(400).reduceMotion(ReduceMotion.Never),
   /** Native context-menu/popover pop-in — slight overshoot scale, not a flat zoom. */
-  popIn:        ZoomIn.duration(180).easing(Easing.out(Easing.back(1.15))).withInitialValues({ transform: [{ scale: 0.92 }], opacity: 0 }).reduceMotion(ReduceMotion.Never),
+  popIn: ZoomIn.duration(100)
+    .easing(Easing.out(Easing.back(1.15)))
+    .withInitialValues({ transform: [{ scale: 0.92 }], opacity: 0 })
+    .reduceMotion(ReduceMotion.Never),
 };
 
 // ── Layout Animation Presets (exiting) ────────────────────────
 export const exiting = {
-  fadeOut:       FadeOut.duration(150).reduceMotion(ReduceMotion.Never),
-  fadeOutUp:     FadeOutUp.duration(200).reduceMotion(ReduceMotion.Never),
-  fadeOutDown:   FadeOutDown.duration(200).reduceMotion(ReduceMotion.Never),
-  slideOutUp:    SlideOutUp.duration(200).reduceMotion(ReduceMotion.Never),
-  slideOutDown:  SlideOutDown.duration(200).reduceMotion(ReduceMotion.Never),
-  slideOutLeft:  SlideOutLeft.duration(200).reduceMotion(ReduceMotion.Never),
+  fadeOut: FadeOut.duration(150).reduceMotion(ReduceMotion.Never),
+  fadeOutUp: FadeOutUp.duration(200).reduceMotion(ReduceMotion.Never),
+  fadeOutDown: FadeOutDown.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutUp: SlideOutUp.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutDown: SlideOutDown.duration(200).reduceMotion(ReduceMotion.Never),
+  slideOutLeft: SlideOutLeft.duration(200).reduceMotion(ReduceMotion.Never),
   slideOutRight: SlideOutRight.duration(200).reduceMotion(ReduceMotion.Never),
-  zoomOut:       ZoomOut.duration(200).reduceMotion(ReduceMotion.Never),
-  popOut:        ZoomOut.duration(120).easing(Easing.in(Easing.cubic)).reduceMotion(ReduceMotion.Never),
+  zoomOut: ZoomOut.duration(200).reduceMotion(ReduceMotion.Never),
+  popOut: ZoomOut.duration(100)
+    .easing(Easing.in(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never),
 };
 
 // ── Duration Presets (ms) ─────────────────────────────────────
 export const duration = {
-  fast:   150,
+  fast: 150,
   /** Shell transitions: sidebar width, content padding shift. */
-  ui:     180,
+  ui: 180,
   normal: 250,
-  slow:   400,
+  slow: 400,
   slower: 600,
 };
 
 // ── Easing Presets ────────────────────────────────────────────
 export const easing = {
-  easeOut:   Easing.out(Easing.cubic),
-  easeIn:    Easing.in(Easing.cubic),
+  easeOut: Easing.out(Easing.cubic),
+  easeIn: Easing.in(Easing.cubic),
   easeInOut: Easing.inOut(Easing.cubic),
-  spring:    Easing.bezier(0.175, 0.885, 0.32, 1.275),
-  bounce:    Easing.bounce,
+  spring: Easing.bezier(0.175, 0.885, 0.32, 1.275),
+  bounce: Easing.bounce,
 };
 
 // ── Hooks ─────────────────────────────────────────────────────
@@ -103,5 +133,8 @@ export function usePressAnimation(scale = 0.96) {
 
 /** Staggered delay for child entrance animations. Returns delay(ms) for index. */
 export function stagger(index: number, interval = 50) {
-  return withDelay(index * interval, withTiming(1, { duration: duration.normal }));
+  return withDelay(
+    index * interval,
+    withTiming(1, { duration: duration.normal }),
+  );
 }

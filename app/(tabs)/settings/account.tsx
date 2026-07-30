@@ -1,6 +1,6 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
-import { ScreenLayout } from "@/components/screens/screen-layout";
+import { SettingsScreen, SettingsSection, SettingsRow } from "@/components/settings";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -30,57 +30,33 @@ export default function AccountScreen() {
   }
 
   return (
-    <ScreenLayout config={CONFIG}>
+    <SettingsScreen config={CONFIG}>
       {/* Avatar */}
-      <View style={styles.avatarSection}>
-        <Avatar given={given} family={family} size={80} />
-        <Pressable className="active:opacity-60">
-          <Text className="text-sm font-medium text-primary mt-2">
-            Edit Photo
-          </Text>
-        </Pressable>
+      <View className="mb-7 items-center gap-2">
+        <Avatar given={given} family={family} size={84} />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 min-h-0 rounded-full px-3"
+        >
+          Edit Photo
+        </Button>
       </View>
 
-      {/* Info */}
-      <View className="bg-card rounded-2xl overflow-hidden border border-border mb-6 border-continuous">
-        <View style={styles.infoRow}>
-          <Text className="text-foreground font-medium">Name</Text>
-          <Text className="text-muted-foreground" numberOfLines={1}>
-            {fullName}
-          </Text>
-        </View>
-        <View className="border-t border-border" style={{ marginLeft: 16 }} />
-        <View style={styles.infoRow}>
-          <Text className="text-foreground font-medium">Email</Text>
-          <Text className="text-muted-foreground" numberOfLines={1}>
-            {email ?? "—"}
-          </Text>
-        </View>
-        <View className="border-t border-border" style={{ marginLeft: 16 }} />
-        <View style={styles.infoRow}>
-          <Text className="text-foreground font-medium">Username</Text>
-          <Text className="text-muted-foreground" numberOfLines={1}>
-            {profile?.user.username ?? "—"}
-          </Text>
-        </View>
-      </View>
+      <SettingsSection>
+        <SettingsRow label="Name" rightLabel={fullName} />
+        <SettingsRow label="Email" rightLabel={email ?? "—"} />
+        <SettingsRow label="Username" rightLabel={profile?.user.username ?? "—"} />
+      </SettingsSection>
 
-      {/* Sign out */}
-      <Button variant="outline" onPress={handleSignOut} className="w-full">
+      <Button
+        variant="outline"
+        onPress={handleSignOut}
+        className="mt-2 w-full"
+        textClassName="text-danger"
+      >
         Sign Out
       </Button>
-    </ScreenLayout>
+    </SettingsScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  avatarSection: { alignItems: "center", marginBottom: 28 },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
-  },
-});

@@ -68,6 +68,26 @@ export interface PopoverContentProps extends React.ComponentPropsWithoutRef<
   align?: "start" | "center" | "end";
 }
 
+/**
+ * Where the scale-in animation should radiate from, expressed as a
+ * transform-origin percentage pair. Radix's web Content has no exposed
+ * trigger measurement to key off, but `side`/`align` alone already say which
+ * corner of the content sits nearest the trigger — e.g. side="bottom"
+ * align="start" means the content drops down with its top-left corner
+ * against the trigger, so it should grow from (0%, 0%). Native could derive
+ * a pixel-exact point from the primitive's triggerPosition/contentLayout,
+ * but that duplicates useRelativePosition's own flip/collision logic just to
+ * get a marginal precision gain over this — same rule on both platforms.
+ */
+function transformOriginFor(
+  side: "top" | "bottom",
+  align: "start" | "center" | "end",
+): string {
+  const y = side === "top" ? "100%" : "0%";
+  const x = align === "start" ? "0%" : align === "end" ? "100%" : "50%";
+  return `${x} ${y}`;
+}
+
 export function PopoverContent({
   className,
   children,
@@ -76,41 +96,60 @@ export function PopoverContent({
   align = "center",
   ...props
 }: PopoverContentProps) {
+  const { onOpenChange } = PopoverPrimitive.useRootContext();
+
   return (
-    // Portal (@radix-ui/react-portal, used internally by Popover.Portal on
-    // web) always renders with asChild:true, which means its child must
-    // resolve to exactly one React element (Slot's contract) — an Overlay
-    // sibling here breaks that ("Primitive.div failed to slot onto its
-    // children"). Popover is non-modal anyway (unlike Dialog): Content's own
-    // DismissableLayer already handles click-outside-to-close, so there's no
-    // need for a dedicated overlay element.
+    // Radix's real Popover.Portal renders its child via
+    // `<PortalPrimitive asChild>`, which Slots onto exactly one React
+    // element — passing Overlay and Content in as two siblings throws
+    // "Primitive.div failed to slot onto its children" on web. Wrapping both
+    // in one plain View keeps Portal's single-child contract intact on web,
+    // and is a no-op on native (that Portal has no such constraint; two
+    // *separate* Portal calls would be the actual native break, since its
+    // portal entry is keyed by `${nativeID}_portal` — a second call would
+    // just overwrite the first's registered content). Popover is non-modal,
+    // so this overlay is a plain (invisible) hit target for
+    // outside-press-to-dismiss, not a dimming backdrop like Dialog's —
+    // Content's own DismissableLayer already handles that on web, but native
+    // Content only captures touches on itself, nothing listens for taps
+    // outside it without this.
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        side={side}
-        sideOffset={sideOffset}
-        align={align}
-        avoidCollisions
-      >
-        <Animated.View entering={entering.popIn} exiting={exiting.popOut}>
-          <View
-            className={cn(
-              "w-72 rounded-2xl border border-border overflow-hidden relative p-4 shadow-lg",
-              className,
-            )}
-            {...props}
+      <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
+        <PopoverPrimitive.Overlay
+          style={StyleSheet.absoluteFillObject}
+          onPress={() => onOpenChange(false)}
+        />
+        <PopoverPrimitive.Content
+          side={side}
+          sideOffset={sideOffset}
+          align={align}
+          avoidCollisions
+        >
+          <Animated.View
+            entering={entering.popIn}
+            exiting={exiting.popOut}
+            style={{ transformOrigin: transformOriginFor(side, align) }}
           >
-            <AdaptiveView
-              style={StyleSheet.absoluteFillObject}
-              blurIntensity={80}
-              activate={Platform.OS !== "android"}
-              className="bg-card"
-              glassEffect="regular"
-              opacity={1}
-            />
-            {children}
-          </View>
-        </Animated.View>
-      </PopoverPrimitive.Content>
+            <View
+              className={cn(
+                "w-72 rounded-2xl border border-border overflow-hidden relative p-4 shadow-lg",
+                className,
+              )}
+              {...props}
+            >
+              <AdaptiveView
+                style={StyleSheet.absoluteFillObject}
+                blurIntensity={80}
+                activate={Platform.OS !== "android"}
+                className="bg-card"
+                glassEffect="regular"
+                opacity={1}
+              />
+              {children}
+            </View>
+          </Animated.View>
+        </PopoverPrimitive.Content>
+      </View>
     </PopoverPrimitive.Portal>
   );
 }

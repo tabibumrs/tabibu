@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "expo-router";
 import {
   MODULE_REGISTRY,
@@ -9,7 +9,12 @@ import { MODULE_SUBJECT } from "@/lib/ability";
 import { useAbilityStore } from "@/store/ability-store";
 import { useUIStore } from "@/store/ui-store";
 import { GROUP_ORDER } from "./constants";
-import { getTabNavigation } from "./tab-nav-bridge";
+
+// Module-level, shared across every useModuleNav() instance — not app state,
+// just remembers which nested screen each tab was last showing. Not
+// persisted: an empty map on a fresh app launch is correct (each tab should
+// default to its root), this only matters within a live session.
+const lastPathByTab: Partial<Record<string, string>> = {};
 
 /**
  * The module list + navigation behavior shared by both the sidebar (md+) and
@@ -57,42 +62,46 @@ export function useModuleNav() {
     })).filter((g) => g.modules.length > 0);
   }, [accessible]);
 
-  // Navigating by URL path (`router.navigate("/patients")`) targets the index
-  // route *inside* that tab's nested stack, so returning to a tab pushes a
-  // duplicate instead of restoring what the user had open there. Going through
-  // the tabs navigator switches tabs properly — preserving each tab's own stack
-  // history — and its built-in `tabPress` handler pops to top when the
-  // already-active tab is pressed. The navigator is reached via TabNavBridge
-  // because this bar renders outside it; see tab-nav-bridge.tsx.
+  // Keeps lastPathByTab current — read at press time inside navigate(), see
+  // below.
+  useEffect(() => {
+    lastPathByTab[activeTab] = pathname;
+  }, [activeTab, pathname]);
+
+  // router.navigate/dismissTo always resolve an href to a FULLY-QUALIFIED
+  // nested path — expo-router's own getNavigateAction derives an explicit
+  // `{screen, params}` for whatever's at the end of that href, and React
+  // Navigation's nested-navigation shorthand then re-navigates that tab's
+  // Stack to exactly that screen. @react-navigation/routers' TabRouter itself
+  // never touches route.state (the nested Stack's own remembered screen) —
+  // confirmed by reading TabRouter.js's NAVIGATE case, it only ever updates
+  // key/path/params — so navigating to a tab's BARE root (e.g. "/patients")
+  // is what resets it: the shorthand explicitly says "land on index",
+  // discarding /patients/[id] even though nothing forced that reset
+  // structurally. Navigating to the tab's *last-visited* path instead makes
+  // the shorthand target the same screen the Stack is already sitting on,
+  // which StackRouter's NAVIGATE case reuses rather than duplicates (its
+  // "already focused" branch, since that route never lost focus — only the
+  // tab did).
+  //
+  // Re-pressing the already-active tab is the other case: no tab switch
+  // happens, so there's no bare-root href to worry about — the ask there is
+  // "pop this tab's own stack to its root," which is dismissTo's POP_TO
+  // action (walks the stack back to an existing route), not plain NAVIGATE
+  // (which only reuses the current route if you're already sitting on it,
+  // otherwise always pushes — the original duplicate-push bug).
   const navigate = useCallback(
     (id: ScreenModule) => {
+      const rootHref = (id === "dashboard" ? "/" : `/${id}`) as any;
       const routeName = id === "dashboard" ? "index" : id;
-      const nav = getTabNavigation();
-      const state = nav?.getState?.();
-
-      // Bridge not mounted yet (or the route isn't a tab) — fall back to path
-      // navigation so a press is never simply swallowed.
-      const route = state?.routes.find((r) => r.name === routeName);
-      if (!nav || !state || !route) {
-        router.navigate((id === "dashboard" ? "/" : `/${id}`) as any);
-        return;
-      }
-
-      const isFocused = state.routes[state.index]?.name === routeName;
-
-      const event = nav.emit({
-        type: "tabPress",
-        target: route.key,
-        canPreventDefault: true,
-      });
-
-      // Already focused → the navigator's own tabPress listener pops that
-      // tab's stack to top, so there's nothing to do here.
-      if (!isFocused && !event.defaultPrevented) {
-        nav.navigate(routeName);
+      if (activeTab === routeName) {
+        router.dismissTo(rootHref);
+      } else {
+        const lastHref = lastPathByTab[routeName] ?? rootHref;
+        router.navigate(lastHref as any);
       }
     },
-    [router],
+    [router, activeTab],
   );
 
   const isActive = useCallback(
