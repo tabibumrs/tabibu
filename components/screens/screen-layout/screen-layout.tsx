@@ -1,9 +1,12 @@
 import { useState, useEffect, type ReactNode } from "react";
+import { View } from "react-native";
 import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { ScreenHeader } from "./screen-header";
-import { TOP_BAR_H } from "./screen-top-bar";
+import { ScreenSearchOverflowPills } from "./screen-search-overflow-pills";
+import { ScreenFilterSheet } from "./screen-filter-sheet";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
+import type { QueryParams } from "@/lib/api/http-client";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ScreenLayoutContext,
@@ -16,12 +19,13 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-
-// Derived from SummaryCard: padding(28) + header(24) + 2×gap(6) + value(28) + footer(16) = 108
-const CARD_H = 124;
-const CARD_GAP = 12;
-const CARDS_PADDING = 16;
-const HEADER_TOP_EXTRA = 10;
+import {
+  TOP_BAR_H,
+  CARD_H,
+  CARD_GAP,
+  CARDS_PADDING,
+  HEADER_TOP_EXTRA,
+} from "./constants";
 
 interface ScreenLayoutProps {
   config: ScreenLayoutConfig;
@@ -32,11 +36,14 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
   const { select, md } = useBreakpoint();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [selectedOption, setSelectedOption] = useState(
-    config.topBarRight?.type === "select"
-      ? (config.topBarRight.options?.[0]?.value ?? "")
-      : "",
-  );
+  const [selectedOption, setSelectedOption] = useState("");
+  const [isSearchExpanded, setSearchExpanded] = useState(false);
+  const [isFilterExpanded, setFilterExpanded] = useState(false);
+  const [filterValues, setFilterValuesState] = useState<
+    Record<string, QueryParams>
+  >({});
+  const setFilterValues = (key: string, values: QueryParams) =>
+    setFilterValuesState((s) => ({ ...s, [key]: values }));
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
 
@@ -56,11 +63,6 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
     HEADER_TOP_EXTRA +
     (config.headerExtraHeight ?? 0);
   const collapsedHeight = TOP_BAR_H + insets.top + HEADER_TOP_EXTRA;
-
-  const headerBackgroundColor = config.headerBackgroundColor ?? {
-    light: "#F7F7F8",
-    dark: "#0A0A0B",
-  };
 
   const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
@@ -82,31 +84,44 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
     setSelectedDate,
     selectedOption,
     setSelectedOption,
+    isSearchExpanded,
+    setSearchExpanded,
+    isFilterExpanded,
+    setFilterExpanded,
+    filterValues,
+    setFilterValues,
   };
+
+  const showOverflowPills =
+    !md && isSearchExpanded && config.search != null && (config.actions?.length ?? 0) > 0;
 
   return (
     <ScreenLayoutContext.Provider value={ctx}>
-      <ParallaxScrollView
-        sticky
-        expandedHeight={expandedHeight}
-        collapsedHeight={collapsedHeight}
-        headerBackgroundColor={headerBackgroundColor}
-        headerImage={
-          <ScreenHeader
-            config={config}
-            cardsAreaHeight={cardsAreaHeight}
-            onSearchChange={setSearchQuery}
-            onSelectChange={setSelectedOption}
-            style={contentStyle}
-          />
-        }
-      >
-        <Animated.View
-          style={[{ flex: 1, paddingBottom: md ? 0 : 92 }, contentStyle]}
+      <View style={{ flex: 1 }}>
+        <ParallaxScrollView
+          sticky
+          expandedHeight={expandedHeight}
+          collapsedHeight={collapsedHeight}
+          headerImage={
+            <ScreenHeader
+              config={config}
+              cardsAreaHeight={cardsAreaHeight}
+              onSearchChange={setSearchQuery}
+              style={contentStyle}
+            />
+          }
         >
-          {children}
-        </Animated.View>
-      </ParallaxScrollView>
+          <Animated.View
+            style={[{ flex: 1, paddingBottom: md ? 0 : 92 }, contentStyle]}
+          >
+            {children}
+          </Animated.View>
+        </ParallaxScrollView>
+        {showOverflowPills ? (
+          <ScreenSearchOverflowPills actions={config.actions!} module={config.module} />
+        ) : null}
+        <ScreenFilterSheet config={config} />
+      </View>
     </ScreenLayoutContext.Provider>
   );
 }

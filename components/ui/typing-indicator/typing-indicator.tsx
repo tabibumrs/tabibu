@@ -48,7 +48,7 @@ export function TypingIndicator({ className, ...props }: TypingIndicatorProps) {
   return (
     <View
       className={cn(
-        "flex-row items-center gap-1 px-4 py-2.5 rounded-2xl bg-secondary self-start rounded-bl-sm",
+        "flex-row items-center gap-1 px-4 py-2.5 rounded-2xl bg-secondary self-start rounded-bl-sm border-continuous",
         className,
       )}
       accessibilityLabel="Typing"

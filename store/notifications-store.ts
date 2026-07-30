@@ -9,7 +9,7 @@
  * expose them via subscribeToUpdates. No screen rendering is wired to it yet.
  */
 import { create } from "zustand";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { asyncStorage } from "@/lib/async-storage";
 import { getSessionClient } from "@/lib/api/session-client";
 import {
   RealtimeClient,
@@ -111,12 +111,12 @@ interface NotificationsState {
 }
 
 function save(prefs: NotificationPrefs) {
-  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)).catch(() => {});
+  asyncStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)).catch(() => {});
 }
 
 export const useNotificationsStore = create<NotificationsState>()((set, get) => {
-  AsyncStorage.getItem(STORAGE_KEY)
-    .then((raw) => {
+  asyncStorage.getItem(STORAGE_KEY)
+    .then((raw: string | null) => {
       const prefs = raw ? { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) } : DEFAULT_PREFS;
       set({ prefs, hasHydrated: true });
     })

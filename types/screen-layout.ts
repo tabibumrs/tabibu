@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import type { ImageSourcePropType } from "react-native";
-import type { SelectOption } from "@/components/ui/select";
+import type { ScreenModule } from "@/lib/modules";
+import type { FilterOption, SortOption } from "@/types/api";
+import type { FieldConfig, FieldOverrides } from "@/components/ui/dynamic-form";
+import type { QueryParams } from "@/lib/api/http-client";
 // ScreenModule is derived from the central registry — not defined here.
 export type { ScreenModule } from "@/lib/modules";
-import type { ScreenModule } from "@/lib/modules";
 
 export interface SummaryCardConfig {
   id: string;
@@ -19,31 +21,66 @@ export interface SummaryCardConfig {
 export interface ScreenTabConfig {
   id: string;
   label: string;
+  /** Extra query params applied to the URL — and to that tab's own
+   * ctx.filterValues entry — whenever this tab becomes active. Supports
+   * more than one key, so a tab can imply several params at once. Owned by
+   * the tab's own config entry (not a separate side-map or a prop threaded
+   * through the tab's body) so "what does this tab imply" has one place to
+   * look, and so switching tabs is the single place that sets it — nothing
+   * else should be setting these same query keys by other means. */
+  presetParams?: QueryParams;
 }
 
 export interface ScreenActionConfig {
+  /** Accessibility label + popover-menu row text. Never rendered as visible top-bar text — actions are icon-only. */
   label: string;
   onPress: () => void;
-  /** SF Symbol for the leading icon. Defaults to the module's quick-action icon. */
+  /**
+   * SF Symbol name. Falls back to the module's `quickAction.sfSymbol` ONLY
+   * for the first action in the array — later actions with no explicit icon
+   * fall back to a generic glyph.
+   */
   icon?: string;
+  /** Sort order among sibling actions — lower first, default 999. */
+  order?: number;
 }
 
-/**
- * Controls what appears in the right slot of the top bar.
- * - `"calendar"` — a date display + calendar icon button
- * - `"search"`   — an inline search input for filtering screen content
- * - `"both"`     — calendar button + search input side-by-side
- * - absent / undefined — nothing rendered in the right slot
- */
-export type TopBarRightSlot =
-  | { type: "calendar" }
-  | { type: "search"; placeholder?: string; onSearch?: (q: string) => void }
-  | { type: "both"; placeholder?: string; onSearch?: (q: string) => void }
-  | {
-      type: "select";
-      options?: SelectOption[];
-      onSelect?: (value: string) => void;
-    };
+export interface ScreenSearchConfig {
+  placeholder?: string;
+  onSearch?: (q: string) => void;
+  /**
+   * When true, search gets its own always-visible icon in the actions pill
+   * (and reserves space for it on md+) — for screens whose main purpose is
+   * search. When false/omitted (default), search instead becomes an
+   * ordinary entry in `actions`, sharing the same overflow-to-ellipsis
+   * treatment as the screen's other actions — appropriate when search is
+   * just one of several equally useful actions, not the screen's primary
+   * purpose (e.g. the patients list). Either way, pressing it triggers the
+   * same search-input row take-over.
+   */
+  takeover?: boolean;
+}
+
+/** Filter/sort schema for one tab's worth of a list screen — pure schema,
+ * no applied state (applied values live in ScreenLayoutContextValue's
+ * filterValues, keyed the same way as ScreenLayoutConfig.filters). */
+export interface ScreenFilterConfig {
+  /** From ListOptions.filters — never the meta. */
+  options?: FilterOption[];
+  /** From ListOptions.sort_fields. */
+  sortFields?: SortOption[];
+  /** Explicit override — skips inference from options/sortFields entirely when present. */
+  fields?: FieldConfig[];
+  /**
+   * Per-field overrides merged onto an inferred field (keyed by
+   * FilterOption.field), for cases inference alone can't handle — e.g. an
+   * id-typed filter (department_id, visit_type_id) that should render as a
+   * Select of pre-fetched reference options rather than a raw number input
+   * the user would have to guess an id for. Ignored when `fields` is set
+   * (that already skips inference entirely).
+   */
+  fieldOverrides?: FieldOverrides;
+}
 
 export interface ScreenLayoutConfig {
   module: ScreenModule;
@@ -54,12 +91,10 @@ export interface ScreenLayoutConfig {
   headerImage?: ImageSourcePropType;
   /** expo-image blurRadius applied to headerImage. @default 20 */
   headerBlur?: number;
-  /** Solid fallback color shown behind the header image. */
-  headerBackgroundColor?: { light: string; dark: string };
-  /** Optional primary CTA button (e.g. "+ New Patient"). */
-  action?: ScreenActionConfig;
-  /** Optional right-side utility — calendar, search, both, or absent. */
-  topBarRight?: TopBarRightSlot;
+  /** Top-bar actions — rendered icon-only, collapsing to an ellipsis menu when there isn't room. */
+  actions?: ScreenActionConfig[];
+  /** Declares a search affordance in the top bar's action area — animates an input into view on press. */
+  search?: ScreenSearchConfig;
   /**
    * Optional sticky content rendered between the top bar and the collapsible
    * cards area (e.g. a patient bio strip on the chart screen). Not animated —
@@ -70,6 +105,12 @@ export interface ScreenLayoutConfig {
   headerExtraHeight?: number;
   summaryCards?: SummaryCardConfig[];
   tabs?: ScreenTabConfig[];
+  /** Filter/sort schema, keyed by tab id — "" for a screen with no tabs
+   * (the same implicit key ScreenLayoutContextValue.activeTab already uses
+   * when there are no tabs). Presence of this field (even with an empty
+   * per-tab entry) always mounts the filter BottomSheet; button visibility
+   * is separately gated on the active tab's entry having actual content. */
+  filters?: Record<string, ScreenFilterConfig>;
   /** When true, the top bar renders a blur-pill back button instead of the title. */
   showBack?: boolean;
   /** Label for the back button. @default "Back" */

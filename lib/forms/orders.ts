@@ -28,7 +28,7 @@ export const DRUGS = [
 const PRIORITY_FIELD: FieldConfig = {
   key: "priority",
   label: "Urgency",
-  type: "segmented",
+  type: "toggle-group",
   options: [
     { label: "Routine", value: "not_urgent" },
     { label: "Urgent", value: "urgent" },

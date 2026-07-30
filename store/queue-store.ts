@@ -8,7 +8,7 @@ import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
 import { SDKError } from "@/lib/api/http-client";
-import type { Priority } from "./patients-store";
+import type { Priority } from "@/types/enums";
 
 function getClient() {
   const { activeProfileId, profiles } = useSessionStore.getState();

@@ -10,7 +10,6 @@ const CONFIG: ScreenLayoutConfig = {
   module: "settings",
   title: "Appearance",
   showBack: true,
-  backLabel: "Settings",
 };
 
 type AccentTheme = UISettings["accentTheme"];

@@ -49,7 +49,7 @@ export default function SettingsScreen() {
   return (
     <ScreenLayout config={CONFIG}>
       {/* Profile card */}
-      <View className="bg-card rounded-lg overflow-hidden border border-border mb-6">
+      <View className="bg-card rounded-2xl overflow-hidden border border-border mb-6 border-continuous">
         <Pressable
           onPress={() => router.push("/settings/account")}
           style={styles.profileRow}
@@ -69,7 +69,11 @@ export default function SettingsScreen() {
           <IconSymbol name="chevron.right" size={16} color={mutedFgColor} />
         </Pressable>
         <View className="border-t border-border" />
-        <Pressable style={styles.addAccountRow} className="active:opacity-70" onPress={() => router.push("/add-profile")}>
+        <Pressable
+          style={styles.addAccountRow}
+          className="active:opacity-70"
+          onPress={() => router.push("/add-profile")}
+        >
           <IconSymbol name="plus" size={14} color={primaryColor} />
           <Text style={{ color: primaryColor, fontSize: 15 }}>Add Account</Text>
         </Pressable>
@@ -81,7 +85,7 @@ export default function SettingsScreen() {
           <Text style={[styles.sectionLabel, { color: mutedFgColor }]}>
             {section.title.toUpperCase()}
           </Text>
-          <View className="bg-card rounded-lg overflow-hidden border border-border">
+          <View className="bg-card rounded-2xl overflow-hidden border border-border border-continuous">
             {section.data.map((item, index) => (
               <View key={item.key}>
                 <Pressable

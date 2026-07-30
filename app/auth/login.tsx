@@ -35,7 +35,7 @@ export default function LoginScreen() {
       >
         <View className="w-full self-center " style={{ maxWidth: 480 }}>
           <View className="items-center gap-2">
-            <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary">
+            <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary border-continuous">
               <IconSymbol
                 name="cross.case.fill"
                 size={24}

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { View, Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { ScreenLayout } from "@/components/screens/screen-layout";
@@ -12,16 +12,17 @@ import { PatientHeaderCard } from "@/components/patients/patient-header-card";
 import { Avatar } from "@/components/ui/avatar";
 import { RecordVitalsModal } from "@/components/clinical/record-vitals-modal";
 import { PatientWorkspace } from "@/components/patients/workspace/patient-workspace";
+import { usePatientVisitActions } from "@/components/patients/workspace/use-patient-visit-actions";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { usePatientsStore, type ClinicPatient } from "@/store/patients-store";
+import { usePatientsStore } from "@/store/patients-store";
+import type { Patient } from "@/types/patients";
 import { useOrdersStore, type ClinicalOrder } from "@/store/orders-store";
 import { useClinicalStore, type VitalsRecord } from "@/store/clinical-store";
 import { formatDate, fullName, ageFromBirthdate } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
 const TABS = [
@@ -46,27 +47,27 @@ const NOT_FOUND_CONFIG: ScreenLayoutConfig = {
 };
 
 /** Compact persistent strip in the hero showing key patient identity facts. */
-function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
-  const age = ageFromBirthdate(patient.birthdate);
+function PatientBioStrip({ patient }: { patient: Patient }) {
+  const person = patient.person;
+  const age = ageFromBirthdate(person.birthdate);
   const sexLabel =
-    patient.sex === "male"
+    person.sex === "male"
       ? "Male"
-      : patient.sex === "female"
+      : person.sex === "female"
         ? "Female"
         : "Other";
 
   const facts = [
-    patient.mrn,
-    patient.birthdate
-      ? `DOB ${formatDate(patient.birthdate)}${age !== null ? ` (${age} yrs)` : ""}`
+    person.birthdate
+      ? `DOB ${formatDate(person.birthdate)}${age !== null ? ` (${age} yrs)` : ""}`
       : null,
     sexLabel,
-    patient.phone ?? null,
+    person.primary_phone ?? null,
   ].filter(Boolean) as string[];
 
   return (
     <View className="flex-row items-center gap-3 pb-2 pt-1">
-      <Avatar given={patient.givenName} family={patient.familyName} size={36} />
+      <Avatar given={person.given_name} family={person.family_name} size={36} />
       <View className="flex-1 min-w-0">
         <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">
           {facts.map((f, i) => (
@@ -74,36 +75,13 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
               {i > 0 ? (
                 <View className="h-3 w-px bg-border hidden md:block" />
               ) : null}
-              <Text
-                className={cn(
-                  "text-xs",
-                  i === 0
-                    ? "font-mono font-semibold text-primary"
-                    : "text-muted-foreground",
-                )}
-                numberOfLines={1}
-              >
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
                 {f}
               </Text>
             </View>
           ))}
         </View>
-        {patient.complaint ? (
-          <Text
-            className="mt-0.5 text-xs text-muted-foreground"
-            numberOfLines={1}
-          >
-            {patient.complaint}
-          </Text>
-        ) : null}
       </View>
-      {patient.hasActiveVisit ? (
-        <View className="rounded-full bg-success-soft px-2.5 py-1">
-          <Text className="text-[10px] font-semibold text-success">
-            Visit active
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -111,10 +89,19 @@ function PatientBioStrip({ patient }: { patient: ClinicPatient }) {
 export default function PatientDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const patient = usePatientsStore((s) => s.patients.find((p) => p.id === id));
-  const setActions = useWorkspaceStore((s) => s.setActions);
+  const getPatient = usePatientsStore((s) => s.getPatient);
+  const [notFound, setNotFound] = useState(false);
   const { md } = useBreakpoint();
 
-  if (!patient) {
+  useEffect(() => {
+    if (!id) return;
+    setNotFound(false);
+    getPatient(id).then((res) => {
+      if (!res.ok) setNotFound(true);
+    });
+  }, [id, getPatient]);
+
+  if (notFound) {
     return (
       <ScreenLayout config={NOT_FOUND_CONFIG}>
         <NotFound />
@@ -122,16 +109,55 @@ export default function PatientDetailScreen() {
     );
   }
 
+  // Not yet fetched (and no cached copy from a prior list fetch) — render
+  // nothing rather than a not-found flash while the request is in flight.
+  if (!patient) return null;
+
+  return <PatientDetailContent patient={patient} md={md} />;
+}
+
+/**
+ * Split from PatientDetailScreen so usePatientVisitActions (and the other
+ * hooks below) only ever run once `patient` is confirmed non-null — hooks
+ * can't be called conditionally/after an early return in the parent.
+ */
+function PatientDetailContent({
+  patient,
+  md,
+}: {
+  patient: Patient;
+  md: boolean;
+}) {
+  const setMoveOpen = useWorkspaceStore((s) => s.setMoveOpen);
+  const { hasActiveVisit, activeEntry, toggleVisit } = usePatientVisitActions(patient.id);
+
   const config: ScreenLayoutConfig = {
     module: "patients",
-    title: fullName(patient.givenName, patient.familyName),
+    title: fullName(patient.person.given_name, patient.person.family_name),
     headerExtra: <PatientBioStrip patient={patient} />,
     headerExtraHeight: md ? 60 : 90,
-    action: {
-      label: "Actions",
-      icon: "ellipsis",
-      onPress: () => setActions(true),
-    },
+    showBack: true,
+    actions: [
+      {
+        label: hasActiveVisit ? "End active visit" : "Start visit",
+        icon: hasActiveVisit ? "xmark.circle" : "play.circle",
+        onPress: toggleVisit,
+      },
+      ...(activeEntry
+        ? [
+            {
+              label: "Move in queue",
+              icon: "arrow.right.circle",
+              onPress: () => setMoveOpen(true),
+            },
+          ]
+        : []),
+      {
+        label: "Edit information",
+        icon: "pencil",
+        onPress: () => {},
+      },
+    ],
     tabs: TABS,
   };
 
@@ -240,7 +266,7 @@ function Card({
 }) {
   const primaryColor = useThemeColor("primary");
   return (
-    <View className="gap-3 rounded-2xl border border-border bg-card p-5">
+    <View className="gap-3 rounded-2xl border border-border bg-card p-5 border-continuous">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           {icon ? (
@@ -270,7 +296,7 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
 
 function EmptyTab({ label }: { label: string }) {
   return (
-    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12">
+    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 border-continuous">
       <Text className="text-sm font-medium text-foreground">{label}</Text>
       <Text className="mt-1 text-sm text-muted-foreground">
         No records yet.
@@ -281,13 +307,14 @@ function EmptyTab({ label }: { label: string }) {
 
 function usePatient() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return usePatientsStore((s) => s.patients.find((p) => p.id === id))!;
+  const patient = usePatientsStore((s) => s.patients.find((p) => p.id === id))!;
+  return { patient };
 }
 
 // ── Summary ──────────────────────────────────────────────────────────────────
 
 function Summary() {
-  const patient = usePatient();
+  const { patient } = usePatient();
   const { md } = useBreakpoint();
   const primaryColor = useThemeColor("primary");
 
@@ -312,42 +339,23 @@ function Summary() {
         <View className={md ? "flex-1 gap-4" : "gap-4"}>
           <Card title="Clinical Summary" icon="waveform.path.ecg">
             <View className="flex-row flex-wrap gap-x-12 gap-y-3">
-              <Detail label="Primary Complaint" value={patient.complaint} />
+              <Detail label="Primary Complaint" />
               <Detail label="Referring Physician" value="None" />
-              <Detail
-                label="Last Visit"
-                value={
-                  patient.lastVisit ? formatDate(patient.lastVisit) : "Never"
-                }
-              />
+              <Detail label="Last Visit" value="Never" />
             </View>
           </Card>
           <Card title="Recent Visits" icon="doc.text">
-            {patient.lastVisit ? (
-              <View className="gap-2 rounded-xl border border-border p-3">
-                <View className="flex-row items-center justify-between">
-                  <Text className="font-semibold text-foreground">
-                    {patient.complaint ?? "Consultation"}
-                  </Text>
-                  <StatusPill status="completed" size="sm" />
-                </View>
-                <Text className="text-xs text-muted-foreground">
-                  {formatDate(patient.lastVisit)} · Dr. James Wilson
-                </Text>
-              </View>
-            ) : (
-              <Text className="text-sm text-muted-foreground">
-                No visits recorded yet.
-              </Text>
-            )}
+            <Text className="text-sm text-muted-foreground">
+              No visits recorded yet.
+            </Text>
           </Card>
         </View>
         <View className={md ? "w-80" : ""}>
           <Card title="Contact Details">
             <View className="gap-3">
-              <Detail label="Phone" value={patient.phone} />
-              <Detail label="Email" value={patient.email} />
-              <Detail label="Address" value={patient.address} />
+              <Detail label="Phone" value={patient.person.primary_phone} />
+              <Detail label="Email" value={patient.person.email} />
+              <Detail label="Address" />
             </View>
           </Card>
         </View>
@@ -383,9 +391,11 @@ function StatBox({
         ? "border-warning bg-warning-soft"
         : "border-transparent";
   return (
-    <View className={`min-w-24 gap-0.5 rounded-lg border py-2 ${box}`}>
+    <View
+      className={`min-w-24 gap-0.5 rounded-2xl border-continuous border py-2 ${box}`}
+    >
       <Text className="text-xs text-muted-foreground">{label}</Text>
-      <Text className="text-base font-bold text-foreground">
+      <Text className="text-base font-bold tabular-nums text-foreground">
         {value ?? "--"}
         {value && unit ? (
           <Text className="text-xs font-normal text-muted-foreground">
@@ -407,7 +417,7 @@ function tempTone(t?: string): "danger" | "warning" | undefined {
 }
 
 function Vitals() {
-  const patient = usePatient();
+  const { patient } = usePatient();
   const records = useClinicalStore((s) => s.vitals);
   const [open, setOpen] = useState(false);
   const primaryColor = useThemeColor("primary");
@@ -423,7 +433,7 @@ function Vitals() {
 
   return (
     <View className="gap-4">
-      <View className="flex-row flex-wrap gap-2 rounded-2xl border border-border bg-card p-4">
+      <View className="flex-row flex-wrap gap-2 rounded-2xl border border-border bg-card p-4 border-continuous">
         <StatBox label="BP" value={latest?.bp} unit="mmHg" />
         <StatBox label="Heart rate" value={latest?.hr} unit="bpm" />
         <StatBox label="R. rate" value={latest?.rr} unit="/min" />
@@ -489,20 +499,20 @@ function Vitals() {
                   )}
                 </Text>
                 <Text
-                  className={`w-16 text-sm ${tempTone(r.temp) === "danger" ? "font-bold text-danger" : "text-foreground"}`}
+                  className={`w-16 text-sm tabular-nums ${tempTone(r.temp) === "danger" ? "font-bold text-danger" : "text-foreground"}`}
                 >
                   {r.temp ?? "—"}
                 </Text>
-                <Text className="w-16 text-sm text-foreground">
+                <Text className="w-16 text-sm tabular-nums text-foreground">
                   {r.bp ?? "—"}
                 </Text>
-                <Text className="w-16 text-sm text-foreground">
+                <Text className="w-16 text-sm tabular-nums text-foreground">
                   {r.hr ?? "—"}
                 </Text>
-                <Text className="w-16 text-sm text-foreground">
+                <Text className="w-16 text-sm tabular-nums text-foreground">
                   {r.rr ?? "—"}
                 </Text>
-                <Text className="w-16 text-sm text-foreground">
+                <Text className="w-16 text-sm tabular-nums text-foreground">
                   {r.spo2 ?? "—"}
                 </Text>
               </View>
@@ -529,7 +539,7 @@ function Orders({
   kinds: ClinicalOrder["kind"][];
   empty: string;
 }) {
-  const patient = usePatient();
+  const { patient } = usePatient();
   const orders = useOrdersStore((s) => s.orders);
   const list = useMemo(
     () =>
@@ -540,7 +550,7 @@ function Orders({
   );
 
   return (
-    <View className="overflow-hidden rounded-2xl border border-border bg-card">
+    <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
       {list.length === 0 ? (
         <View className="items-center px-4 py-10">
           <Text className="text-sm text-muted-foreground">{empty}</Text>
@@ -568,7 +578,7 @@ function Orders({
 }
 
 function Results() {
-  const patient = usePatient();
+  const { patient } = usePatient();
   const orders = useOrdersStore((s) => s.orders);
   const list = useMemo(
     () =>
@@ -579,7 +589,7 @@ function Results() {
   );
 
   return (
-    <View className="overflow-hidden rounded-2xl border border-border bg-card">
+    <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
       {list.length === 0 ? (
         <View className="items-center px-4 py-10">
           <Text className="text-sm text-muted-foreground">
@@ -604,24 +614,7 @@ function Results() {
 }
 
 function Visits() {
-  const patient = usePatient();
-  if (!patient.lastVisit) return <EmptyTab label="Visits" />;
-  return (
-    <View className="gap-3">
-      <View className="gap-2 rounded-2xl border border-border bg-card p-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-semibold text-foreground">
-            {patient.complaint ?? "Consultation"}
-          </Text>
-          <StatusPill status="completed" size="sm" />
-        </View>
-        <Text className="text-xs text-muted-foreground">
-          {formatDate(patient.lastVisit)} · Outpatient
-        </Text>
-        <Text className="text-sm text-foreground">
-          Initial assessment completed. Follow-up as needed.
-        </Text>
-      </View>
-    </View>
-  );
+  // No real visit-history endpoint wired up yet — render nothing rather
+  // than the old mock single-visit card.
+  return <EmptyTab label="Visits" />;
 }

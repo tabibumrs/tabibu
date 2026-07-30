@@ -1,4 +1,9 @@
-import { useEffect, isValidElement, createElement, type ComponentType } from "react";
+import {
+  useEffect,
+  isValidElement,
+  createElement,
+  type ComponentType,
+} from "react";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -28,14 +33,16 @@ export function ScreenLayoutFlashList<T>({
   const targetPaddingLeft = md ? (pinned ? 260 : 72) : 16;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
-    paddingLeftSV.value = withTiming(targetPaddingLeft, { duration: duration.ui });
+    paddingLeftSV.value = withTiming(targetPaddingLeft, {
+      duration: duration.ui,
+    });
   }, [targetPaddingLeft, paddingLeftSV]);
   const extraPaddingLeft = md ? 16 : 0;
 
   const wrapStyle = useAnimatedStyle(() => ({
     flex: 1,
     paddingLeft: paddingLeftSV.value + extraPaddingLeft,
-    paddingRight: 16,
+    paddingRight: md ? 16 : 0,
     marginTop: 16,
   }));
 
@@ -53,9 +60,10 @@ export function ScreenLayoutFlashList<T>({
         {...(props as any)}
         style={{ flex: 1 }}
         contentContainerStyle={{
-          padding: 16,
-          backgroundColor: cardBgColor,
+          padding: md && 16,
+          backgroundColor: md && cardBgColor,
           borderRadius: radius,
+          paddingBottom: !md && 84,
         }}
       />
     </Animated.View>

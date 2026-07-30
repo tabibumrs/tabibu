@@ -10,7 +10,6 @@ const CONFIG: ScreenLayoutConfig = {
   module: "settings",
   title: "Notifications",
   showBack: true,
-  backLabel: "Settings",
 };
 
 const CHANNELS: {
@@ -59,7 +58,7 @@ export default function NotificationsScreen() {
           <Text style={[styles.sectionLabel, { color: mutedFgColor }]}>
             {sectionTitle}
           </Text>
-          <View className="bg-card rounded-lg overflow-hidden border border-border">
+          <View className="bg-card rounded-2xl overflow-hidden border border-border border-continuous">
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text

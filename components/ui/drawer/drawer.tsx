@@ -8,11 +8,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { springs, duration } from "../animate";
 import { cn } from "@/lib/utils";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface DrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   side?: "left" | "right";
+  /** @default 288 */
+  width?: number;
   children: React.ReactNode;
 }
 
@@ -20,17 +23,22 @@ export function Drawer({
   open,
   onOpenChange,
   side = "left",
+  width = 288,
   children,
 }: DrawerProps) {
-  const translate = useSharedValue(side === "left" ? -300 : 300);
+  const translate = useSharedValue(
+    side === "left" ? -(width + 20) : width + 20,
+  );
   const opacity = useSharedValue(0);
 
   useEffect(() => {
     translate.value = open
       ? withSpring(0, springs.snappy)
-      : withTiming(side === "left" ? -300 : 300, { duration: duration.normal });
+      : withTiming(side === "left" ? -(width + 20) : width + 20, {
+          duration: duration.normal,
+        });
     opacity.value = withTiming(open ? 0.5 : 0, { duration: duration.normal });
-  }, [open, side, translate, opacity]);
+  }, [open, side, width, translate, opacity]);
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const drawerStyle = useAnimatedStyle(() => ({
@@ -61,7 +69,7 @@ export function Drawer({
             position: "absolute",
             top: 0,
             bottom: 0,
-            width: 288,
+            width,
             ...(side === "left" ? { left: 0 } : { right: 0 }),
           },
           drawerStyle,
@@ -91,5 +99,13 @@ export interface DrawerContentProps extends React.ComponentPropsWithoutRef<
 }
 
 export function DrawerContent({ className, ...props }: DrawerContentProps) {
-  return <View className={cn("flex-1 p-4", className)} {...props} />;
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View
+      className={cn("flex-1 p-4", className)}
+      {...props}
+      style={{ paddingTop: insets.top }}
+    />
+  );
 }

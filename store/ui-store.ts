@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { asyncStorage } from "@/lib/async-storage";
 import type { UISettings, RailPosition } from "@/types/ui-settings";
 import type { ScreenModule } from "@/lib/modules";
 
@@ -21,7 +21,7 @@ function defaultSettings(modules: readonly ScreenModule[] = []): UISettings {
 
 async function loadSettings(profileId: string): Promise<UISettings | null> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_PREFIX + profileId);
+    const raw = await asyncStorage.getItem(STORAGE_PREFIX + profileId);
     return raw ? (JSON.parse(raw) as UISettings) : null;
   } catch {
     return null;
@@ -30,7 +30,9 @@ async function loadSettings(profileId: string): Promise<UISettings | null> {
 
 function saveSettings(profileId: string | null, settings: UISettings) {
   if (!profileId) return;
-  AsyncStorage.setItem(STORAGE_PREFIX + profileId, JSON.stringify(settings)).catch(() => {});
+  asyncStorage
+    .setItem(STORAGE_PREFIX + profileId, JSON.stringify(settings))
+    .catch(() => {});
 }
 
 interface UIState extends UISettings {
@@ -47,7 +49,10 @@ interface UIState extends UISettings {
    * profile has saved prefs, those are trusted as-is, even if privileges
    * later grant new modules (the user can star those manually).
    */
-  loadForProfile: (profileId: string, seedModules?: ScreenModule[]) => Promise<void>;
+  loadForProfile: (
+    profileId: string,
+    seedModules?: ScreenModule[],
+  ) => Promise<void>;
   /** Resets in-memory state to a neutral default — called on sign-out. */
   clearActiveProfile: () => void;
   /** Deletes a profile's saved UI prefs — called when a profile is removed. */
@@ -80,12 +85,25 @@ interface UIState extends UISettings {
 
 function persistCurrent(get: () => UIState) {
   const {
-    activeProfileId, sidebarPinned, starred, railPosition,
-    colorSchemePreference, accentTheme, diagnosticsEnabled, crashReportsEnabled, encryptionEnabled,
+    activeProfileId,
+    sidebarPinned,
+    starred,
+    railPosition,
+    colorSchemePreference,
+    accentTheme,
+    diagnosticsEnabled,
+    crashReportsEnabled,
+    encryptionEnabled,
   } = get();
   saveSettings(activeProfileId, {
-    sidebarPinned, starred, railPosition,
-    colorSchemePreference, accentTheme, diagnosticsEnabled, crashReportsEnabled, encryptionEnabled,
+    sidebarPinned,
+    starred,
+    railPosition,
+    colorSchemePreference,
+    accentTheme,
+    diagnosticsEnabled,
+    crashReportsEnabled,
+    encryptionEnabled,
   });
 }
 
@@ -100,9 +118,10 @@ export const useUIStore = create<UIState>()((set, get) => ({
     set({ ...settings, activeProfileId: profileId });
     if (!saved) saveSettings(profileId, settings);
   },
-  clearActiveProfile: () => set({ ...defaultSettings(), activeProfileId: null }),
+  clearActiveProfile: () =>
+    set({ ...defaultSettings(), activeProfileId: null }),
   forgetProfile: (profileId) => {
-    AsyncStorage.removeItem(STORAGE_PREFIX + profileId).catch(() => {});
+    asyncStorage.removeItem(STORAGE_PREFIX + profileId).catch(() => {});
   },
 
   setSidebarPinned: (pinned) => {
@@ -125,9 +144,7 @@ export const useUIStore = create<UIState>()((set, get) => ({
     persistCurrent(get);
   },
   toggleStar: (module) =>
-    get().starred.includes(module)
-      ? get().unstar(module)
-      : get().star(module),
+    get().starred.includes(module) ? get().unstar(module) : get().star(module),
   isStarred: (module) => get().starred.includes(module),
 
   setStarredFromAbility: (modules) => {

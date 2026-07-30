@@ -12,7 +12,7 @@ const passwordVariants = cva(
         default: "border-input bg-background",
         ghost: "border-transparent bg-transparent",
         // Mirrors Input's "card" variant — sitting inside a bg-card surface.
-        card: "rounded-xl border-border bg-card",
+        card: "rounded-xl border-border bg-card ",
       },
       size: {
         sm: "min-h-9 px-3",

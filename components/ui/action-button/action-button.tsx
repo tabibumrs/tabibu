@@ -128,7 +128,7 @@ function ActionItemLabel({ label, compact }: { label: string; compact?: boolean 
   return (
     <View
       className={cn(
-        "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm",
+        "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm border-continuous",
         IsWeb && "flex flex-1 w-max",
       )}
       style={{ maxHeight: 32 }}

@@ -62,6 +62,20 @@ export function Calendar({
     }
     onSelect?.(date);
   };
+  // Day cells were already disabled out-of-range — year/month cells weren't,
+  // so a max={today} birthdate picker could still navigate into a future
+  // year/month and land on an all-disabled day grid. Same min/max logic,
+  // one level up.
+  const yearOff = (y: number) =>
+    (!!min && y < min.getFullYear()) || (!!max && y > max.getFullYear());
+  const monthOff = (m: number) =>
+    (!!min &&
+      (year < min.getFullYear() ||
+        (year === min.getFullYear() && m < min.getMonth()))) ||
+    (!!max &&
+      (year > max.getFullYear() ||
+        (year === max.getFullYear() && m > max.getMonth())));
+
   const handleHeaderPress = () => setMode(mode === "days" ? "years" : "days");
   const pickYear = (y: number) => {
     setViewing(new Date(y, month, 1));
@@ -78,7 +92,7 @@ export function Calendar({
   });
 
   return (
-    <View className={cn("rounded-lg bg-background p-3", className)}>
+    <View className={cn("rounded-2xl bg-background p-3 border-continuous", className)}>
       <View className="flex-row items-center justify-between mb-3">
         <Pressable
           onPress={() =>
@@ -88,7 +102,7 @@ export function Calendar({
                 ? setViewing(new Date(year - 1, month, 1))
                 : setViewing(new Date(decadeStart - 12, month, 1))
           }
-          className="h-9 w-9 items-center justify-center rounded-md"
+          className="h-9 w-9 items-center justify-center rounded-md border-continuous"
           accessibilityRole="button"
           accessibilityLabel="Previous"
         >
@@ -122,7 +136,7 @@ export function Calendar({
                 ? setViewing(new Date(year + 1, month, 1))
                 : setViewing(new Date(decadeStart + 12, month, 1))
           }
-          className="h-9 w-9 items-center justify-center rounded-md"
+          className="h-9 w-9 items-center justify-center rounded-md border-continuous"
           accessibilityRole="button"
           accessibilityLabel="Next"
         >
@@ -142,58 +156,68 @@ export function Calendar({
       </View>
       {mode === "years" && (
         <View className="flex-row flex-wrap">
-          {Array.from({ length: 12 }, (_, i) => decadeStart + i).map((y) => (
-            <View key={y} className="w-1/3 items-center p-1">
-              <Pressable
-                onPress={() => pickYear(y)}
-                className={cn(
-                  "h-9 w-full items-center justify-center rounded-md",
-                  y === year && "bg-primary",
-                )}
-                accessibilityRole="button"
-              >
-                <Text
+          {Array.from({ length: 12 }, (_, i) => decadeStart + i).map((y) => {
+            const off = yearOff(y);
+            return (
+              <View key={y} className="w-1/3 items-center p-1">
+                <Pressable
+                  onPress={() => pickYear(y)}
+                  disabled={off}
                   className={cn(
-                    "text-sm",
-                    y === year
-                      ? "text-primary-foreground font-semibold"
-                      : "text-foreground",
+                    "h-9 w-full items-center justify-center rounded-md border-continuous",
+                    y === year && "bg-primary",
+                    off && "opacity-30",
                   )}
+                  accessibilityRole="button"
                 >
-                  {y}
-                </Text>
-              </Pressable>
-            </View>
-          ))}
+                  <Text
+                    className={cn(
+                      "text-sm tabular-nums",
+                      y === year
+                        ? "text-primary-foreground font-semibold"
+                        : "text-foreground",
+                    )}
+                  >
+                    {y}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
         </View>
       )}
 
       {/* Month grid */}
       {mode === "months" && (
         <View className="flex-row flex-wrap">
-          {MONTHS.map((m, i) => (
-            <View key={m} className="w-1/3 items-center p-1">
-              <Pressable
-                onPress={() => pickMonth(i)}
-                className={cn(
-                  "h-9 w-full items-center justify-center rounded-md",
-                  i === month && year === viewing.getFullYear() && "bg-primary",
-                )}
-                accessibilityRole="button"
-              >
-                <Text
+          {MONTHS.map((m, i) => {
+            const off = monthOff(i);
+            return (
+              <View key={m} className="w-1/3 items-center p-1">
+                <Pressable
+                  onPress={() => pickMonth(i)}
+                  disabled={off}
                   className={cn(
-                    "text-sm",
-                    i === month && year === viewing.getFullYear()
-                      ? "text-primary-foreground font-semibold"
-                      : "text-foreground",
+                    "h-9 w-full items-center justify-center rounded-md border-continuous",
+                    i === month && year === viewing.getFullYear() && "bg-primary",
+                    off && "opacity-30",
                   )}
+                  accessibilityRole="button"
                 >
-                  {m}
-                </Text>
-              </Pressable>
-            </View>
-          ))}
+                  <Text
+                    className={cn(
+                      "text-sm",
+                      i === month && year === viewing.getFullYear()
+                        ? "text-primary-foreground font-semibold"
+                        : "text-foreground",
+                    )}
+                  >
+                    {m}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
         </View>
       )}
 
@@ -247,7 +271,7 @@ export function Calendar({
                     >
                       <Text
                         className={cn(
-                          "text-sm",
+                          "text-sm tabular-nums",
                           sel || rs || re
                             ? "text-primary-foreground font-semibold"
                             : "text-foreground",

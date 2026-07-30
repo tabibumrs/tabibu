@@ -66,6 +66,7 @@ export function SummaryCard({ card }: SummaryCardProps) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 16,
     gap: 6,
@@ -104,6 +105,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 28,
     color: "#000",
+    fontVariant: ["tabular-nums"],
   },
   footer: {
     flexDirection: "row",
@@ -118,5 +120,6 @@ const styles = StyleSheet.create({
   change: {
     fontSize: 12,
     fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
 });

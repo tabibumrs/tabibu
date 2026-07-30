@@ -40,7 +40,7 @@ export function ChartTooltip({
   return (
     <View
       className={cn(
-        "rounded-lg border border-border bg-card px-3 py-2 shadow-sm",
+        "rounded-2xl border border-border bg-card px-3 py-2 shadow-sm border-continuous",
         className,
       )}
       accessibilityRole="summary"
@@ -54,7 +54,7 @@ export function ChartTooltip({
           <View key={i} className="flex-row items-center gap-2 py-0.5">
             {indicatorEl(item.color)}
             <Text className="text-xs text-muted-foreground">{item.label}</Text>
-            <Text className="text-xs font-medium text-foreground ms-auto">
+            <Text className="text-xs font-medium tabular-nums text-foreground ms-auto">
               {item.value}
             </Text>
           </View>
@@ -62,7 +62,9 @@ export function ChartTooltip({
       ) : (
         <View className="flex-row items-center gap-2">
           {indicatorEl(color)}
-          <Text className="text-sm font-medium text-foreground">{value}</Text>
+          <Text className="text-sm font-medium tabular-nums text-foreground">
+            {value}
+          </Text>
         </View>
       )}
     </View>

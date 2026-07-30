@@ -1,9 +1,13 @@
 import React from "react";
-import { View, Pressable } from "react-native";
+import { View, Pressable, Platform } from "react-native";
 import * as AccordionPrimitive from "@rn-primitives/accordion";
 import Animated from "react-native-reanimated";
 import { entering, exiting } from "../animate";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useThemeColor } from "@/hooks/use-theme-color";
 import { cn } from "@/lib/utils";
+
+const isWeb = Platform.OS === "web";
 
 /** Access the expanded state of the enclosing AccordionItem from any child component. */
 export const useAccordionItem = AccordionPrimitive.useItemContext;
@@ -79,6 +83,29 @@ export interface AccordionItemProps extends React.ComponentPropsWithoutRef<
   /** Extra className applied to the content wrapper View. */
   contentClassName?: string;
   children?: React.ReactNode;
+  showBottomBorder?: boolean;
+  iconPosition?: "left" | "right";
+}
+
+/** Reads the enclosing item's expanded state via context — must be rendered
+ * as a descendant of AccordionPrimitive.Item (i.e. from inside AccordionItem's
+ * own returned tree), not called directly in AccordionItem's function body,
+ * which runs before that Provider exists. */
+function AccordionChevron({
+  iconPosition,
+}: {
+  iconPosition?: "left" | "right";
+}) {
+  const { isExpanded } = useAccordionItem();
+  const color = useThemeColor("muted-foreground");
+  return (
+    <IconSymbol
+      name={isExpanded ? "chevron.down" : "chevron.right"}
+      size={14}
+      color={color}
+      style={iconPosition === "left" && { marginRight: 8 }}
+    />
+  );
 }
 
 export function AccordionItem({
@@ -88,21 +115,32 @@ export function AccordionItem({
   contentClassName,
   className,
   children,
+  showBottomBorder = true,
+  iconPosition = "right",
   ...props
 }: AccordionItemProps) {
   return (
     <AccordionPrimitive.Item value={value} asChild>
-      <View className={cn("border-b border-border", className)} {...props}>
+      <View
+        className={cn(showBottomBorder && "border-b border-border", className)}
+        {...props}
+      >
         <AccordionPrimitive.Trigger asChild>
           <Pressable
             className={cn(
-              "flex-row items-center justify-between px-4 py-4 min-h-12",
+              "flex-row items-center justify-between py-4 min-h-12",
               triggerClassName,
             )}
             accessible={true}
             accessibilityRole="button"
           >
+            {iconPosition === "left" && (
+              <AccordionChevron iconPosition="left" />
+            )}
             {trigger}
+            {iconPosition === "right" && (
+              <AccordionChevron iconPosition="right" />
+            )}
           </Pressable>
         </AccordionPrimitive.Trigger>
         <AccordionPrimitive.Content>
@@ -110,9 +148,7 @@ export function AccordionItem({
             entering={entering.fadeInDown}
             exiting={exiting.fadeOutUp}
           >
-            <View className={cn("px-4 pb-4", contentClassName)}>
-              {children}
-            </View>
+            <View className={cn("pb-4 ", contentClassName)}>{children}</View>
           </Animated.View>
         </AccordionPrimitive.Content>
       </View>

@@ -60,7 +60,7 @@ export function BackendUrlStep({
       ) : null}
 
       <View className="items-center gap-3">
-        <View className="h-12 w-12 items-center justify-center rounded-2xl bg-accent">
+        <View className="h-12 w-12 items-center justify-center rounded-2xl bg-accent border-continuous">
           <IconSymbol name="link" size={22} color={iconPrimary} />
         </View>
         <View className="items-center gap-1">

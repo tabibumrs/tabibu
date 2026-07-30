@@ -112,7 +112,7 @@ const SearchInputRow = React.memo(function SearchInputRow({
 
   return (
     <View
-      className="flex-row items-center transparent rounded-2xl justify-between"
+      className="flex-row items-center transparent rounded-2xl justify-between border-continuous"
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
     >
       <View
@@ -238,7 +238,7 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
         paddingVertical: 8,
         gap: 8,
       }}
-      className="relative rounded-2xl my-2"
+      className="relative rounded-2xl my-2 border-continuous"
     >
       <HapticPressable
         className={cn(
@@ -356,7 +356,7 @@ const GridItemCard = React.memo(function GridItemCard({
   return (
     <HapticPressable
       className={cn(
-        "bg-card relative rounded-xl p-4 gap-1 border border-border items-center m-2",
+        "bg-card relative rounded-xl p-4 gap-1 border border-border items-center m-2 border-continuous",
         item.disabled && "opacity-40",
       )}
       onPress={onSelect}
@@ -582,7 +582,7 @@ export function CommandMenu({
     : { flex: 1 };
 
   const Results = (
-    <View className="transparent relative rounded-2xl overflow-hidden max-h-125">
+    <View className="transparent relative rounded-2xl overflow-hidden max-h-125 border-continuous">
       <AdaptiveView
         style={StyleSheet.absoluteFillObject}
         blurIntensity={80}
@@ -713,7 +713,7 @@ export function CommandMenu({
       >
         <Pressable
           className={cn(
-            "px-2 rounded-xl border border-border shadow-lg overflow-hidden max-h-[70%] max-w-5xl w-full ",
+            "px-2 rounded-xl border border-border shadow-lg overflow-hidden max-h-[70%] max-w-5xl w-full border-continuous",
             isNative ? "transparent" : "bg-card",
             className,
           )}

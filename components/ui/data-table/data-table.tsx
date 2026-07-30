@@ -165,7 +165,7 @@ export function DataTable<T extends Record<string, unknown>>({
   return (
     <View
       className={cn(
-        "rounded-md border border-border overflow-hidden",
+        "rounded-md border border-border overflow-hidden border-continuous",
         className,
       )}
       {...props}
@@ -173,7 +173,7 @@ export function DataTable<T extends Record<string, unknown>>({
       {searchable && (
         <View className="px-4 py-3 border-b border-border bg-card">
           <TextInput
-            className="min-h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm"
+            className="min-h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm border-continuous"
             placeholder={searchPlaceholder}
             placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
             value={search}
@@ -254,7 +254,7 @@ export function DataTable<T extends Record<string, unknown>>({
       </ScrollView>
       {pageSize && totalPages > 1 && (
         <View className="flex-row items-center justify-between px-4 py-3 border-t border-border bg-card">
-          <Text className="text-xs text-muted-foreground">
+          <Text className="text-xs tabular-nums text-muted-foreground">
             {page * pageSize + 1}-
             {Math.min((page + 1) * pageSize, sorted.length)} of {sorted.length}
           </Text>
@@ -263,7 +263,7 @@ export function DataTable<T extends Record<string, unknown>>({
               onPress={() => setPage(Math.max(0, page - 1))}
               disabled={page === 0}
               className={cn(
-                "px-3 py-1.5 rounded-md border border-input",
+                "px-3 py-1.5 rounded-md border border-input border-continuous",
                 page === 0 && "opacity-40",
               )}
               accessibilityRole="button"
@@ -275,7 +275,7 @@ export function DataTable<T extends Record<string, unknown>>({
               onPress={() => setPage(Math.min(totalPages - 1, page + 1))}
               disabled={page >= totalPages - 1}
               className={cn(
-                "px-3 py-1.5 rounded-md border border-input",
+                "px-3 py-1.5 rounded-md border border-input border-continuous",
                 page >= totalPages - 1 && "opacity-40",
               )}
               accessibilityRole="button"

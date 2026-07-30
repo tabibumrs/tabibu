@@ -23,7 +23,13 @@ const DEFAULT_COLLAPSED_HEIGHT = 80;
 
 type Props = PropsWithChildren<{
   headerImage: ReactElement;
-  headerBackgroundColor: { dark: string; light: string };
+  /**
+   * Solid fill behind the header. Omit to let it stay transparent — content
+   * scrolls genuinely behind the header box, with only the header's own
+   * children (e.g. a gradient, blur-pill controls) providing contrast. Only
+   * pass this for a header that's meant to read as an opaque, separate block.
+   */
+  headerBackgroundColor?: { dark: string; light: string };
   /**
    * When true the header sticks to the top and collapses as the user scrolls,
    * rather than scrolling away with the content.
@@ -59,8 +65,12 @@ export default function ParallaxScrollView({
 
   const collapseRange = expandedHeight - collapsedHeight;
 
+  // collapseRange is 0 for a screen with no summaryCards/headerExtra (expandedHeight
+  // === collapsedHeight) — scrollY.value / 0 is NaN/Infinity, which used to be
+  // harmless since only conditionally-rendered content consumed `progress`, but
+  // now the always-rendered title/gradient consume it unconditionally too.
   const progress = useDerivedValue(() =>
-    clamp(scrollY.value / collapseRange, 0, 1),
+    collapseRange > 0 ? clamp(scrollY.value / collapseRange, 0, 1) : 0,
   );
 
   const scrollHandler = useAnimatedScrollHandler((event) => {
@@ -144,7 +154,11 @@ export default function ParallaxScrollView({
           <Animated.View
             style={[
               styles.stickyHeader,
-              { backgroundColor: headerBackgroundColor[colorScheme] },
+              {
+                backgroundColor: headerBackgroundColor
+                  ? headerBackgroundColor[colorScheme]
+                  : "transparent",
+              },
               stickyHeaderStyle,
             ]}
           >
@@ -176,7 +190,9 @@ export default function ParallaxScrollView({
             styles.header,
             {
               height: expandedHeight,
-              backgroundColor: headerBackgroundColor[colorScheme],
+              backgroundColor: headerBackgroundColor
+                ? headerBackgroundColor[colorScheme]
+                : "transparent",
             },
             parallaxHeaderStyle,
           ]}

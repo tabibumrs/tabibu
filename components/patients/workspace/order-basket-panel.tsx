@@ -7,7 +7,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { StatusPill } from "@/components/ui/status-pill";
 import { orderFields } from "@/lib/forms/orders";
 import { useOrdersStore, type OrderKind } from "@/store/orders-store";
-import type { Priority } from "@/store/patients-store";
+import type { Priority } from "@/types/enums";
 
 interface BasketItem {
   kind: OrderKind;
@@ -42,9 +42,9 @@ export function OrderBasketPanel({ open, onClose, patientId }: OrderBasketPanelP
       ...b,
       {
         kind: adding,
-        name: values.name,
+        name: String(values.name),
         priority: (values.priority as Priority) || "not_urgent",
-        instructions: values.instructions,
+        instructions: values.instructions ? String(values.instructions) : undefined,
       },
     ]);
     setAdding(null);
@@ -73,10 +73,10 @@ export function OrderBasketPanel({ open, onClose, patientId }: OrderBasketPanelP
     const items = kind === "drug" ? drugs : labs;
     const startIndex = (i: number) => basket.indexOf(items[i]);
     return (
-      <View className="overflow-hidden rounded-xl border border-border">
+      <View className="overflow-hidden rounded-xl border border-border border-continuous">
         <View className="flex-row items-center gap-2 border-b border-border bg-muted px-3 py-2.5">
           <IconSymbol name={icon as any} size={16} color="#7C3AED" />
-          <Text className="flex-1 text-sm font-semibold text-foreground">{label} ({items.length})</Text>
+          <Text className="flex-1 text-sm font-semibold tabular-nums text-foreground">{label} ({items.length})</Text>
           <Pressable onPress={() => startAdd(kind)} hitSlop={6} className="flex-row items-center gap-1">
             <Text className="text-sm font-semibold text-primary">Add</Text>
             <IconSymbol name="plus" size={14} color="#7C3AED" />

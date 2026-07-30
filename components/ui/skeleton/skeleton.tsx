@@ -35,7 +35,7 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
 
   return (
     <Animated.View
-      className={cn("rounded-md bg-muted", className)}
+      className={cn("rounded-md bg-muted border-continuous", className)}
       style={animatedStyle}
       {...props}
     />

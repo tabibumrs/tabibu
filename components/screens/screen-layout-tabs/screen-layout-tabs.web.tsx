@@ -11,29 +11,27 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View, StyleSheet, Platform } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { duration } from "@/components/ui/animate";
-import {
-  ScreenTabStrip,
-  TAB_STRIP_H,
-} from "@/components/screens/screen-layout/screen-tab-strip";
-import {
-  ScreenTopBar,
-  TOP_BAR_H,
-} from "@/components/screens/screen-layout/screen-top-bar";
-import { ScreenSummaryCards } from "@/components/screens/screen-layout/screen-summary-cards";
+import { ScreenTabStrip } from "@/components/screens/screen-layout/screen-tab-strip";
+import { ScreenHeaderRow } from "@/components/screens/screen-layout/screen-header-row";
 import {
   ScreenLayoutContext,
   type ScreenLayoutContextValue,
 } from "@/components/screens/screen-layout/screen-layout-context";
-import { MODULES } from "@/lib/modules";
+import { ScreenFilterSheet } from "@/components/screens/screen-layout/screen-filter-sheet";
+import { createTabChangeHandler } from "./handle-tab-change";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
-
-const HEADER_TOP_EXTRA = 10;
+import type { QueryParams } from "@/lib/api/http-client";
+import { AdaptiveView } from "@/components/ui/adaptive-view";
+import {
+  CARD_H,
+  CARD_GAP,
+  CARDS_PADDING,
+} from "@/components/screens/screen-layout/constants";
 
 interface ScreenLayoutTabsProps {
   config: ScreenLayoutConfig;
@@ -41,50 +39,75 @@ interface ScreenLayoutTabsProps {
 }
 
 export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
+  const params = useLocalSearchParams<Record<string, string>>();
   const [activeTabName, setActiveTabName] = useState(
-    config.tabs?.[0]?.id ?? "",
+    () => params.tab ?? config.tabs?.[0]?.id ?? "",
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [selectedOption, setSelectedOption] = useState(
-    config.topBarRight?.type === "select"
-      ? (config.topBarRight.options?.[0]?.value ?? "")
-      : "",
-  );
+  const [selectedOption, setSelectedOption] = useState("");
+  const [isSearchExpanded, setSearchExpanded] = useState(false);
+  const [isFilterExpanded, setFilterExpanded] = useState(false);
+  const [filterValues, setFilterValuesState] = useState<
+    Record<string, QueryParams>
+  >(() => {
+    if (!params.tab) return {};
+    const { tab: _tab, ...rest } = params;
+    return { [params.tab]: rest as QueryParams };
+  });
+  const setFilterValues = (key: string, values: QueryParams) =>
+    setFilterValuesState((s) => ({ ...s, [key]: values }));
 
-  const { md } = useBreakpoint();
-  const insets = useSafeAreaInsets();
+  const handleTabChange = createTabChangeHandler({
+    config,
+    activeTabName,
+    filterValues,
+    setActiveTab: setActiveTabName,
+    setFilterValues: setFilterValuesState,
+  });
+
+  const { md, select } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
-  const colorScheme = useColorScheme() ?? "light";
 
-  const headerBgPalette = config.headerBackgroundColor ?? {
-    light: "#F7F7F8",
-    dark: "#0A0A0B",
-  };
-  const headerBgColor = headerBgPalette[colorScheme];
+  const cardCount = config.summaryCards?.length ?? 0;
+  const columns = select({ xs: 2, md: 4 }) ?? 2;
+  const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
+  const cardsAreaHeight =
+    cardRows > 0
+      ? CARDS_PADDING + cardRows * CARD_H + (cardRows - 1) * CARD_GAP
+      : 0;
+
+  // No scroll-collapse mechanism on this web layout — header stays fully
+  // expanded (collapse=0) at all times, matching today's static behavior.
+  const collapse = useSharedValue(0);
 
   const hPad = md ? 32 : 16;
   const targetPaddingLeft = (md ? (pinned ? 260 : 72) : 0) + hPad;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
-    paddingLeftSV.value = withTiming(targetPaddingLeft, { duration: duration.ui });
+    paddingLeftSV.value = withTiming(targetPaddingLeft, {
+      duration: duration.ui,
+    });
   }, [targetPaddingLeft, paddingLeftSV]);
   const padStyle = useAnimatedStyle(() => ({
     paddingLeft: paddingLeftSV.value,
     paddingRight: hPad,
   }));
 
-  const actionIcon =
-    config.action?.icon ?? MODULES[config.module]?.quickAction?.sfSymbol;
-
   const ctx: ScreenLayoutContextValue = {
     activeTab: activeTabName,
-    onTabChange: setActiveTabName,
+    onTabChange: handleTabChange,
     searchQuery,
     selectedDate,
     setSelectedDate,
     selectedOption,
     setSelectedOption,
+    isSearchExpanded,
+    setSearchExpanded,
+    isFilterExpanded,
+    setFilterExpanded,
+    filterValues,
+    setFilterValues,
   };
 
   // Find active tab content by matching the `name` prop on each child.
@@ -100,47 +123,46 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   return (
     <ScreenLayoutContext.Provider value={ctx}>
       <View style={{ flex: 1 }}>
-        {/* Header */}
-        <Animated.View
-          style={[
-            padStyle,
-            { paddingTop: insets.top + HEADER_TOP_EXTRA, backgroundColor: headerBgColor },
-          ]}
-        >
-          <ScreenTopBar
-            title={config.title}
-            subtitle={config.subtitle}
-            action={config.action}
-            actionIcon={actionIcon}
-            topBarRight={config.topBarRight}
+        <Animated.View style={padStyle}>
+          <ScreenHeaderRow
+            config={config}
+            collapse={collapse}
+            collapseRange={[0, 1]}
+            cardsAreaHeight={cardsAreaHeight}
             onSearchChange={setSearchQuery}
-            onSelectChange={setSelectedOption}
-          />
-
-          {config.headerExtra ? (
-            <View style={{ overflow: "hidden" }}>{config.headerExtra}</View>
-          ) : null}
-
-          {(config.summaryCards?.length ?? 0) > 0 ? (
-            <View style={{ paddingVertical: 8 }}>
-              <ScreenSummaryCards cards={config.summaryCards!} />
-            </View>
-          ) : null}
-        </Animated.View>
-
-        {/* Tab strip */}
-        <Animated.View
-          style={[padStyle, { height: TAB_STRIP_H, backgroundColor: headerBgColor }]}
-        >
-          <ScreenTabStrip
-            tabs={config.tabs!}
-            activeTab={activeTabName}
-            onTabChange={setActiveTabName}
+            tabsSlot={
+              config.tabs?.length
+                ? {
+                    tabs: config.tabs,
+                    activeTab: activeTabName,
+                    onTabPress: handleTabChange,
+                  }
+                : undefined
+            }
           />
         </Animated.View>
+
+        {!md && config.tabs?.length ? (
+          <Animated.View className="relative self-center border border-border overflow-hidden flex items-center justify-center rounded-full">
+            <AdaptiveView
+              style={StyleSheet.absoluteFillObject}
+              blurIntensity={80}
+              activate={Platform.OS !== "android"}
+              className="bg-card"
+              glassEffect="regular"
+              opacity={1}
+            />
+            <ScreenTabStrip
+              tabs={config.tabs}
+              activeTab={activeTabName}
+              onTabChange={handleTabChange}
+            />
+          </Animated.View>
+        ) : null}
 
         {/* Active tab content */}
         <View style={{ flex: 1 }}>{activeContent}</View>
+        <ScreenFilterSheet config={config} />
       </View>
     </ScreenLayoutContext.Provider>
   );

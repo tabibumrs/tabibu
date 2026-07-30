@@ -36,7 +36,7 @@ export function ExtensionWebView({ extensionName }: ExtensionWebViewProps) {
 
   if (error) {
     return (
-      <View className="items-center rounded-2xl border border-border bg-card px-4 py-8">
+      <View className="items-center rounded-2xl border border-border bg-card px-4 py-8 border-continuous">
         <Text className="text-sm text-danger">{error}</Text>
       </View>
     );
@@ -53,7 +53,7 @@ export function ExtensionWebView({ extensionName }: ExtensionWebViewProps) {
   const uri = `${profile.backendUrl}/v1/ui/${extensionName}/?token=${token}`;
 
   return (
-    <View className="h-96 overflow-hidden rounded-2xl border border-border">
+    <View className="h-96 overflow-hidden rounded-2xl border border-border border-continuous">
       <WebView
         source={{ uri }}
         onShouldStartLoadWithRequest={(req) => {

@@ -7,5 +7,6 @@ export type {
   SummaryCardConfig,
   ScreenTabConfig,
   ScreenActionConfig,
-  TopBarRightSlot,
+  ScreenSearchConfig,
+  ScreenFilterConfig,
 } from "@/types/screen-layout";

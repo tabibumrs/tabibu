@@ -64,7 +64,7 @@ export function ScreenContainer({
   return (
     <Animated.View
       style={[
-        { flex: 1, paddingBottom: skipBottomPad || md ? 0 : 92 },
+        { flex: 1, paddingBottom: skipBottomPad || md ? 0 : 72 },
         animStyle,
         style,
       ]}

@@ -17,7 +17,10 @@ type IconSymbolName = keyof typeof MAPPING;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
-  "house.fill": "home",
+  // Outline house — lighter than house.fill, and stays a distinct shape from
+  // the 3x3 grid used by the mobile bar's overflow trigger. MaterialIcons has
+  // no outline home in this font, so Android/web falls back to the filled one.
+  house: "home",
   "paperplane.fill": "send",
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
@@ -26,6 +29,8 @@ const MAPPING = {
   magnifyingglass: "search",
   xmark: "close",
   "square.grid.2x2.fill": "apps",
+  // Overflow-menu trigger — 3x3 dot grid, matching the grid the menu opens into.
+  "circle.grid.3x3.fill": "apps",
   "person.2.fill": "group",
   "waveform.path.ecg": "timeline",
   "cross.case.fill": "medical-services",
@@ -38,6 +43,8 @@ const MAPPING = {
   "star.fill": "star",
   "line.3.horizontal": "menu",
   "chevron.left": "chevron-left",
+  "chevron.down": "expand-more",
+  "chevron.up": "expand-less",
   // Module quick actions
   "person.badge.plus": "person-add",
   "heart.text.square": "monitor-heart",
@@ -60,6 +67,7 @@ const MAPPING = {
   // Visit / queue actions
   "play.circle": "play-circle-outline",
   "xmark.circle": "cancel",
+  "xmark.circle.fill": "cancel",
   "arrow.right.circle": "arrow-forward-ios",
   checkmark: "check",
   // Drag handle

@@ -7,20 +7,33 @@ import Svg, { Path, Rect } from "react-native-svg";
 export interface DatePickerProps {
   className?: string;
   value?: Date;
-  onChange?: (date: Date) => void;
+  /** Called with `undefined` when the user taps Clear (only shown once a value is set). */
+  onChange?: (date: Date | undefined) => void;
   placeholder?: string;
   min?: Date;
   max?: Date;
   formatDate?: (date: Date) => string;
+  /**
+   * Controlled open state — when provided (with `onOpenChange`), the internal
+   * trigger button is not rendered at all; the caller owns the affordance
+   * that opens this picker (e.g. a header action button) and just mounts
+   * <DatePicker> to drive the modal. Omit both for the default, fully
+   * self-contained behavior (own trigger, own open state).
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function PickerShell({
   open,
   onClose,
+  onClear,
   children,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Shown as a second "Clear" action alongside Cancel when provided (i.e. a value is currently set). */
+  onClear?: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -36,19 +49,32 @@ function PickerShell({
       >
         <Pressable
           onPress={() => {}}
-          className="mx-6 rounded-xl bg-card p-2 shadow-xl"
+          className="mx-6 rounded-xl bg-card p-2 shadow-xl border-continuous"
           style={{ minHeight: 360 }}
         >
           <View style={{ minHeight: 310 }}>{children}</View>
-          <Pressable
-            onPress={onClose}
-            className="mt-1 mb-2 items-center py-2"
-            accessibilityRole="button"
-          >
-            <Text className="text-sm font-medium text-muted-foreground">
-              Cancel
-            </Text>
-          </Pressable>
+          <View className="flex-row items-center justify-center mt-1 mb-2">
+            {onClear ? (
+              <Pressable
+                onPress={onClear}
+                className="items-center py-2 px-4"
+                accessibilityRole="button"
+              >
+                <Text className="text-sm font-medium text-danger">
+                  Clear
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={onClose}
+              className="items-center py-2 px-4"
+              accessibilityRole="button"
+            >
+              <Text className="text-sm font-medium text-muted-foreground">
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -69,7 +95,7 @@ function TriggerButton({
   return (
     <Pressable
       className={cn(
-        "flex-row items-center rounded-md border border-input bg-background px-4 min-h-12",
+        "flex-row items-center rounded-md border border-input bg-background px-4 min-h-12 border-continuous",
         className,
       )}
       onPress={onPress}
@@ -111,21 +137,39 @@ export function DatePicker({
   min,
   max,
   formatDate,
+  open: openProp,
+  onOpenChange,
 }: DatePickerProps) {
-  const [open, setOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlled ? openProp : uncontrolledOpen;
+  const setOpen = controlled ? onOpenChange! : setUncontrolledOpen;
   const display = value
     ? (formatDate ?? ((d: Date) => d.toLocaleDateString()))(value)
     : placeholder;
 
   return (
     <>
-      <TriggerButton
-        label={display}
-        hasValue={!!value}
-        className={className}
-        onPress={() => setOpen(true)}
-      />
-      <PickerShell open={open} onClose={() => setOpen(false)}>
+      {controlled ? null : (
+        <TriggerButton
+          label={display}
+          hasValue={!!value}
+          className={className}
+          onPress={() => setOpen(true)}
+        />
+      )}
+      <PickerShell
+        open={open}
+        onClose={() => setOpen(false)}
+        onClear={
+          value
+            ? () => {
+                onChange?.(undefined);
+                setOpen(false);
+              }
+            : undefined
+        }
+      >
         <Calendar
           selected={value}
           onSelect={(d) => {
@@ -148,6 +192,9 @@ export interface DateRangePickerProps {
   placeholder?: string;
   min?: Date;
   max?: Date;
+  /** Same controlled-mode contract as DatePicker's own `open`/`onOpenChange`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function DateRangePicker({
@@ -158,20 +205,27 @@ export function DateRangePicker({
   placeholder = "Select range...",
   min,
   max,
+  open: openProp,
+  onOpenChange,
 }: DateRangePickerProps) {
-  const [open, setOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlled ? openProp : uncontrolledOpen;
+  const setOpen = controlled ? onOpenChange! : setUncontrolledOpen;
   const display = startDate
     ? `${startDate.toLocaleDateString()}${endDate ? ` - ${endDate.toLocaleDateString()}` : ""}`
     : placeholder;
 
   return (
     <>
-      <TriggerButton
-        label={display}
-        hasValue={!!startDate}
-        className={className}
-        onPress={() => setOpen(true)}
-      />
+      {controlled ? null : (
+        <TriggerButton
+          label={display}
+          hasValue={!!startDate}
+          className={className}
+          onPress={() => setOpen(true)}
+        />
+      )}
       <PickerShell open={open} onClose={() => setOpen(false)}>
         <Calendar
           rangeStart={startDate}

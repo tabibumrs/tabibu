@@ -27,7 +27,7 @@ type FilterValue = "active" | "waiting" | "triage" | "completed";
 
 export default function TriageScreen() {
   const queue = useQueueStore((s) => s.queue);
-  const patientById = usePatientsStore((s) => s.patientById);
+  const patients = usePatientsStore((s) => s.patients);
   const enqueue = useQueueStore((s) => s.enqueue);
   const primaryColor = useThemeColor("primary");
 
@@ -46,11 +46,13 @@ export default function TriageScreen() {
     module: "triage",
     title: "Triage Queue",
     subtitle: "Search a patient to begin intake",
-    action: {
-      label: "Collect Vitals",
-      icon: "heart.text.square",
-      onPress: () => setCollectOpen(true),
-    },
+    actions: [
+      {
+        label: "Collect Vitals",
+        icon: "heart.text.square",
+        onPress: () => setCollectOpen(true),
+      },
+    ],
   };
 
   const counts = useMemo(
@@ -123,7 +125,7 @@ export default function TriageScreen() {
           </Button>
         </View>
 
-        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
           {filtered.length === 0 ? (
             <View className="items-center px-4 py-10">
               <Text className="text-sm text-muted-foreground">
@@ -135,7 +137,7 @@ export default function TriageScreen() {
               <QueueRow
                 key={entry.id}
                 entry={entry}
-                patient={patientById(entry.patientId)}
+                patient={patients.find((p) => p.id === entry.patientId)}
                 onActionPress={() => setActionEntry(entry)}
                 onPressPatient={() =>
                   router.push(`/patients/${entry.patientId}`)
@@ -144,7 +146,7 @@ export default function TriageScreen() {
             ))
           )}
           <View className="px-4 py-3">
-            <Text className="text-xs text-muted-foreground">
+            <Text className="text-xs tabular-nums text-muted-foreground">
               {counts.active} patient{counts.active === 1 ? "" : "s"} in queue
             </Text>
           </View>
@@ -186,7 +188,7 @@ export default function TriageScreen() {
         >
           <RNPressable
             onPress={() => {}}
-            className="mx-6 w-72 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+            className="mx-6 w-72 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl border-continuous"
           >
             <View className="border-b border-border px-4 py-3">
               <Text className="text-base font-semibold text-foreground">
@@ -249,7 +251,7 @@ export default function TriageScreen() {
         >
           <RNPressable
             onPress={() => {}}
-            className="mx-6 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+            className="mx-6 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl border-continuous"
           >
             <View className="border-b border-border px-4 py-3">
               <Text className="text-base font-semibold text-foreground">

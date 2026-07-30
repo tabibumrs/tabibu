@@ -34,7 +34,7 @@ export const CLINICAL_FORMS: ClinicalFormTemplate[] = [
     id: "covid",
     name: "Covid 19",
     fields: [
-      { key: "exposure", label: "Known exposure", type: "segmented", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }] },
+      { key: "exposure", label: "Known exposure", type: "toggle-group", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }] },
       { key: "symptoms", label: "Symptoms", type: "textarea", placeholder: "Cough, fever, …" },
       { key: "result", label: "Test result", type: "select", options: [{ label: "Positive", value: "pos" }, { label: "Negative", value: "neg" }, { label: "Pending", value: "pending" }] },
     ],

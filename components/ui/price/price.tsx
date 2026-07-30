@@ -40,7 +40,7 @@ export function Price({
       )}
       <Text
         className={cn(
-          "text-lg font-semibold text-foreground",
+          "text-lg font-semibold tabular-nums text-foreground",
           strikethrough && "line-through text-muted-foreground",
           textClassName,
         )}

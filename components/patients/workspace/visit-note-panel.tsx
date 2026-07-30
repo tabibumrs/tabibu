@@ -26,11 +26,18 @@ export function VisitNotePanel({
   }
 
   function signAndClose() {
+    // "date" is a real DatePicker now (DynamicForm infers/renders it from
+    // the "date" field type), so values.date is a Date instance, not a
+    // string — matches the same YYYY-MM-DD format as the no-value fallback.
+    const date =
+      values.date instanceof Date
+        ? values.date.toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
     addVisitNote(patientId, {
-      date: values.date || new Date().toISOString().slice(0, 10),
-      primaryDx: values.primaryDx,
-      secondaryDx: values.secondaryDx,
-      note: values.note,
+      date,
+      primaryDx: values.primaryDx ? String(values.primaryDx) : undefined,
+      secondaryDx: values.secondaryDx ? String(values.secondaryDx) : undefined,
+      note: values.note ? String(values.note) : undefined,
     });
     close();
   }

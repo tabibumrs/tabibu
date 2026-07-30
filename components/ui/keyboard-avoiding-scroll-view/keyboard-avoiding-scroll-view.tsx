@@ -1,4 +1,4 @@
-import React from "react";
+import React, { forwardRef } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,18 +17,26 @@ export interface KeyboardAvoidingScrollViewProps extends ScrollViewProps {
  * nesting it there means the ScrollView never learns to scroll the focused
  * input into view). This bundles the correct nesting once so screens with a
  * form can't get it backwards or forget it.
+ *
+ * Forwards its ref to the underlying `ScrollView` (not the outer
+ * `KeyboardAvoidingView`, which has no scroll methods) — so a caller can
+ * e.g. `ref.current?.scrollTo({ y: 0 })` to scroll a validation error back
+ * into view.
  */
-export function KeyboardAvoidingScrollView({
-  children,
-  keyboardShouldPersistTaps = "handled",
-  ...scrollViewProps
-}: KeyboardAvoidingScrollViewProps) {
+export const KeyboardAvoidingScrollView = forwardRef<
+  ScrollView,
+  KeyboardAvoidingScrollViewProps
+>(function KeyboardAvoidingScrollView(
+  { children, keyboardShouldPersistTaps = "handled", ...scrollViewProps },
+  ref,
+) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
+        ref={ref}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         {...scrollViewProps}
       >
@@ -36,4 +44,4 @@ export function KeyboardAvoidingScrollView({
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
+});

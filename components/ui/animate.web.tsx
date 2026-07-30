@@ -37,6 +37,7 @@ export const entering = {
   zoomIn:       ZoomIn.duration(200),
   bounceIn:     BounceIn.duration(400),
   flipInX:      FlipInXUp.duration(400),
+  popIn:        ZoomIn.duration(180),
 };
 
 export const exiting = {
@@ -48,6 +49,7 @@ export const exiting = {
   slideOutLeft:  SlideOutLeft.duration(200),
   slideOutRight: SlideOutRight.duration(200),
   zoomOut:       ZoomOut.duration(200),
+  popOut:        ZoomOut.duration(120),
 };
 
 export const duration = {

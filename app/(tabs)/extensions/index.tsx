@@ -77,7 +77,7 @@ function InstalledList() {
 
   if (extensions.length === 0) {
     return (
-      <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2">
+      <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
         <Text className="text-sm font-medium text-foreground">No extensions installed</Text>
         <Text className="mt-1 text-sm text-muted-foreground">
           Install an extension from the Marketplace tab.
@@ -88,7 +88,7 @@ function InstalledList() {
 
   return (
     <View className="gap-2 pt-2">
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+      <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
         {extensions.map((ext, i) => (
           <ExtensionRow
             key={ext.id}
@@ -140,7 +140,7 @@ function ExtensionRow({
 
 function Marketplace() {
   return (
-    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2">
+    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
       <Text className="text-sm font-medium text-foreground">Coming soon</Text>
       <Text className="mt-1 text-sm text-muted-foreground">
         The extension marketplace is not yet available.

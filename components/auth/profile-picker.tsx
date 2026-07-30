@@ -107,9 +107,9 @@ export const ProfilePicker = forwardRef<
         onPress={handleAdd}
         accessibilityRole="button"
         accessibilityLabel="Add another profile"
-        className="flex-row items-center gap-3 rounded-xl border border-dashed border-border p-3.5 active:opacity-70"
+        className="flex-row items-center gap-3 rounded-xl border border-dashed border-border p-3.5 active:opacity-70 border-continuous"
       >
-        <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent">
+        <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent border-continuous">
           <IconSymbol name="person.badge.plus" size={18} color={iconPrimary} />
         </View>
         <Text className="text-sm font-semibold text-primary">
@@ -199,7 +199,7 @@ function ProfileRow({
       accessibilityRole="button"
       accessibilityLabel={`Sign in as ${profile.user.username} on ${profile.installLabel}`}
       className={cn(
-        "flex-row items-center gap-3 rounded-xl border border-border bg-card p-3.5",
+        "flex-row items-center gap-3 rounded-xl border border-border bg-card p-3.5 border-continuous",
         active ? "opacity-60" : "active:opacity-80",
       )}
     >

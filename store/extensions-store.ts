@@ -41,8 +41,11 @@ export const useExtensionsStore = create<ExtensionsState>()((set, get) => ({
   fetchExtensions: async () => {
     set({ loading: true, error: null });
     try {
-      const list = await extensionsApi.listExtensions(getClient());
-      set({ extensions: list, loading: false });
+      // List endpoints return {data, options} — see types/api.ts's
+      // ListResponse doc comment. No pagination UI yet, so `options` (page
+      // meta, sort/filter fields) is unused for now.
+      const page = await extensionsApi.listExtensions(getClient());
+      set({ extensions: page.data, loading: false });
     } catch (err) {
       set({ loading: false, error: errorMessage(err) });
     }

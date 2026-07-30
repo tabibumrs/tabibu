@@ -58,7 +58,7 @@ export const MODULE_REGISTRY = {
     id: "dashboard",
     label: "Dashboard",
     caslSubject: "Dashboard",
-    sfSymbol: "square.grid.2x2.fill",
+    sfSymbol: "house",
     routes: ["/", "/index"],
     apiPrefix: "/api/dashboard",
     requiredPrivilege: "always",

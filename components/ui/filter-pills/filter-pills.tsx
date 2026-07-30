@@ -74,7 +74,7 @@ export function FilterPills({
             {opt.count != null ? (
               <Text
                 className={cn(
-                  "text-xs font-semibold",
+                  "text-xs font-semibold tabular-nums",
                   active
                     ? "text-primary-foreground/80"
                     : "text-muted-foreground",

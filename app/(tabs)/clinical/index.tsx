@@ -32,7 +32,7 @@ export default function ClinicalOperationsScreen() {
 function Body() {
   const { activeTab } = useScreenLayout();
   const queue = useQueueStore((s) => s.queue);
-  const patientById = usePatientsStore((s) => s.patientById);
+  const patients = usePatientsStore((s) => s.patients);
   const advanceStage = useQueueStore((s) => s.advanceStage);
 
   const stage = (activeTab || "ready_for_consult") as Stage;
@@ -46,7 +46,7 @@ function Body() {
 
   return (
     <View className="gap-4 pt-2">
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+      <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
         {list.length === 0 ? (
           <View className="items-center px-4 py-10">
             <Text className="text-sm text-muted-foreground">
@@ -58,7 +58,7 @@ function Body() {
             <QueueRow
               key={entry.id}
               entry={entry}
-              patient={patientById(entry.patientId)}
+              patient={patients.find((p) => p.id === entry.patientId)}
               onActionPress={() => advanceStage(entry.id)}
               onPressPatient={() => router.push(`/patients/${entry.patientId}`)}
             />

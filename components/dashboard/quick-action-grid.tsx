@@ -63,9 +63,9 @@ export function QuickActionGrid({ onAction }: QuickActionGridProps) {
               accessibilityRole="button"
               accessibilityLabel={a.label}
               style={tileStyles.tile}
-              className="rounded-2xl border border-border bg-card p-5 active:opacity-80"
+              className="rounded-2xl border border-border bg-card p-5 active:opacity-80 border-continuous"
             >
-              <View className="h-11 w-11 items-center justify-center rounded-2xl bg-accent">
+              <View className="h-11 w-11 items-center justify-center rounded-2xl bg-accent border-continuous">
                 <IconSymbol
                   name={a.sfSymbol as any}
                   size={22}

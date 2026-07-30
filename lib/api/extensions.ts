@@ -1,5 +1,6 @@
 import type { HttpClient } from "./http-client";
 import type { Extension } from "@/types/extensions";
+import type { ListResponse } from "@/types/api";
 export type { HttpClient } from "./http-client";
 
 export interface ExtensionTokenResponse {
@@ -8,7 +9,9 @@ export interface ExtensionTokenResponse {
   token_type: string;
 }
 
-export async function listExtensions(client: HttpClient): Promise<Extension[]> {
+export async function listExtensions(
+  client: HttpClient,
+): Promise<ListResponse<Extension>> {
   return client.get("/v1/extensions");
 }
 

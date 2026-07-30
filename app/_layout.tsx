@@ -13,6 +13,7 @@ import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useSessionStore } from "@/store/session-store";
 import { useUIStore } from "@/store/ui-store";
+import { useReferenceStore } from "@/store/reference-store";
 import { ACCENT_VARS } from "@/lib/theme";
 import { PortalHost } from "@rn-primitives/portal";
 import { Toaster } from "@/components/ui/toast";
@@ -37,12 +38,12 @@ try {
   SplashScreen.preventAutoHideAsync();
 } catch {}
 
-
 export default function RootLayout() {
   const deviceScheme = useColorScheme();
   const prefScheme = useUIStore((s) => s.colorSchemePreference);
   const accentTheme = useUIStore((s) => s.accentTheme);
-  const activeScheme = prefScheme === "system" ? (deviceScheme ?? "light") : prefScheme;
+  const activeScheme =
+    prefScheme === "system" ? (deviceScheme ?? "light") : prefScheme;
 
   useEffect(() => {
     Uniwind.setTheme(activeScheme);
@@ -56,12 +57,31 @@ export default function RootLayout() {
 
   const isAuthenticated = useSessionStore((s) => s.isAuthenticated);
   const hasHydrated = useSessionStore((s) => s.hasHydrated);
+  const activeProfileId = useSessionStore((s) => s.activeProfileId);
 
   useEffect(() => {
     if (hasHydrated) {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [hasHydrated]);
+
+  // Preloads the enum catalog + visit types once a profile is actually
+  // signed in. Gated on hasHydrated, not just isAuthenticated: isAuthenticated
+  // is part of the persisted session state and comes back true synchronously
+  // on rehydration, before activeToken is actually restored (that happens
+  // asynchronously in session-store's onRehydrateStorage, after a
+  // secureStore read + a getAccount network round-trip) — firing on
+  // isAuthenticated alone races that and can send these requests with no
+  // token yet (401s on a slow cold boot). hasHydrated only flips true in
+  // that same onRehydrateStorage's `finally`, once activeToken is guaranteed
+  // set, so it's the correct signal, not a fixed-delay guess. Re-fires on
+  // every profile switch, not just once ever: different profiles can be on
+  // different backend URLs with different privilege sets.
+  useEffect(() => {
+    if (hasHydrated && isAuthenticated && activeProfileId) {
+      void useReferenceStore.getState().fetchAll();
+    }
+  }, [hasHydrated, isAuthenticated, activeProfileId]);
 
   if (!hasHydrated) {
     return null;

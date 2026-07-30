@@ -65,7 +65,7 @@ export function ClinicalFormsPanel({ open, onClose }: ClinicalFormsPanelProps) {
         />
       ) : (
         <>
-          <View className="flex-row items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5">
+          <View className="flex-row items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 border-continuous">
             <IconSymbol name="magnifyingglass" size={15} color="#9ca3af" />
             <TextInput
               className="flex-1 text-base text-foreground"
@@ -76,7 +76,7 @@ export function ClinicalFormsPanel({ open, onClose }: ClinicalFormsPanelProps) {
             />
           </View>
 
-          <View className="overflow-hidden rounded-xl border border-border">
+          <View className="overflow-hidden rounded-xl border border-border border-continuous">
             {filtered.map((form) => (
               <Pressable
                 key={form.id}

@@ -228,12 +228,62 @@ on operational screens; reserve `summaryCards` for admin/analytics.
 
 ### DynamicForm — the config-driven engine (built)
 
-[DynamicForm](components/ui/dynamic-form/dynamic-form.tsx) renders a form from a
-field-config array (`{ key, label, type, required, options, unit, half }`),
-mirroring `*_attribute_type` rows. `type` maps to `attr_datatype_enum`
-(`text|number|textarea|select|segmented|date`). One engine; the form is a
-config file — e.g. [lib/forms/vitals.ts](lib/forms/vitals.ts) (`VITALS_FIELDS`
-echoes the `vitals` columns). Add a form by adding a config, not a component.
+[DynamicForm](components/ui/dynamic-form/dynamic-form.tsx) is one rendering
+engine reached two ways:
+
+- **`fields`/`values`/`onChange`** — an explicit `FieldConfig[]` array, for
+  forms whose field list is only known at runtime (vitals — discovered from
+  `GET /concepts/sets/.../members`, genuinely not derivable from a static TS
+  type). E.g. [lib/forms/vitals.ts](lib/forms/vitals.ts) (`VITALS_FIELDS`
+  echoes the `vitals` columns), [lib/forms/clinical.ts](lib/forms/clinical.ts),
+  [lib/forms/orders.ts](lib/forms/orders.ts).
+- **`model`/`config`/`onChange`** — pass a real object (e.g. a `POST /persons`
+  request body shape) and DynamicForm *infers* each field's type from the
+  value itself (`typeof`/`instanceof`), with `config[key]` overriding/
+  refining per-key where inference isn't enough (a phone number is a
+  `string` but should render `PhoneInput`, not a plain `Input`). Clones the
+  `model` on init (`lib/utils.ts`'s `deepClone`) so edits can never mutate a
+  parent-owned object — exposes a `ref`-based `{getValue, reset}` handle for
+  reading the final value at submit time.
+
+Both funnel into the same per-field renderer, so the full type vocabulary
+below applies either way:
+
+| Type | Renders | Notes |
+|---|---|---|
+| `text` (default for `string`) | `Input` | `prefix`/`unit` shown as leading/trailing text |
+| `password` | `PasswordInput` | |
+| `phone` | `PhoneInput` | |
+| `masked` | `MaskedInput` | `mask`/`preset` |
+| `otp` | `InputOTP` | |
+| `textarea` | `Textarea` | |
+| `number` (default for `number`) | `NumberInput` | `min`/`max`/`step`, `unit` shown alongside |
+| `boolean` (default for `boolean`) | `Switch` | |
+| `checkbox` | `Checkbox` | |
+| `date` (default for `Date`) | `DatePicker` | give an explicit `type:"date"` when the initial value is `undefined` — nothing to infer from |
+| `select` | `Select` | `options` |
+| `radio-group` | `RadioGroup` | `options` — better UX than `Select` for a handful of choices |
+| `toggle-group` | `ToggleGroup` | `options` — segmented alternative to `Select` |
+| `tags` (default for a non-empty `Array<string \| number>`) | `TagsInput` | explicit `type:"tags"` required when the array starts empty |
+| `list` (never auto-inferred) | repeatable rows, each its own recursive `DynamicForm` | requires `itemDefault: () => T` (a factory — an empty array has nothing to infer an element shape from) + optional `itemConfig`/`itemLabel`/`listMin`/`listMax` |
+| `object` (default for a plain object) | recursive `DynamicForm` | only wrapped in a show/hide affordance when not `required`: `nestedDisplay:"toggle"` (Yes/No via `ToggleGroup`) or `"accordion"` (default — collapsed `AccordionItem`, better for something like an address section). A `required` nested object always renders directly |
+
+Enum-backed `options` are resolved by the *screen*, not DynamicForm itself —
+DynamicForm never imports `store/reference-store.ts`, keeping it reusable
+and testable without a live store:
+
+```ts
+config: {
+  payment_type: {
+    type: "select",
+    options: enumOptions(useReferenceStore.getState().enums.payment_type),
+  },
+}
+```
+
+`enumOptions`/`formatLabel` live in [lib/forms.ts](lib/forms.ts) (title-cases
+`snake_case`/`camelCase` — no acronym dictionary, so `"sha"` → `"Sha"` not
+`"SHA"`; pass hand-written `options` when exact labels matter).
 
 ### Chart workspace (built)
 
@@ -337,6 +387,7 @@ longer exists — it was split across:
 | `clinical-store.ts`      | clinical          | Vitals, visit notes                     |
 | `workspace-store.ts`     | —                 | Workspace panel open/close (ephemeral)  |
 | `session-store.ts`       | admin (auth)      | Profiles, auth, auth-flow form state    |
+| `reference-store.ts`     | admin, visits     | Enum catalog + visit types (preloaded at boot) |
 | `ui-store.ts`            | —                 | Starred modules, sidebar, rail position |
 | `ability-store.ts`       | —                 | CASL rules                              |
 | `billing-store.ts`       | billing           | Scaffold                                |
@@ -372,15 +423,61 @@ function errorMessage(err: unknown): string {
 
 **Why no `onUnauthorized` here**: `session-store`'s boot sequence (`onRehydrateStorage` on native, the async boot IIFE on web) calls `getSessionClient` with `onUnauthorized: handleUnauthorized` before `hasHydrated` flips to `true`. `getSessionClient` patches that handler onto the cached `HttpClient` for the active backend URL. Every subsequent `getClient()` call with the same URL returns the same already-patched instance. Adding `onUnauthorized` in domain stores is redundant — and would cause the toast to fire on boot-time 401s that should be silent.
 
-**Stores that use this pattern**: `extensions-store`, `patients-store`, `queue-store`, `orders-store`, `clinical-store`, `billing-store`, `inventory-store`, `admin-store`, `notifications-store`.
+**Stores that use this pattern**: `extensions-store`, `reference-store`, `patients-store`, `queue-store`, `orders-store`, `clinical-store`, `billing-store`, `inventory-store`, `admin-store`, `notifications-store`.
 
 **Stores that do NOT**: `session-store`, `ui-store`, `ability-store`, `workspace-store` — these never call backend endpoints directly.
 
 ### API layer (`lib/api/`)
 
 One file per backend module. Pattern: typed functions that call `getSessionClient`
-and return typed data. `auth.ts`/`auth.web.ts` and `session-client.ts` are
-complete; all others are scaffolds waiting for backend endpoints.
+and return typed data. `auth.ts`/`auth.web.ts`, `session-client.ts`, and
+`extensions.ts` are complete; all others are scaffolds waiting for backend
+endpoints.
+
+**Exception: `lib/api/reference.ts`** bundles `listEnums` (admin module,
+`GET /enums`) and `listVisitTypes` (visits module, `GET /visits/types`) into
+one file despite coming from two different backend modules. Both exist
+purely to serve the same frontend concern — preload reference/lookup data
+once at boot (`store/reference-store.ts`), use it everywhere — and neither
+module has any other frontend-facing surface yet worth its own file. This
+is the one deliberate departure from "one file per module"; don't read it
+as an oversight if a future module needs its own dedicated file.
+
+### List response envelope (`types/api.ts`)
+
+Every backend `List*` endpoint returns `pkg/listquery.Page[T]`
+(tabibu-server/design.md §21) — **never a bare array**:
+
+```json
+{
+  "data": [{ "...": "..." }],
+  "options": {
+    "meta": { "page": 1, "per_page": 20, "total": 143, "total_pages": 8 },
+    "sort_fields": [{ "field": "created_at", "label": "Registration date" }],
+    "filters": [{ "field": "query", "type": "string", "label": "Search by name or phone" }]
+  }
+}
+```
+
+`types/api.ts` mirrors this as `ListResponse<T>` (`{data: T[], options: ListOptions}`).
+Every `lib/api/*.ts` function calling a `List*` endpoint returns `Promise<ListResponse<T>>`,
+not `Promise<T[]>` — the raw JSON body is the envelope, not the array, so typing the
+function as returning `T[]` directly compiles fine but is wrong at runtime (`.map is not
+a function` the moment a store calls it on the untyped response). The calling store
+unwraps `page.data` into its own state; `page.options` can be ignored until that
+screen actually builds pagination/sort/filter UI — no need to wire it up early, but the
+type is there so adding that UI later isn't a breaking change to the API layer.
+
+```ts
+// lib/api/<module>.ts
+export async function listX(client: HttpClient): Promise<ListResponse<X>> {
+  return client.get("/v1/x");
+}
+
+// store/<module>-store.ts
+const page = await xApi.listX(getClient());
+set({ items: page.data, loading: false });
+```
 
 ### Module registry (`lib/modules.ts`)
 
@@ -813,6 +910,10 @@ Follows the same pattern as all other domain stores:
 
 - `getClient()` always reads the live token via `useSessionStore.getState().activeToken`
   (never snapshots it — `HttpClient` is memoized per URL).
+- `fetchExtensions` unwraps the `ListResponse<Extension>` envelope (see "List response
+  envelope" above) — `listExtensions` returns `{data, options}`, and the store keeps
+  only `page.data` in `extensions` state. `options` (page meta, sort/filter fields) is
+  unused until the screen has pagination UI.
 - All mutation actions (`enableExtension`, `disableExtension`, `reloadExtension`,
   `removeExtension`, `updateConfig`) optimistically update local state after the API
   call succeeds.
@@ -891,7 +992,7 @@ and will carry realtime audit-log pushes once audit logging itself ships.
 | `type`         | Direction | `data` shape                                                                                                                                                                                   |
 | -------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `notification` | in        | `{ title, body, data? }` — same content a push notification would have carried                                                                                                                 |
-| `update`       | in        | `{ module, action, resource_table?, resource_id?, data? }` — "this changed," refetch or patch local state; not every module publishes these yet                                                |
+| `update`       | in        | `{ module, action, params?, navigate?, data? }` — "this changed," refetch or patch local state; not every module publishes these yet                                                           |
 | `audit_log`    | in        | `{ entity_table, row_id, action, performed_by?, data? }` — admin-only (server filters by privilege before sending); reserved, not populated until audit logging ships                          |
 | `ping`         | out       | reserved — currently unused; the connection is bidirectional-ready but there is no client→server feature built on it yet (a candidate for later: user-to-user messaging over this same socket) |
 

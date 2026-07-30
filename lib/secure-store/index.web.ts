@@ -1,27 +1,28 @@
 /**
- * Web counterpart of lib/secure-store/index.ts. Web never stores a token
- * (session-store.web.ts relies on the backend's HttpOnly cookie instead — see
- * its file comment), so there is nothing sensitive to protect here. This
- * exists purely so call sites never need a Platform.OS branch: a plain
- * guarded localStorage wrapper, matching the pattern already used by
- * ui-store.web.ts / session-store.web.ts.
+ * Web counterpart of lib/secure-store/index.ts. Tokens are sent as
+ * Authorization: Bearer on every request (design.md §7 — not cookies), and
+ * are deliberately kept in sessionStorage rather than localStorage: scoped
+ * to the tab, so a closed or idle tab requires re-login while an active
+ * refresh (e.g. a nurse reloading a slow page) keeps the session alive.
+ * Non-sensitive persisted state (profile metadata, UI prefs) goes through
+ * lib/async-storage instead, which is localStorage-backed on web.
  */
 export const secureStore = {
   async getItem(key: string): Promise<string | null> {
     try {
-      return localStorage.getItem(key);
+      return sessionStorage.getItem(key);
     } catch {
       return null;
     }
   },
   async setItem(key: string, value: string): Promise<void> {
     try {
-      localStorage.setItem(key, value);
+      sessionStorage.setItem(key, value);
     } catch {}
   },
   async removeItem(key: string): Promise<void> {
     try {
-      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
     } catch {}
   },
 };

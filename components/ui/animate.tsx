@@ -48,6 +48,8 @@ export const entering = {
   zoomIn:       ZoomIn.duration(200).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.Never),
   bounceIn:     BounceIn.duration(400).reduceMotion(ReduceMotion.Never),
   flipInX:      FlipInXUp.duration(400).reduceMotion(ReduceMotion.Never),
+  /** Native context-menu/popover pop-in — slight overshoot scale, not a flat zoom. */
+  popIn:        ZoomIn.duration(180).easing(Easing.out(Easing.back(1.15))).withInitialValues({ transform: [{ scale: 0.92 }], opacity: 0 }).reduceMotion(ReduceMotion.Never),
 };
 
 // ── Layout Animation Presets (exiting) ────────────────────────
@@ -60,6 +62,7 @@ export const exiting = {
   slideOutLeft:  SlideOutLeft.duration(200).reduceMotion(ReduceMotion.Never),
   slideOutRight: SlideOutRight.duration(200).reduceMotion(ReduceMotion.Never),
   zoomOut:       ZoomOut.duration(200).reduceMotion(ReduceMotion.Never),
+  popOut:        ZoomOut.duration(120).easing(Easing.in(Easing.cubic)).reduceMotion(ReduceMotion.Never),
 };
 
 // ── Duration Presets (ms) ─────────────────────────────────────

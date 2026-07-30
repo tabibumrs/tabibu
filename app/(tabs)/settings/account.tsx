@@ -10,7 +10,6 @@ const CONFIG: ScreenLayoutConfig = {
   module: "settings",
   title: "Account",
   showBack: true,
-  backLabel: "Settings",
 };
 
 export default function AccountScreen() {
@@ -43,7 +42,7 @@ export default function AccountScreen() {
       </View>
 
       {/* Info */}
-      <View className="bg-card rounded-lg overflow-hidden border border-border mb-6">
+      <View className="bg-card rounded-2xl overflow-hidden border border-border mb-6 border-continuous">
         <View style={styles.infoRow}>
           <Text className="text-foreground font-medium">Name</Text>
           <Text className="text-muted-foreground" numberOfLines={1}>

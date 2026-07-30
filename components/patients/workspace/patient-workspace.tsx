@@ -24,7 +24,7 @@ import {
   SIDEBAR_W,
   SIDEBAR_EXPANDED_W,
   MOBILE_PILL_H,
-} from "@/components/ui/floating-tab-bar/floating-tab-bar";
+} from "@/components/ui/floating-tab-bar";
 import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useWorkspaceStore } from "@/store/workspace-store";
@@ -34,9 +34,9 @@ import {
   STAGE_LABEL,
   STAGE_ORDER,
 } from "@/store/queue-store";
-import { usePatientsStore } from "@/store/patients-store";
 import { ActionButton } from "@/components/ui/action-button";
 import type { ActionButtonItem } from "@/components/ui/action-button";
+import { usePatientVisitActions } from "./use-patient-visit-actions";
 import { OrderBasketPanel } from "./order-basket-panel";
 import { VisitNotePanel } from "./visit-note-panel";
 import { ClinicalFormsPanel } from "./clinical-forms-panel";
@@ -187,20 +187,13 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
     railH,
   ]);
   const panel = useWorkspaceStore((s) => s.panel);
-  const actionsOpen = useWorkspaceStore((s) => s.actionsOpen);
   const open = useWorkspaceStore((s) => s.open);
   const close = useWorkspaceStore((s) => s.close);
-  const setActions = useWorkspaceStore((s) => s.setActions);
+  const moveOpen = useWorkspaceStore((s) => s.moveOpen);
+  const setMoveOpen = useWorkspaceStore((s) => s.setMoveOpen);
 
-  const patient = usePatientsStore((s) =>
-    s.patients.find((p) => p.id === patientId),
-  );
-  const startVisit = usePatientsStore((s) => s.startVisit);
-  const endVisit = usePatientsStore((s) => s.endVisit);
-  const queue = useQueueStore((s) => s.queue);
   const setStage = useQueueStore((s) => s.setStage);
-
-  const [moveOpen, setMoveOpen] = useState(false);
+  const { activeEntry } = usePatientVisitActions(patientId);
 
   const railItems: ActionButtonItem[] = [
     {
@@ -224,20 +217,6 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
       onPress: () => open("vitals"),
     },
   ];
-
-  const activeEntry = queue.find(
-    (e) => e.patientId === patientId && e.stage !== "completed",
-  );
-  const hasActiveVisit = patient?.hasActiveVisit ?? false;
-
-  function handleVisitToggle() {
-    setActions(false);
-    if (hasActiveVisit) {
-      endVisit(patientId);
-    } else {
-      startVisit(patientId);
-    }
-  }
 
   function handleMove(stage: Stage) {
     if (activeEntry) {
@@ -265,99 +244,6 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
         </GestureDetector>
       </Animated.View>
 
-      {/* Actions dropdown */}
-      <Modal
-        visible={actionsOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setActions(false)}
-      >
-        <Pressable
-          className="flex-1 bg-black/30"
-          onPress={() => setActions(false)}
-        >
-          <Pressable
-            onPress={() => {}}
-            style={{
-              marginTop: insets.top + 64,
-              marginRight: 16,
-              alignSelf: "flex-end",
-            }}
-            className="w-72 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
-          >
-            {/* Visit section */}
-            <View className="border-b border-border px-4 py-2">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Visit
-              </Text>
-            </View>
-            <Pressable
-              onPress={handleVisitToggle}
-              className="flex-row items-center gap-3 border-b border-border px-4 py-3 active:bg-accent"
-            >
-              <IconSymbol
-                name={hasActiveVisit ? "xmark.circle" : "play.circle"}
-                size={17}
-                color={hasActiveVisit ? "#DC2626" : primaryColor}
-              />
-              <Text
-                className={`text-sm font-medium ${hasActiveVisit ? "text-danger" : "text-foreground"}`}
-              >
-                {hasActiveVisit ? "End active visit" : "Start visit"}
-              </Text>
-              {hasActiveVisit ? (
-                <View className="ml-auto rounded-full bg-success-soft px-2 py-0.5">
-                  <Text className="text-[10px] font-semibold text-success">
-                    Active
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-
-            {activeEntry ? (
-              <Pressable
-                onPress={() => {
-                  setActions(false);
-                  setMoveOpen(true);
-                }}
-                className="flex-row items-center gap-3 border-b border-border px-4 py-3 active:bg-accent"
-              >
-                <IconSymbol
-                  name="arrow.right.circle"
-                  size={17}
-                  color={primaryColor}
-                />
-                <View className="flex-1">
-                  <Text className="text-sm font-medium text-foreground">
-                    Move in queue
-                  </Text>
-                  <Text className="text-xs text-muted-foreground">
-                    {STAGE_LABEL[activeEntry.stage]}
-                  </Text>
-                </View>
-                <IconSymbol name="chevron.right" size={13} color="#9ca3af" />
-              </Pressable>
-            ) : null}
-
-            {/* Patient section */}
-            <View className="border-t border-border px-4 py-2">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Patient
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => setActions(false)}
-              className="flex-row items-center gap-3 border-t border-border px-4 py-3 active:bg-accent"
-            >
-              <IconSymbol name="pencil" size={17} color={primaryColor} />
-              <Text className="text-sm font-medium text-foreground">
-                Edit information
-              </Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
       {/* Move in queue modal */}
       <Modal
         visible={moveOpen}
@@ -371,7 +257,7 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
         >
           <Pressable
             onPress={() => {}}
-            className="mx-6 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+            className="mx-6 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl border-continuous"
           >
             <View className="border-b border-border px-4 py-3">
               <Text className="text-base font-semibold text-foreground">

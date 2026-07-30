@@ -4,7 +4,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { StatusPill } from "@/components/ui/status-pill";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { STAGE_LABEL, type QueueEntry } from "@/store/queue-store";
-import type { ClinicPatient, Priority } from "@/store/patients-store";
+import type { Priority } from "@/types/enums";
+import type { Patient } from "@/types/patients";
 import { listName, waitSince } from "@/lib/format";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
@@ -17,7 +18,7 @@ const PRIORITY_ACCENT: Record<Priority, string> = {
 
 interface QueueRowProps {
   entry: QueueEntry;
-  patient?: ClinicPatient;
+  patient?: Patient;
   onActionPress?: () => void;
   onPressPatient?: () => void;
 }
@@ -29,6 +30,7 @@ export function QueueRow({
   onPressPatient,
 }: QueueRowProps) {
   const primaryColor = useThemeColor("primary");
+  const person = patient?.person;
   return (
     <View className="flex-row items-center border-b border-border">
       <View
@@ -44,17 +46,17 @@ export function QueueRow({
         </Text>
 
         <Avatar
-          given={patient?.givenName}
-          family={patient?.familyName}
+          given={person?.given_name}
+          family={person?.family_name}
           size={34}
         />
 
         <View className="flex-1 min-w-0">
           <Text className="font-semibold text-foreground" numberOfLines={1}>
-            {listName(patient?.givenName, patient?.familyName)}
+            {listName(person?.given_name, person?.family_name)}
           </Text>
           <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-            {patient?.complaint ?? entry.service}
+            {entry.service}
           </Text>
         </View>
 

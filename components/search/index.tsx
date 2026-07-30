@@ -34,12 +34,12 @@ function ModuleRow({ item, onSelect }: ModuleRowProps) {
   const on = pinned || starred.includes(module);
 
   return (
-    <View className="flex-row items-center gap-3 rounded-xl px-2 py-2 active:bg-accent">
+    <View className="flex-row items-center gap-3 rounded-xl px-2 py-2 active:bg-accent border-continuous">
       <HapticPressable
         className="flex-1 flex-row items-center gap-3"
         onPress={onSelect}
       >
-        <View className="h-9 w-9 items-center justify-center rounded-xl bg-accent">
+        <View className="h-9 w-9 items-center justify-center rounded-xl bg-accent border-continuous">
           <IconSymbol
             name={entry.sfSymbol as any}
             size={18}

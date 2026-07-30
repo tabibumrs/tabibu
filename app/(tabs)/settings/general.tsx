@@ -12,7 +12,6 @@ const CONFIG: ScreenLayoutConfig = {
   module: "settings",
   title: "General",
   showBack: true,
-  backLabel: "Settings",
 };
 
 const VERSION = Constants.expoConfig?.version ?? "1.0.0";
@@ -114,7 +113,7 @@ function SettingsSection({
       <Text style={[styles.sectionLabel, { color: labelColor }]}>
         {title.toUpperCase()}
       </Text>
-      <View className="bg-card rounded-lg overflow-hidden border border-border">
+      <View className="bg-card rounded-2xl overflow-hidden border border-border border-continuous">
         {children}
       </View>
     </View>
@@ -134,7 +133,10 @@ function RowContent({
 }) {
   return (
     <>
-      <Text className="flex-1 font-medium text-foreground" style={{ fontSize: 16 }}>
+      <Text
+        className="flex-1 font-medium text-foreground"
+        style={{ fontSize: 16 }}
+      >
         {label}
       </Text>
       {rightLabel ? (

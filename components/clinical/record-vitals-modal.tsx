@@ -65,12 +65,11 @@ export function RecordVitalsModal({
       onDismiss={close}
       header={
         <View className="flex-row items-center gap-3 border-b border-border px-5 py-4">
-          <Avatar given={patient?.givenName} family={patient?.familyName} size={40} />
+          <Avatar given={patient?.person.given_name} family={patient?.person.family_name} size={40} />
           <View className="flex-1">
             <Text className="text-base font-bold text-foreground">Record Vitals</Text>
             <Text className="text-sm text-muted-foreground">
-              {patient ? fullName(patient.givenName, patient.familyName) : "Patient"}
-              {patient ? ` · ${patient.mrn}` : ""}
+              {patient ? fullName(patient.person.given_name, patient.person.family_name) : "Patient"}
             </Text>
           </View>
           <Pressable
@@ -124,7 +123,7 @@ export function RecordVitalsModal({
               options={MOVE_TO_OPTIONS}
               value={moveTo}
               onValueChange={(v) => setMoveTo(v as Stage)}
-              className="h-12 rounded-xl"
+              className="h-12 rounded-xl border-continuous"
             />
           </View>
         ) : null}

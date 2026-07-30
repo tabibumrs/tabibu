@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { asyncStorage } from "@/lib/async-storage";
 import { useAbilityStore } from "@/store/ability-store";
 import { useUIStore } from "@/store/ui-store";
 import {
@@ -34,33 +34,6 @@ function handleUnauthorized(): void {
   void state.signOut();
   toast.error("Session expired. Please sign in again.");
 }
-
-/**
- * SSR-safe storage. On web, Expo Router runs a Node render pass where `window`
- * (and therefore localStorage, which AsyncStorage uses on web) does not exist —
- * touching it throws `ReferenceError: window is not defined`. Wrapping every
- * access in try/catch turns that into a harmless no-op during SSR while keeping
- * real persistence on native (AsyncStorage) and in the browser (localStorage).
- */
-const safeStorage = {
-  getItem: async (name: string): Promise<string | null> => {
-    try {
-      return await AsyncStorage.getItem(name);
-    } catch {
-      return null;
-    }
-  },
-  setItem: async (name: string, value: string): Promise<void> => {
-    try {
-      await AsyncStorage.setItem(name, value);
-    } catch {}
-  },
-  removeItem: async (name: string): Promise<void> => {
-    try {
-      await AsyncStorage.removeItem(name);
-    } catch {}
-  },
-};
 
 /**
  * expo-secure-store only accepts keys matching [A-Za-z0-9_\-].
@@ -151,7 +124,10 @@ export const useSessionStore = create<SessionState>()(
       const getAuthToken = () => get().activeToken;
 
       const clientFor = (url: string) =>
-        getSessionClient(url, { getAuthToken, onUnauthorized: handleUnauthorized });
+        getSessionClient(url, {
+          getAuthToken,
+          onUnauthorized: handleUnauthorized,
+        });
 
       return {
         profiles: [],
@@ -272,7 +248,7 @@ export const useSessionStore = create<SessionState>()(
     },
     {
       name: "tabibu-session",
-      storage: createJSONStorage(() => safeStorage),
+      storage: createJSONStorage(() => asyncStorage),
       // Tokens never enter persisted state — only secureStore holds them.
       partialize: (state) => ({
         profiles: state.profiles,
@@ -328,7 +304,9 @@ export const useSessionStore = create<SessionState>()(
                   if (err instanceof SDKError && err.statusCode === 401) {
                     // Token expired or revoked — clear it so switchProfile can't
                     // auto-login from the profile picker, then redirect silently.
-                    await secureStore.removeItem(tokenKey(state.activeProfileId!));
+                    await secureStore.removeItem(
+                      tokenKey(state.activeProfileId!),
+                    );
                     useSessionStore.setState({
                       activeProfileId: null,
                       isAuthenticated: false,

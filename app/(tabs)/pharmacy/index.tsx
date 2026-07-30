@@ -21,11 +21,13 @@ const CONFIG: ScreenLayoutConfig = {
   module: "pharmacy",
   title: "Pharmacy",
   subtitle: "Dispensing queue",
-  action: {
-    label: "New Rx",
-    icon: "pills",
-    onPress: () => {},
-  },
+  actions: [
+    {
+      label: "New Rx",
+      icon: "pills",
+      onPress: () => {},
+    },
+  ],
   tabs: [
     { id: "queue", label: "Queue" },
     { id: "dispensed", label: "Dispensed" },
@@ -38,10 +40,7 @@ export default function PharmacyScreen() {
 
   const config = {
     ...CONFIG,
-    action: {
-      ...CONFIG.action!,
-      onPress: () => setPickerOpen(true),
-    },
+    actions: [{ ...CONFIG.actions![0], onPress: () => setPickerOpen(true) }],
   };
 
   return (
@@ -51,7 +50,7 @@ export default function PharmacyScreen() {
       </ScreenTabs.Tab>
       <ScreenTabs.Tab name="dispensed">
         <ScreenLayoutScrollView>
-          <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2">
+          <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
             <Text className="text-sm font-medium text-foreground">Dispensed orders</Text>
             <Text className="mt-1 text-sm text-muted-foreground">
               Completed dispensing history will appear here.
@@ -61,7 +60,7 @@ export default function PharmacyScreen() {
       </ScreenTabs.Tab>
       <ScreenTabs.Tab name="returns">
         <ScreenLayoutScrollView>
-          <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2">
+          <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
             <Text className="text-sm font-medium text-foreground">Returns</Text>
             <Text className="mt-1 text-sm text-muted-foreground">
               Drug return records will appear here.
@@ -81,7 +80,7 @@ function DispensingQueue({
   setPickerOpen: (v: boolean) => void;
 }) {
   const orders = useOrdersStore((s) => s.orders);
-  const patientById = usePatientsStore((s) => s.patientById);
+  const patients = usePatientsStore((s) => s.patients);
   const advanceOrder = useOrdersStore((s) => s.advanceOrder);
   const rejectOrder = useOrdersStore((s) => s.rejectOrder);
   const addOrder = useOrdersStore((s) => s.addOrder);
@@ -126,7 +125,7 @@ function DispensingQueue({
           onChange={(v) => setFilter(v as PharmacyFilter)}
         />
 
-        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
           {list.length === 0 ? (
             <View className="items-center px-4 py-10">
               <Text className="text-sm text-muted-foreground">Nothing in this view.</Text>
@@ -136,7 +135,7 @@ function DispensingQueue({
               <OrderAccordion
                 key={o.id}
                 order={o}
-                patient={patientById(o.patientId)}
+                patient={patients.find((p) => p.id === o.patientId)}
                 onAdvance={() => advanceOrder(o.id)}
                 onReject={() => rejectOrder(o.id)}
               />

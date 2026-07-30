@@ -36,7 +36,7 @@ export default function InventoryScreen() {
 function Placeholder({ label, description }: { label: string; description: string }) {
   return (
     <ScreenLayoutScrollView>
-      <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2">
+      <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
         <Text className="text-sm font-medium text-foreground">{label}</Text>
         <Text className="mt-1 text-sm text-center text-muted-foreground">{description}</Text>
       </View>

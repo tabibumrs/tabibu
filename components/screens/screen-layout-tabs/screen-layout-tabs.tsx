@@ -1,4 +1,5 @@
 import { useState, useEffect, type ReactElement } from "react";
+import { View, StyleSheet, Platform } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -6,27 +7,30 @@ import Animated, {
 } from "react-native-reanimated";
 import { Tabs } from "react-native-collapsible-tab-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLocalSearchParams } from "expo-router";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { duration } from "@/components/ui/animate";
 import {
-  ScreenTabStrip,
-  TAB_STRIP_H,
-} from "@/components/screens/screen-layout/screen-tab-strip";
-import { TOP_BAR_H } from "@/components/screens/screen-layout/screen-top-bar";
+  TOP_BAR_H,
+  CARD_H,
+  CARD_GAP,
+  CARDS_PADDING,
+  HEADER_TOP_EXTRA,
+} from "@/components/screens/screen-layout/constants";
+import { ScreenTabStrip } from "@/components/screens/screen-layout/screen-tab-strip";
+import { ScreenSearchOverflowPills } from "@/components/screens/screen-layout/screen-search-overflow-pills";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import {
   ScreenLayoutContext,
   type ScreenLayoutContextValue,
 } from "@/components/screens/screen-layout/screen-layout-context";
 import { ScreenLayoutTabsHeader } from "./screen-layout-tabs-header";
+import { ScreenFilterSheet } from "@/components/screens/screen-layout/screen-filter-sheet";
+import { createTabChangeHandler } from "./handle-tab-change";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
-
-const CARD_H = 124;
-const CARD_GAP = 12;
-const CARDS_PADDING = 16;
-const HEADER_TOP_EXTRA = 10;
+import type { QueryParams } from "@/lib/api/http-client";
+import { AdaptiveView } from "@/components/ui/adaptive-view";
 
 interface ScreenLayoutTabsProps {
   config: ScreenLayoutConfig;
@@ -38,23 +42,33 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
   const backgroundColor = useThemeColor("background");
-  const colorScheme = useColorScheme() ?? "light";
-  const headerBgPalette = config.headerBackgroundColor ?? {
-    light: "#F7F7F8",
-    dark: "#0A0A0B",
-  };
-  const headerBgColor = headerBgPalette[colorScheme];
 
+  const params = useLocalSearchParams<Record<string, string>>();
   const [activeTabName, setActiveTabName] = useState(
-    config.tabs?.[0]?.id ?? "",
+    () => params.tab ?? config.tabs?.[0]?.id ?? "",
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [selectedOption, setSelectedOption] = useState(
-    config.topBarRight?.type === "select"
-      ? (config.topBarRight.options?.[0]?.value ?? "")
-      : "",
-  );
+  const [selectedOption, setSelectedOption] = useState("");
+  const [isSearchExpanded, setSearchExpanded] = useState(false);
+  const [isFilterExpanded, setFilterExpanded] = useState(false);
+  const [filterValues, setFilterValuesState] = useState<
+    Record<string, QueryParams>
+  >(() => {
+    if (!params.tab) return {};
+    const { tab: _tab, ...rest } = params;
+    return { [params.tab]: rest as QueryParams };
+  });
+  const setFilterValues = (key: string, values: QueryParams) =>
+    setFilterValuesState((s) => ({ ...s, [key]: values }));
+
+  const handleTabChange = createTabChangeHandler({
+    config,
+    activeTabName,
+    filterValues,
+    setActiveTab: setActiveTabName,
+    setFilterValues: setFilterValuesState,
+  });
 
   const cardCount = config.summaryCards?.length ?? 0;
   const columns = select({ xs: 2, md: 4 }) ?? 2;
@@ -75,10 +89,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     (config.headerExtraHeight ?? 0);
   const collapsedHeight = TOP_BAR_H + insets.top;
 
-  // Sidebar left-padding shared value — applied to both the tab bar wrapper
-  // and the content area so everything shifts together.
-  const extraPaddingLeft = md ? 16 : 0;
-  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 16;
+  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
     paddingLeftSV.value = withTiming(targetPaddingLeft, {
@@ -86,63 +97,89 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     });
   }, [targetPaddingLeft, paddingLeftSV]);
   const padStyle = useAnimatedStyle(() => ({
-    paddingLeft: paddingLeftSV.value + extraPaddingLeft,
+    paddingLeft: paddingLeftSV.value,
   }));
 
   const ctx: ScreenLayoutContextValue = {
     activeTab: activeTabName,
-    onTabChange: setActiveTabName,
+    onTabChange: handleTabChange,
     searchQuery,
     selectedDate,
     setSelectedDate,
     selectedOption,
     setSelectedOption,
+    isSearchExpanded,
+    setSearchExpanded,
+    isFilterExpanded,
+    setFilterExpanded,
+    filterValues,
+    setFilterValues,
   };
+
+  const showOverflowPills =
+    !md &&
+    isSearchExpanded &&
+    config.search != null &&
+    (config.actions?.length ?? 0) > 0;
 
   return (
     <ScreenLayoutContext.Provider value={ctx}>
-      <Tabs.Container
-        headerHeight={expandedHeight}
-        minHeaderHeight={collapsedHeight}
-        onTabChange={({ tabName }) => setActiveTabName(tabName)}
-        headerContainerStyle={{
-          backgroundColor: headerBgColor,
-          shadowOpacity: 0,
-          elevation: 0,
-        }}
-        containerStyle={{ backgroundColor }}
-        renderHeader={() => (
-          <ScreenLayoutTabsHeader
-            config={config}
-            cardsAreaHeight={cardsAreaHeight}
-            expandedHeight={expandedHeight}
-            collapsedHeight={collapsedHeight}
-            onSearchChange={setSearchQuery}
-            onSelectChange={setSelectedOption}
-          />
-        )}
-        renderTabBar={({ onTabPress }) => (
-          <Animated.View
-            style={[
-              {
-                height: TAB_STRIP_H,
-                paddingRight: md ? 32 : 16,
-                backgroundColor: headerBgColor,
-              },
-              padStyle,
-            ]}
-          >
-            <ScreenTabStrip
-              tabs={config.tabs!}
+      <View style={{ flex: 1 }}>
+        <Tabs.Container
+          headerHeight={expandedHeight}
+          minHeaderHeight={collapsedHeight}
+          onTabChange={({ tabName }) => handleTabChange(tabName)}
+          headerContainerStyle={{
+            backgroundColor: "transparent",
+            shadowOpacity: 0,
+            elevation: 0,
+          }}
+          containerStyle={{ backgroundColor }}
+          renderHeader={(tabBarProps) => (
+            <ScreenLayoutTabsHeader
+              config={config}
+              cardsAreaHeight={cardsAreaHeight}
+              expandedHeight={expandedHeight}
+              collapsedHeight={collapsedHeight}
               activeTab={activeTabName}
-              onTabChange={onTabPress}
+              onTabPress={tabBarProps.onTabPress}
+              onSearchChange={setSearchQuery}
             />
-          </Animated.View>
-        )}
-      >
-        {/* Cast required: library types TabReactElement narrower than ReactElement */}
-        {children as any}
-      </Tabs.Container>
+          )}
+          renderTabBar={(tabBarProps) => {
+            if (md) return null;
+            return (
+              <Animated.View
+                style={[padStyle]}
+                className="relative self-center border border-border overflow-hidden flex items-center justify-center rounded-full"
+              >
+                <AdaptiveView
+                  style={StyleSheet.absoluteFillObject}
+                  blurIntensity={80}
+                  activate={Platform.OS !== "android"}
+                  className="bg-card"
+                  glassEffect="regular"
+                  opacity={1}
+                />
+                <ScreenTabStrip
+                  tabs={config.tabs!}
+                  activeTab={activeTabName}
+                  onTabChange={tabBarProps.onTabPress}
+                />
+              </Animated.View>
+            );
+          }}
+        >
+          {children as any}
+        </Tabs.Container>
+        {showOverflowPills ? (
+          <ScreenSearchOverflowPills
+            actions={config.actions!}
+            module={config.module}
+          />
+        ) : null}
+        <ScreenFilterSheet config={config} />
+      </View>
     </ScreenLayoutContext.Provider>
   );
 }

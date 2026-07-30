@@ -9,7 +9,6 @@ const CONFIG: ScreenLayoutConfig = {
   module: "settings",
   title: "Security",
   showBack: true,
-  backLabel: "Settings",
 };
 
 export default function SecurityScreen() {
@@ -29,7 +28,7 @@ export default function SecurityScreen() {
         <Text style={[styles.sectionLabel, { color: mutedFgColor }]}>
           APP LOCK
         </Text>
-        <View className="bg-card rounded-lg overflow-hidden border border-border">
+        <View className="bg-card rounded-2xl overflow-hidden border border-border border-continuous">
           <View style={styles.row}>
             <Text
               className="flex-1 font-medium text-foreground"
@@ -47,7 +46,7 @@ export default function SecurityScreen() {
         <Text style={[styles.sectionLabel, { color: mutedFgColor }]}>
           PRIVACY
         </Text>
-        <View className="bg-card rounded-lg overflow-hidden border border-border">
+        <View className="bg-card rounded-2xl overflow-hidden border border-border border-continuous">
           <View style={styles.row}>
             <Text
               className="flex-1 font-medium text-foreground"

@@ -90,7 +90,7 @@ function Card({
   action?: ReactNode;
 }) {
   return (
-    <View className="gap-3 rounded-2xl border border-border bg-card p-5">
+    <View className="gap-3 rounded-2xl border border-border bg-card p-5 border-continuous">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           {icon ? (
@@ -231,14 +231,14 @@ function OverviewTab({ ext }: { ext: Extension }) {
           <View className="flex-row gap-3 px-6 pb-2">
             <Button
               variant="outline"
-              className="flex-1 rounded-2xl"
+              className="flex-1 rounded-2xl border-continuous"
               onPress={() => removeSheetRef.current?.dismiss()}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
-              className="flex-1 rounded-2xl"
+              className="flex-1 rounded-2xl border-continuous"
               onPress={handleRemove}
               disabled={removing}
             >
@@ -283,7 +283,7 @@ function ConfigTab({ ext }: { ext: Extension }) {
   return (
     <View className="gap-4 pt-2">
       {entries.length === 0 ? (
-        <View className="items-center rounded-2xl border border-border bg-card px-4 py-10">
+        <View className="items-center rounded-2xl border border-border bg-card px-4 py-10 border-continuous">
           <Text className="text-sm text-muted-foreground">
             This extension has no configurable settings.
           </Text>
@@ -315,7 +315,7 @@ function ConfigTab({ ext }: { ext: Extension }) {
 function UITab({ ext }: { ext: Extension }) {
   if (!ext.has_ui) {
     return (
-      <View className="items-center rounded-2xl border border-border bg-card px-4 py-10 mt-2">
+      <View className="items-center rounded-2xl border border-border bg-card px-4 py-10 mt-2 border-continuous">
         <Text className="text-sm text-muted-foreground">
           This extension does not have a UI.
         </Text>

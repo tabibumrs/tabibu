@@ -18,10 +18,34 @@ export type HttpClientConfig = {
   onUnauthorized?: () => void;
 };
 
-type RequestOpts = { retry?: Partial<RetryOptions>; signal?: AbortSignal };
+/** A GET's filter/pagination/sort options — e.g. `{ query: "jane", page: 2 }`.
+ * `undefined` and `""` values are left out of the querystring entirely
+ * (an absent key, not a param sent as empty) — matches how every backend
+ * list handler treats an omitted filter (see `pkg/listquery.ParseParams`
+ * and each module's own `ListFilters`, which only ever check `!= ""`). */
+export type QueryParams = Record<string, string | number | boolean | undefined>;
+
+type RequestOpts = {
+  retry?: Partial<RetryOptions>;
+  signal?: AbortSignal;
+  params?: QueryParams;
+};
 
 const DEFAULT_RETRY: RetryOptions = { retries: 2, delay: 300 };
 const NO_RETRY: RetryOptions = { retries: 0, delay: 0 };
+
+/** Turns a `QueryParams` object into a `?key=value&...` suffix — `""` when
+ * `params` is unset or every value is `undefined`/`""`. */
+function buildQueryString(params?: QueryParams): string {
+  if (!params) return "";
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === "") continue;
+    search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
 
 /**
  * Thrown by every HttpClient method. statusCode is null for network/unreachable
@@ -111,40 +135,44 @@ export class HttpClient {
     );
   }
 
-  get<T>(path: string, opts?: RequestOpts): Promise<T> {
-    return this.request<T>(
-      { method: "get", url: path, signal: opts?.signal },
+  async get<T>(path: string, opts?: RequestOpts): Promise<T> {
+    return await this.request<T>(
+      {
+        method: "get",
+        url: path + buildQueryString(opts?.params),
+        signal: opts?.signal,
+      },
       this.retryFor(opts, this.defaultRetry),
     ).then((res) => res.data);
   }
 
-  post<T>(path: string, body?: unknown, opts?: RequestOpts): Promise<T> {
-    return this.request<T>(
+  async post<T>(path: string, body?: unknown, opts?: RequestOpts): Promise<T> {
+    return await this.request<T>(
       { method: "post", url: path, data: body, signal: opts?.signal },
       this.retryFor(opts, NO_RETRY),
     ).then((res) => res.data);
   }
 
-  put<T>(path: string, body?: unknown, opts?: RequestOpts): Promise<T> {
-    return this.request<T>(
+  async put<T>(path: string, body?: unknown, opts?: RequestOpts): Promise<T> {
+    return await this.request<T>(
       { method: "put", url: path, data: body, signal: opts?.signal },
       this.retryFor(opts, NO_RETRY),
     ).then((res) => res.data);
   }
 
-  delete<T>(path: string, opts?: RequestOpts): Promise<T> {
-    return this.request<T>(
+  async delete<T>(path: string, opts?: RequestOpts): Promise<T> {
+    return await this.request<T>(
       { method: "delete", url: path, signal: opts?.signal },
       this.retryFor(opts, NO_RETRY),
     ).then((res) => res.data);
   }
 
   /** Escape hatch for callers that need the full AxiosResponse (status, headers, data). */
-  request<T>(
+  async request<T>(
     config: AxiosRequestConfig,
     retry: RetryOptions = NO_RETRY,
   ): Promise<AxiosResponse<T>> {
-    return this.retryRequest<T>(
+    return await this.retryRequest<T>(
       () => this.axiosInstance.request<T>(config),
       retry,
     );

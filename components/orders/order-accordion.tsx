@@ -2,15 +2,10 @@ import React from "react";
 import { View, Text, Pressable } from "react-native";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
-import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Avatar } from "@/components/ui/avatar";
-import {
-  Accordion,
-  AccordionItem,
-  useAccordionItem,
-} from "@/components/ui/accordion/accordion";
+import { Accordion, AccordionItem } from "@/components/ui/accordion/accordion";
 import type { ClinicalOrder } from "@/store/orders-store";
-import type { ClinicPatient } from "@/store/patients-store";
+import type { Patient } from "@/types/patients";
 import { ageFromBirthdate, listName } from "@/lib/format";
 
 function pickLabel(order: ClinicalOrder): string {
@@ -52,34 +47,29 @@ function DetailRow({
 
 interface OrderTriggerProps {
   order: ClinicalOrder;
-  patient?: ClinicPatient;
+  patient?: Patient;
   age?: number;
 }
 
 function OrderTrigger({ order, patient, age }: OrderTriggerProps) {
-  const { isExpanded } = useAccordionItem();
+  const person = patient?.person;
   return (
     <>
-      <IconSymbol
-        name={isExpanded ? "chevron.down" : "chevron.right"}
-        size={14}
-        color="#9ca3af"
-      />
       <Avatar
-        given={patient?.givenName}
-        family={patient?.familyName}
+        given={person?.given_name}
+        family={person?.family_name}
         size={34}
       />
       <View className="flex-1 min-w-0">
         <Text className="font-semibold text-foreground" numberOfLines={1}>
-          {listName(patient?.givenName, patient?.familyName)}
+          {listName(person?.given_name, person?.family_name)}
         </Text>
         <Text className="text-xs text-muted-foreground" numberOfLines={1}>
           {order.name}
         </Text>
       </View>
       <View className="hidden w-16 md:flex">
-        <Text className="text-sm text-muted-foreground">
+        <Text className="text-sm tabular-nums text-muted-foreground">
           {age != null ? `${age}y` : "—"}
         </Text>
       </View>
@@ -92,7 +82,7 @@ function OrderTrigger({ order, patient, age }: OrderTriggerProps) {
 
 interface OrderAccordionProps {
   order: ClinicalOrder;
-  patient?: ClinicPatient;
+  patient?: Patient;
   onAdvance?: () => void;
   onReject?: () => void;
 }
@@ -103,7 +93,7 @@ export function OrderAccordion({
   onAdvance,
   onReject,
 }: OrderAccordionProps) {
-  const age = ageFromBirthdate(patient?.birthdate);
+  const age = ageFromBirthdate(patient?.person.birthdate);
   const terminal = order.status === "completed" || order.status === "cancelled";
 
   return (
@@ -116,7 +106,7 @@ export function OrderAccordion({
           <OrderTrigger order={order} patient={patient} age={age ?? 0} />
         }
       >
-        <View className="rounded-xl border border-border bg-card p-4">
+        <View className="rounded-xl border border-border bg-card p-4 border-continuous">
           <DetailRow label="Urgency">
             <StatusPill status={order.priority} size="sm" />
           </DetailRow>

@@ -3,11 +3,11 @@ import { View, Text } from "react-native";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const bubbleVariants = cva("max-w-[80%] rounded-2xl px-4 py-2.5", {
+const bubbleVariants = cva("max-w-[80%] rounded-2xl px-4 py-2.5 border-continuous", {
   variants: {
     variant: {
-      sent: "bg-primary self-end rounded-br-sm",
-      received: "bg-secondary self-start rounded-bl-sm",
+      sent: "bg-primary self-end rounded-br-sm border-continuous",
+      received: "bg-secondary self-start rounded-bl-sm border-continuous",
     },
   },
   defaultVariants: { variant: "received" },

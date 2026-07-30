@@ -61,7 +61,7 @@ function OrdersTab({
   setPickerOpen: (v: boolean) => void;
 }) {
   const orders = useOrdersStore((s) => s.orders);
-  const patientById = usePatientsStore((s) => s.patientById);
+  const patients = usePatientsStore((s) => s.patients);
   const advanceOrder = useOrdersStore((s) => s.advanceOrder);
   const rejectOrder = useOrdersStore((s) => s.rejectOrder);
   const addOrder = useOrdersStore((s) => s.addOrder);
@@ -106,7 +106,7 @@ function OrdersTab({
           onChange={(v) => setFilter(v as OrderFilter)}
         />
 
-        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
           {list.length === 0 ? (
             <View className="items-center px-4 py-10">
               <Text className="text-sm text-muted-foreground">Nothing in this view.</Text>
@@ -116,7 +116,7 @@ function OrdersTab({
               <OrderAccordion
                 key={o.id}
                 order={o}
-                patient={patientById(o.patientId)}
+                patient={patients.find((p) => p.id === o.patientId)}
                 onAdvance={() => advanceOrder(o.id)}
                 onReject={() => rejectOrder(o.id)}
               />

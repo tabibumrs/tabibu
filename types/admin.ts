@@ -40,3 +40,35 @@ export type User = {
   date_retired: string;
   retire_reason: string;
 };
+
+export type Role = {
+  id: number;
+  name: string;
+  role_group: string;
+  description?: string;
+  retired: boolean;
+  retired_by?: string;
+  date_retired?: string;
+  retire_reason?: string;
+};
+
+/** Mirrors `modules/admin/models.Department` exactly. Fetched via
+ * GET /admin/departments (auth-only, no privilege check — same rationale
+ * as /enums), cached in store/reference-store.ts. */
+export interface Department {
+  id: number;
+  name: string;
+  code: string;
+  department_group: string;
+  display_order: number;
+  is_active: boolean;
+  created_at: string;
+  retired: boolean;
+  classification?: string;
+  parent_department_id?: number;
+  department_head_id?: string;
+  contact_phone?: string;
+  contact_email?: string;
+  description?: string;
+  created_by?: string;
+}

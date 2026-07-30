@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "flex-row items-center justify-center rounded-md min-h-12 min-w-12",
+  "flex-row items-center justify-center rounded-md min-h-12 min-w-12 border-continuous",
   {
     variants: {
       variant: {

@@ -3,9 +3,11 @@ import {
   useCallback,
   useImperativeHandle,
   useRef,
+  useState,
   type ReactElement,
   type ReactNode,
 } from "react";
+import { ScrollView } from "react-native";
 import {
   BottomSheetModal,
   BottomSheetScrollView,
@@ -16,6 +18,8 @@ import {
 } from "@gorhom/bottom-sheet";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { Drawer, DrawerContent } from "@/components/ui/drawer";
 
 export interface BottomSheetMethods {
   present: () => void;
@@ -28,11 +32,12 @@ export interface BottomSheetProps {
   header?: ReactElement;
   footer?: ReactElement;
   onDismiss?: () => void;
+  /** Bottom-sheet-only (mobile) — has no equivalent in the md+ Drawer path. */
   enablePanDownToClose?: boolean;
 }
 
 export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
-  (
+  function BottomSheet(
     {
       children,
       snapPoints = ["90%"],
@@ -42,7 +47,8 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
       enablePanDownToClose = true,
     },
     ref,
-  ) => {
+  ) {
+    const { md } = useBreakpoint();
     const sheetRef = useRef<BottomSheetModal>(null);
     // Track whether the sheet is currently presented and who closed it.
     // Guards against the gorhom double-fire loop:
@@ -51,23 +57,43 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
     const closedByGestureRef = useRef(false);
     const insets = useSafeAreaInsets();
 
+    // md+ only — Drawer is a plain controlled `open` boolean, no gesture
+    // double-fire hazard to guard against like the bottom sheet above.
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const closeDrawer = useCallback(() => {
+      setDrawerOpen(false);
+      onDismiss?.();
+    }, [onDismiss]);
+
     const colorScheme = useColorScheme();
     const bgColor = colorScheme === "dark" ? "#09090b" : "#ffffff";
 
-    useImperativeHandle(ref, () => ({
-      present() {
-        closedByGestureRef.current = false;
-        isPresentedRef.current = true;
-        sheetRef.current?.present();
-      },
-      dismiss() {
-        // Skip if the gesture already closed it — prevents re-entering gorhom's
-        // dismiss path and firing onDismiss (and therefore onClose) a second time.
-        if (isPresentedRef.current && !closedByGestureRef.current) {
-          sheetRef.current?.dismiss();
-        }
-      },
-    }));
+    useImperativeHandle(
+      ref,
+      () => ({
+        present() {
+          if (md) {
+            setDrawerOpen(true);
+            return;
+          }
+          closedByGestureRef.current = false;
+          isPresentedRef.current = true;
+          sheetRef.current?.present();
+        },
+        dismiss() {
+          if (md) {
+            closeDrawer();
+            return;
+          }
+          // Skip if the gesture already closed it — prevents re-entering gorhom's
+          // dismiss path and firing onDismiss (and therefore onClose) a second time.
+          if (isPresentedRef.current && !closedByGestureRef.current) {
+            sheetRef.current?.dismiss();
+          }
+        },
+      }),
+      [md, closeDrawer],
+    );
 
     // Called by gorhom after every dismissal — swipe OR programmatic.
     // We only propagate it as "user closed" when the gesture initiated it.
@@ -105,6 +131,31 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
       ),
       [footer],
     );
+
+    // md+: a side Drawer reads better than a sheet sliding up from the
+    // bottom of a wide screen — same header/scrollable-body/footer slots,
+    // just laid out in a fixed-width side panel instead.
+    if (md) {
+      return (
+        <Drawer
+          open={drawerOpen}
+          onOpenChange={(v) => (v ? setDrawerOpen(true) : closeDrawer())}
+          side="right"
+          width={420}
+        >
+          <DrawerContent className="flex-1 gap-0 p-0">
+            {header}
+            <ScrollView
+              contentContainerStyle={{ flexGrow: 1 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+            {footer}
+          </DrawerContent>
+        </Drawer>
+      );
+    }
 
     return (
       <BottomSheetModal

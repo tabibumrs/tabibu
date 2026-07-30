@@ -31,7 +31,7 @@ export function PatientPicker({
       patients
         .filter((p) => !excludeIds.includes(p.id))
         .map((p) => ({
-          label: `${listName(p.givenName, p.familyName)} · ${p.mrn}`,
+          label: listName(p.person.given_name, p.person.family_name),
           value: p.id,
           group: "Patients",
         })),

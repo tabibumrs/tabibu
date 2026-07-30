@@ -4,7 +4,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import type { ClinicalOrder } from "@/store/orders-store";
-import type { ClinicPatient } from "@/store/patients-store";
+import type { Patient } from "@/types/patients";
 import { listName, waitSince } from "@/lib/format";
 
 /** Next-step label depends on order kind + status (the generic `orders` spine). */
@@ -16,13 +16,14 @@ function advanceLabel(order: ClinicalOrder): string {
 
 interface OrderRowProps {
   order: ClinicalOrder;
-  patient?: ClinicPatient;
+  patient?: Patient;
   onAdvance?: () => void;
   onPressPatient?: () => void;
 }
 
 export function OrderRow({ order, patient, onAdvance, onPressPatient }: OrderRowProps) {
   const done = order.status === "completed";
+  const person = patient?.person;
 
   return (
     <Pressable
@@ -33,14 +34,14 @@ export function OrderRow({ order, patient, onAdvance, onPressPatient }: OrderRow
         {order.orderNumber}
       </Text>
 
-      <Avatar given={patient?.givenName} family={patient?.familyName} size={34} />
+      <Avatar given={person?.given_name} family={person?.family_name} size={34} />
 
       <View className="flex-1 min-w-0">
         <Text className="font-semibold text-foreground" numberOfLines={1}>
           {order.name}
         </Text>
         <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-          {listName(patient?.givenName, patient?.familyName)}
+          {listName(person?.given_name, person?.family_name)}
         </Text>
       </View>
 

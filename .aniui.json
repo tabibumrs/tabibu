@@ -22,9 +22,9 @@
       "addedAt": "2026-06-17T15:45:15.616Z"
     },
     "button": {
-      "version": "0.3.0",
+      "version": "0.5.0",
       "hash": "a949db07",
-      "addedAt": "2026-06-17T15:49:27.155Z"
+      "addedAt": "2026-07-23T15:05:21.109Z"
     },
     "grid": {
       "version": "0.3.0",
@@ -150,6 +150,56 @@
       "version": "0.3.0",
       "hash": "1c32ae21",
       "addedAt": "2026-06-30T16:17:28.026Z"
+    },
+    "popover": {
+      "version": "0.5.0",
+      "hash": "b5f830d9",
+      "addedAt": "2026-07-20T19:21:50.715Z"
+    },
+    "textarea": {
+      "version": "0.5.0",
+      "hash": "3b1c6a14",
+      "addedAt": "2026-07-21T19:34:18.833Z"
+    },
+    "waveform": {
+      "version": "0.5.0",
+      "hash": "b24b8de2",
+      "addedAt": "2026-07-21T19:40:07.200Z"
+    },
+    "radio-group": {
+      "version": "0.5.0",
+      "hash": "98951da1",
+      "addedAt": "2026-07-21T20:05:02.251Z"
+    },
+    "toggle-group": {
+      "version": "0.5.0",
+      "hash": "bb3e37fc",
+      "addedAt": "2026-07-21T20:08:30.396Z"
+    },
+    "toggle": {
+      "version": "0.5.0",
+      "hash": "f576c283",
+      "addedAt": "2026-07-21T20:08:30.397Z"
+    },
+    "hover-card": {
+      "version": "0.5.0",
+      "hash": "4ff9edd3",
+      "addedAt": "2026-07-21T20:21:09.105Z"
+    },
+    "field": {
+      "version": "0.5.0",
+      "hash": "b0a86874",
+      "addedAt": "2026-07-21T20:25:09.485Z"
+    },
+    "checkbox": {
+      "version": "0.5.0",
+      "hash": "b96209f8",
+      "addedAt": "2026-07-21T20:29:54.142Z"
+    },
+    "pagination": {
+      "version": "0.5.0",
+      "hash": "54268eb6",
+      "addedAt": "2026-07-23T15:05:21.108Z"
     }
   }
 }
