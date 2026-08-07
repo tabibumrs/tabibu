@@ -1,4 +1,5 @@
-import type { HttpClient } from "./http-client";
+import type { HttpClient, QueryParams } from "./http-client";
+import type { ListResponse } from "@/types/api";
 import type {
   Visit,
   CreateVisitRequest,
@@ -8,6 +9,18 @@ import type {
   UpdateEncounterRequest,
 } from "@/types/visits";
 export type { HttpClient } from "./http-client";
+
+/** GET /visits — `params` is a bare `QueryParams` bag, same reasoning as
+ * `lib/api/patients.ts`'s `listPatients`: the backend declares its own
+ * accepted filters (`?patient_id=`, `?patient_query=`, `?status=`, etc. —
+ * see `models.ListVisitsFilterOptions`) via `options.filters`. Callers that
+ * want one patient's visits pass `{patient_id: id}` explicitly. */
+export async function listVisits(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<Visit>> {
+  return client.get("/v1/visits", { params });
+}
 
 /** POST /visits — journey §1d, starts the visit. */
 export async function createVisit(

@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useState } from "react";
+import { Text, View } from "react-native";
+import { ScreenLayoutScrollView } from "@/components/screens/screen-layout-tabs";
+import {
+  DataInfoCard,
+  DataRow,
+  DataFlashList,
+  DataFooter,
+  type DataRowConfig,
+} from "@/components/ui/data";
+import { useClinicalStore } from "@/store/clinical-store";
+import type { Patient } from "@/types/patients";
+import type { VitalsEntry, VitalObservation } from "@/types/clinical";
+
+const PER_PAGE = 10;
+
+/** Flat view-model DataRow renders from — one row per recorded vitals-taking
+ * event (obs-group), same "caller pre-flattens" convention as
+ * patients/index.tsx's own toPatientRowData. `readings` goes through
+ * DataRow's `object` field type so each named observation gets a clean
+ * label:value cell in the row's expandable section, instead of the raw
+ * concept_uuid/value_numeric API field names leaking into the UI. */
+interface VitalsRowView {
+  id: string;
+  recorded_at: string;
+  summary: string;
+  readings: Record<string, string>;
+}
+
+function formatReading(v: VitalObservation): string {
+  return `${v.value_numeric}${v.units ? ` ${v.units}` : ""}`;
+}
+
+function toVitalsRowView(entry: VitalsEntry): VitalsRowView {
+  const readings: Record<string, string> = {};
+  for (const v of entry.vitals) readings[v.name] = formatReading(v);
+  return {
+    id: String(entry.obs_group_id),
+    recorded_at: entry.obs_datetime,
+    summary: entry.vitals.map((v) => `${v.name} ${formatReading(v)}`).join(" · "),
+    readings,
+  };
+}
+
+const vitalsRowConfig: DataRowConfig<VitalsRowView> = {
+  id: { hidden: true },
+  recorded_at: { type: "datetime", pinned: true, bold: true },
+  summary: { pinned: true },
+  readings: {
+    type: "object",
+    additional: true,
+    sectionTitle: "Readings",
+    columns: 2,
+  },
+};
+
+function obsTone(v: VitalObservation): "danger" | "warning" | undefined {
+  if (v.is_critical) return "danger";
+  if (v.interpretation && v.interpretation !== "normal") return "warning";
+  return undefined;
+}
+
+function StatBox({
+  label,
+  value,
+  unit,
+  tone,
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  tone?: "danger" | "warning";
+}) {
+  const box =
+    tone === "danger"
+      ? "border-danger bg-danger-soft"
+      : tone === "warning"
+        ? "border-warning bg-warning-soft"
+        : "border-transparent";
+  return (
+    <View
+      className={`min-w-24 gap-0.5 rounded-2xl border-continuous border py-2 ${box}`}
+    >
+      <Text className="text-xs text-muted-foreground">{label}</Text>
+      <Text className="text-base font-bold tabular-nums text-foreground">
+        {value}
+        {unit ? (
+          <Text className="text-xs font-normal text-muted-foreground"> {unit}</Text>
+        ) : null}
+      </Text>
+    </View>
+  );
+}
+
+export function VitalsTab({ patient }: { patient: Patient }) {
+  const entries = useClinicalStore((s) => s.entries);
+  const vitalsOptions = useClinicalStore((s) => s.vitalsOptions);
+  const fetchVitals = useClinicalStore((s) => s.fetchVitals);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  function load(page = 1, per_page = PER_PAGE) {
+    return fetchVitals({ patient_id: patient.id, page, per_page });
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    load().finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient.id]);
+
+  function handleRefresh() {
+    setRefreshing(true);
+    load(1, vitalsOptions?.meta.per_page ?? PER_PAGE).finally(() =>
+      setRefreshing(false),
+    );
+  }
+
+  const latest = entries[0] as VitalsEntry | undefined;
+  const rows = useMemo(() => entries.map(toVitalsRowView), [entries]);
+
+  return (
+    <ScreenLayoutScrollView>
+      <View className="gap-4">
+        <DataInfoCard<VitalsEntry> title="Latest Reading" icon="waveform.path.ecg" data={latest ?? ({} as VitalsEntry)}>
+          {loading ? (
+            <Text className="text-sm text-muted-foreground">Loading…</Text>
+          ) : !latest || latest.vitals.length === 0 ? (
+            <Text className="text-sm text-muted-foreground">
+              No vitals recorded.
+            </Text>
+          ) : (
+            <View className="flex-row flex-wrap gap-2">
+              {latest.vitals.map((v) => (
+                <StatBox
+                  key={v.concept_uuid}
+                  label={v.name}
+                  value={String(v.value_numeric)}
+                  unit={v.units}
+                  tone={obsTone(v)}
+                />
+              ))}
+            </View>
+          )}
+        </DataInfoCard>
+
+        {!loading && rows.length === 0 ? (
+          <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 border-continuous">
+            <Text className="text-sm font-medium text-foreground">Vitals</Text>
+            <Text className="mt-1 text-sm text-muted-foreground">
+              No records yet.
+            </Text>
+          </View>
+        ) : (
+          <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
+            <DataFlashList<VitalsRowView>
+              data={rows}
+              keyExtractor={(r) => r.id}
+              scrollEnabled={false}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              renderItem={({ item }) => (
+                <DataRow<VitalsRowView>
+                  key={item.id}
+                  id={item.id}
+                  data={item}
+                  config={vitalsRowConfig}
+                />
+              )}
+              ListFooterComponent={
+                <DataFooter
+                  meta={vitalsOptions?.meta}
+                  onPageChange={(page) =>
+                    load(page, vitalsOptions?.meta.per_page ?? PER_PAGE)
+                  }
+                  onPerPageChange={(perPage) => load(1, perPage)}
+                />
+              }
+            />
+          </View>
+        )}
+      </View>
+    </ScreenLayoutScrollView>
+  );
+}

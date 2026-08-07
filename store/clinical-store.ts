@@ -1,14 +1,22 @@
 /**
- * Clinical store — observations, vitals, and visit notes.
- *
- * Mirrors the backend `clinical` + `visits` modules. `recordVitals` writes
- * to the vitals log; callers are responsible for also moving the queue entry
- * via queue-store's `attachVitals`.
+ * Clinical store — observations/vitals, real. GET /vitals
+ * (`lib/api/clinical.ts`), mirroring `store/patients-store.ts`'s
+ * `fetchPatients`/`listPatients` pattern. There is no vitals *write* action
+ * here — the real endpoint (`POST /encounters/:id/vitals`) needs an
+ * `encounter_id` nothing in the current patient/queue flow resolves, plus a
+ * concept-driven body (`GET /concepts/sets/.../members`) — real recording
+ * (and visit notes, another still-unwired write) are wired later, as their
+ * own pass.
  */
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
-import { SDKError } from "@/lib/api/http-client";
+import { SDKError, type QueryParams } from "@/lib/api/http-client";
+import * as clinicalApi from "@/lib/api/clinical";
+import type { ListOptions, ListResponse } from "@/types/api";
+import type { VitalsEntry } from "@/types/clinical";
+
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 function getClient() {
   const { activeProfileId, profiles } = useSessionStore.getState();
@@ -24,108 +32,37 @@ function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
-export interface Vitals {
-  bp?: string;
-  hr?: string;
-  temp?: string;
-  rr?: string;
-  spo2?: string;
-  weight?: string;
-  height?: string;
-  painScore?: string;
-}
-
-export interface VitalsRecord extends Vitals {
-  id: string;
-  patientId: string;
-  recordedAt: number;
-}
-
-/** A visit note authored from the patient chart workspace. */
-export interface VisitNote {
-  id: string;
-  patientId: string;
-  date: string;
-  primaryDx?: string;
-  secondaryDx?: string;
-  note?: string;
-  createdAt: number;
-}
-
 interface ClinicalState {
-  vitals: VitalsRecord[];
-  notes: VisitNote[];
-  seq: number;
-  recordVitals: (patientId: string, vitals: Vitals) => string;
-  addVisitNote: (
-    patientId: string,
-    data: Omit<VisitNote, "id" | "patientId" | "createdAt">,
-  ) => void;
+  /** Last-fetched GET /vitals page — always patient-scoped in practice (see
+   * `fetchVitals`'s own doc comment), so unlike `patients-store.ts`'s
+   * `patients` this is simply overwritten by every call, not merged. */
+  entries: VitalsEntry[];
+  vitalsOptions: ListOptions | null;
+  /** GET /vitals — callers pass `{patient_id, ...}` explicitly (see
+   * `lib/api/clinical.ts`'s own doc comment for why this endpoint doesn't
+   * hide that behind a dedicated `fetchPatientVitals`-style function). */
+  fetchVitals: (
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<VitalsEntry>>>;
 }
 
-const NOW = Date.now();
+export const useClinicalStore = create<ClinicalState>((set) => ({
+  entries: [],
+  vitalsOptions: null,
 
-const SEED_VITALS: VitalsRecord[] = [
-  {
-    id: "v-1",
-    patientId: "p-10487",
-    recordedAt: NOW - 14 * 60000,
-    bp: "128/70",
-    hr: "98",
-    rr: "18",
-    temp: "38.0",
-    spo2: "97",
-  },
-  {
-    id: "v-2",
-    patientId: "p-10487",
-    recordedAt: NOW - 140 * 60000,
-    bp: "106/66",
-    hr: "102",
-    rr: "20",
-    temp: "38.3",
-    spo2: "96",
-  },
-  {
-    id: "v-3",
-    patientId: "p-10483",
-    recordedAt: NOW - 2 * 86400000,
-    bp: "120/80",
-    hr: "72",
-    rr: "16",
-    temp: "36.8",
-    spo2: "99",
-    weight: "82",
-    height: "178",
-  },
-];
-
-export const useClinicalStore = create<ClinicalState>((set, get) => ({
-  vitals: SEED_VITALS,
-  notes: [],
-  seq: 10488,
-
-  recordVitals: (patientId, vitals) => {
-    const seq = get().seq + 1;
-    const id = `v-${seq}`;
-    set((s) => ({
-      seq,
-      vitals: [
-        { id, patientId, recordedAt: Date.now(), ...vitals },
-        ...s.vitals,
-      ],
-    }));
-    return id;
-  },
-
-  addVisitNote: (patientId, data) => {
-    const seq = get().seq + 1;
-    set((s) => ({
-      seq,
-      notes: [
-        { id: `n-${seq}`, patientId, createdAt: Date.now(), ...data },
-        ...s.notes,
-      ],
-    }));
+  fetchVitals: async (params) => {
+    try {
+      const page = await clinicalApi.listVitals(getClient(), params);
+      // Always writes, unlike patients-store.ts's isGlobalListQuery gate —
+      // that gate exists to protect the shared "all patients" cache from a
+      // scoped/filtered query stomping on it. Vitals has no such global-list
+      // concept to protect: every real call is patient-scoped (patient_id
+      // is always present), so gating on "no filter beyond pagination"
+      // would never be true and this would never write.
+      set({ entries: page.data, vitalsOptions: page.options });
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
   },
 }));

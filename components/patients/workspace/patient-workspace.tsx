@@ -1,22 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Modal,
-  useWindowDimensions,
-  type LayoutChangeEvent,
-} from "react-native";
+import React from "react";
+import { View, Text, Pressable, Modal, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  clamp,
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useUIStore } from "@/store/ui-store";
 import {
@@ -34,13 +18,14 @@ import {
   STAGE_LABEL,
   STAGE_ORDER,
 } from "@/store/queue-store";
-import { ActionButton } from "@/components/ui/action-button";
-import type { ActionButtonItem } from "@/components/ui/action-button";
+import {
+  ActionButton,
+  type ActionButtonFloatBounds,
+  type ActionButtonItem,
+} from "@/components/ui/action-button";
 import { usePatientVisitActions } from "./use-patient-visit-actions";
 import { OrderBasketPanel } from "./order-basket-panel";
-import { VisitNotePanel } from "./visit-note-panel";
 import { ClinicalFormsPanel } from "./clinical-forms-panel";
-import { RecordVitalsModal } from "@/components/clinical/record-vitals-modal";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
 const MOVE_STAGES = STAGE_ORDER;
@@ -56,10 +41,12 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
   const primaryColor = useThemeColor("primary");
   const { width: screenW, height: screenH } = useWindowDimensions();
 
-  // ── Draggable rail position ────────────────────────────────────────────────
-  // The rail uses a bottom anchor so the trigger FAB stays visually fixed when
-  // sub-items fan out upward (side="up"). railBaseBottom is the distance from
-  // the screen bottom to the trigger's bottom edge at rest (ty = 0).
+  // ── Draggable rail bounds — the app-shell-aware math ActionButton's
+  // generic `float` mode doesn't know about (sidebar width, tab-bar height,
+  // safe-area insets). The rail uses a bottom anchor so the trigger FAB
+  // stays visually fixed when sub-items fan out upward (side="up").
+  // railBaseBottom is the distance from the screen bottom to the trigger's
+  // bottom edge at rest (translateY = 0).
   const railBaseTop = insets.top + 120;
   const railBaseBottom = screenH - railBaseTop - TRIGGER_SIZE;
   // Left dock must clear the floating sidebar so the rail doesn't slide
@@ -77,115 +64,20 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
   const bottomClearance = md
     ? insets.bottom + RAIL_MARGIN
     : insets.bottom + PILL_MARGIN + MOBILE_PILL_H + RAIL_MARGIN;
-  const tx = useSharedValue(0);
-  const ty = useSharedValue(0);
-  const startX = useSharedValue(0);
-  const startY = useSharedValue(0);
-  const railW = useSharedValue(0);
-  const railH = useSharedValue(0);
-  const [measured, setMeasured] = useState(false);
-  const savedRailPosition = useUIStore((s) => s.railPosition);
-  const setRailPosition = useUIStore((s) => s.setRailPosition);
-  const [railSide, setRailSide] = useState<"left" | "right">(
-    savedRailPosition?.side ?? "right",
-  );
 
-  const persistPosition = useCallback(
-    (side: "left" | "right", topFraction: number) => {
-      setRailPosition({ side, topFraction });
-      setRailSide(side);
-    },
-    [setRailPosition],
-  );
-
-  const onRailLayout = (e: LayoutChangeEvent) => {
-    railW.value = e.nativeEvent.layout.width;
-    railH.value = e.nativeEvent.layout.height;
-    if (!measured) setMeasured(true);
+  const floatBounds: ActionButtonFloatBounds = {
+    anchorRight: RAIL_MARGIN,
+    anchorBottom: railBaseBottom,
+    minTranslateX: ({ width }: { width: number; height: number }) =>
+      railLeftBound + RAIL_MARGIN + width - screenW,
+    minTranslateY: ({ height }: { width: number; height: number }) =>
+      insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + height,
+    maxTranslateY: () => railBaseBottom - bottomClearance,
   };
 
-  const dragGesture = Gesture.Pan()
-    .onStart(() => {
-      startX.value = tx.value;
-      startY.value = ty.value;
-    })
-    .onUpdate((e) => {
-      const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-      const minTy =
-        insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
-      const maxTy = railBaseBottom - bottomClearance;
-      tx.value = clamp(startX.value + e.translationX, minTx, 0);
-      ty.value = clamp(startY.value + e.translationY, minTy, maxTy);
-    })
-    .onEnd(() => {
-      const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-      // Dock to whichever horizontal edge the pill's center is closest to.
-      const centerX = screenW - RAIL_MARGIN - railW.value / 2 + tx.value;
-      const snapLeft = centerX < screenW / 2;
-      tx.value = withTiming(snapLeft ? minTx : 0, {
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-      });
+  const railPosition = useUIStore((s) => s.railPosition);
+  const setRailPosition = useUIStore((s) => s.setRailPosition);
 
-      const topFraction = (railBaseTop + ty.value) / screenH;
-      runOnJS(persistPosition)(snapLeft ? "left" : "right", topFraction);
-    });
-
-  const railStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }],
-  }));
-
-  // Restore the persisted position once the pill has been measured.
-  useEffect(() => {
-    if (!measured) return;
-    const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-    const minTy =
-      insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
-    const maxTy = railBaseBottom - bottomClearance;
-    if (!savedRailPosition) {
-      // Default: trigger rests at the bottom of the safe area.
-      ty.value = maxTy;
-      setRailSide("right");
-      return;
-    }
-    tx.value = savedRailPosition.side === "left" ? minTx : 0;
-    setRailSide(savedRailPosition.side);
-    ty.value = clamp(
-      savedRailPosition.topFraction * screenH - railBaseTop,
-      minTy,
-      maxTy,
-    );
-    // Run only once the size is known; later resizes are handled below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measured]);
-
-  // Keep the rail on-screen and edge-docked after rotation / window resize.
-  useEffect(() => {
-    const minTx = railLeftBound + RAIL_MARGIN + railW.value - screenW;
-    const minTy =
-      insets.top + RAIL_MARGIN - railBaseTop - TRIGGER_SIZE + railH.value;
-    const maxTy = railBaseBottom - bottomClearance;
-    const centerX = screenW - RAIL_MARGIN - railW.value / 2 + tx.value;
-    const snapLeft = centerX < screenW / 2;
-    const targetTx = snapLeft ? minTx : clamp(tx.value, minTx, 0);
-    tx.value = withTiming(targetTx, {
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
-    });
-    ty.value = clamp(ty.value, minTy, maxTy);
-    setRailSide(snapLeft ? "left" : "right");
-  }, [
-    screenW,
-    screenH,
-    insets.top,
-    insets.bottom,
-    railBaseBottom,
-    railLeftBound,
-    tx,
-    ty,
-    railW,
-    railH,
-  ]);
   const panel = useWorkspaceStore((s) => s.panel);
   const open = useWorkspaceStore((s) => s.open);
   const close = useWorkspaceStore((s) => s.close);
@@ -202,19 +94,9 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
       onPress: () => open("orders"),
     },
     {
-      label: "Visit note",
-      icon: <IconSymbol name="pencil" size={18} color="#ffffff" />,
-      onPress: () => open("note"),
-    },
-    {
       label: "Clinical forms",
       icon: <IconSymbol name="doc.text" size={18} color="#ffffff" />,
       onPress: () => open("forms"),
-    },
-    {
-      label: "Record vitals",
-      icon: <IconSymbol name="heart.text.square" size={18} color="#ffffff" />,
-      onPress: () => open("vitals"),
     },
   ];
 
@@ -227,22 +109,16 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
 
   return (
     <>
-      <Animated.View
-        pointerEvents="box-none"
-        style={[
-          { position: "absolute", right: RAIL_MARGIN, bottom: railBaseBottom },
-          railStyle,
-        ]}
-      >
-        <GestureDetector gesture={dragGesture}>
-          <ActionButton
-            onLayout={onRailLayout}
-            items={railItems}
-            side="up"
-            labelPosition={railSide === "left" ? "right" : "left"}
-          />
-        </GestureDetector>
-      </Animated.View>
+      <ActionButton
+        float
+        floatBounds={floatBounds}
+        initialPosition={railPosition ?? undefined}
+        onPositionChange={(side, topFraction) =>
+          setRailPosition({ side, topFraction })
+        }
+        items={railItems}
+        side="up"
+      />
 
       {/* Move in queue modal */}
       <Modal
@@ -311,17 +187,7 @@ export function PatientWorkspace({ patientId }: { patientId: string }) {
         onClose={close}
         patientId={patientId}
       />
-      <VisitNotePanel
-        open={panel === "note"}
-        onClose={close}
-        patientId={patientId}
-      />
       <ClinicalFormsPanel open={panel === "forms"} onClose={close} />
-      <RecordVitalsModal
-        open={panel === "vitals"}
-        onClose={close}
-        patientId={patientId}
-      />
     </>
   );
 }

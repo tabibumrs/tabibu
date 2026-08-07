@@ -133,9 +133,14 @@ export function ScreenHeaderRow({
   // with no separate tab-switch handling needed. A screen that explicitly
   // declares config.search is opting into its own search logic instead —
   // that always wins over the auto-detected path, even if a "query" filter
-  // also happens to exist.
+  // also happens to exist. A caller that hides "query" via fieldOverrides
+  // (e.g. a per-patient Visits tab, where the backend's shared filter
+  // catalog includes a free-text "query" field that makes no sense once the
+  // patient is already implied) is opting back out of auto-detection for
+  // that same reason — the override must suppress the button, not just the
+  // sheet's own field.
   const hasQueryFilter = (activeFilters?.options ?? []).some(
-    (o) => o.field === "query",
+    (o) => o.field === "query" && !activeFilters?.fieldOverrides?.query?.hidden,
   );
   const useFilterQueryRouting = config.search == null && hasQueryFilter;
   const hasSearch = config.search != null || hasQueryFilter;
@@ -372,6 +377,7 @@ export function ScreenHeaderRow({
                 searchExpanded={ctx.isSearchExpanded}
                 onSearchPress={() => ctx.setSearchExpanded(true)}
                 maxWidth={actionsMaxWidth}
+                maxVisible={config.maxVisibleActions}
               />
             </View>
           </>

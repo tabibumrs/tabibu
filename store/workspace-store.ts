@@ -6,7 +6,7 @@
  */
 import { create } from "zustand";
 
-export type ChartPanel = "orders" | "note" | "forms" | "vitals" | null;
+export type ChartPanel = "orders" | "forms" | null;
 
 interface ChartWorkspaceState {
   panel: ChartPanel;

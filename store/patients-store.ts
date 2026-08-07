@@ -21,6 +21,7 @@ import type {
   CreateQueueEntryRequest,
   UpdateQueueEntryRequest,
 } from "@/types/patients";
+import { isGlobalListQuery } from "@/lib/api/utils";
 
 function getClient() {
   const { activeProfileId, profiles } = useSessionStore.getState();
@@ -34,18 +35,6 @@ function getClient() {
 function errorMessage(err: unknown): string {
   if (err instanceof SDKError) return err.message;
   return "Something went wrong.";
-}
-
-/** Pagination/sort keys `GET /patients` accepts alongside every filter
- * (`pkg/listquery.ParseParams` — shared by every list endpoint) — a
- * `fetchPatients` call carrying only these (or none at all) is still "the
- * global list", just paging/sorting through it; anything else present
- * means the caller scoped the query with a real filter. */
-const PAGINATION_PARAM_KEYS = new Set(["page", "per_page", "sort", "order"]);
-
-function isGlobalListQuery(params: QueryParams | undefined): boolean {
-  if (!params) return true;
-  return Object.keys(params).every((k) => PAGINATION_PARAM_KEYS.has(k));
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -120,15 +109,7 @@ export const usePatientsStore = create<PatientsState>((set) => ({
     try {
       const page = await patientsApi.listPatients(getClient(), params);
       if (isGlobalListQuery(params)) {
-        // Page 1 (or unset — the default) replaces; page 2+ is a "load
-        // more" of the same global list, so it appends instead.
-        set((s) => ({
-          patients:
-            page.options.meta.page > 1
-              ? [...s.patients, ...page.data]
-              : page.data,
-          listOptions: page.options,
-        }));
+        set({ patients: page.data, listOptions: page.options });
       }
       return { ok: true, data: page };
     } catch (err) {

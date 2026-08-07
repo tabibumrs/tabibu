@@ -15,8 +15,76 @@ import {
 } from "@/components/ui/tooltip";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { resolveIcon } from "@/components/shared/resolve-icon";
-import type { ScreenActionConfig, ScreenModule } from "@/types/screen-layout";
+import { cn } from "@/lib/utils";
+import type {
+  ActionVariant,
+  ScreenActionConfig,
+  ScreenModule,
+} from "@/types/screen-layout";
 import { ACTION_BTN_SIZE, ACTION_GAP, PILL_HEIGHT } from "./constants";
+
+function byOrder(a: ScreenActionConfig, b: ScreenActionConfig): number {
+  return (a.order ?? 999) - (b.order ?? 999);
+}
+
+interface FitIconsResult {
+  fitted: ScreenActionConfig[];
+  overflow: ScreenActionConfig[];
+}
+
+/**
+ * Capacity math for the icon-only pill — same greedy-fit-by-order shape as
+ * DataActions' fitPrimaryActions, but with the opposite default: top-bar
+ * actions are icon-only real estate every existing screen already relies on
+ * filling, so an action is eligible for an inline slot unless explicitly
+ * excluded (`primary: false` forces it straight to the ellipsis regardless
+ * of space, same as DataActions treats a non-primary action). `hidden`
+ * drops it from rendering entirely, same as DataRowFieldConfig.hidden.
+ *
+ * `maxVisible` (ScreenLayoutConfig.maxVisibleActions) is a second, width-
+ * independent ceiling — without it, the width-fit pass alone will keep
+ * consuming row space (at the tab strip's expense, see ScreenHeaderRow's
+ * actionsMaxWidth) for every action that happens to fit. It combines with
+ * the width capacity rather than replacing it: whichever is tighter wins.
+ */
+function fitIcons(
+  actions: ScreenActionConfig[],
+  maxWidth: number | undefined,
+  maxVisible: number | undefined,
+): FitIconsResult {
+  const visible = actions.filter((a) => !a.hidden);
+  const eligible = visible.filter((a) => a.primary !== false).sort(byOrder);
+  const forcedOverflow = visible.filter((a) => a.primary === false);
+
+  const countCapacity = maxVisible ?? Infinity;
+  const slotWidth = ACTION_BTN_SIZE + ACTION_GAP;
+  const widthCapacity =
+    maxWidth == null
+      ? Infinity
+      : Math.max(0, Math.floor((maxWidth + ACTION_GAP) / slotWidth));
+
+  const rawCapacity = Math.min(countCapacity, widthCapacity);
+  const willOverflow =
+    forcedOverflow.length > 0 || eligible.length > rawCapacity;
+  // The ellipsis button occupies one icon-sized slot itself, so width
+  // capacity (only — a count cap doesn't need a "make room" adjustment)
+  // must reserve one slot whenever the ellipsis will actually appear.
+  const iconCapacity = willOverflow
+    ? Math.max(
+        0,
+        Math.min(
+          countCapacity,
+          widthCapacity === Infinity ? countCapacity : widthCapacity - 1,
+        ),
+      )
+    : rawCapacity;
+
+  const fitted = eligible.slice(0, iconCapacity);
+  const overflow = [...eligible.slice(iconCapacity), ...forcedOverflow].sort(
+    byOrder,
+  );
+  return { fitted, overflow };
+}
 
 /**
  * One shared blur-pill container for the whole action row — matches the
@@ -47,22 +115,40 @@ function IconSlot({
   icon,
   size = 17,
   accessibilityLabel,
+  variant = "default",
+  disabled,
 }: {
   onPress: () => void;
   icon: string;
   size?: number;
   accessibilityLabel: string;
+  variant?: ActionVariant;
+  disabled?: boolean;
 }) {
-  const iconColor = useThemeColor("foreground");
+  // One useThemeColor call per known variant, same shape as DataActions'
+  // own variantColor map — hooks can't be called conditionally/per-variant.
+  const variantColor: Record<ActionVariant, string> = {
+    default: useThemeColor("foreground"),
+    destructive: useThemeColor("destructive"),
+  };
   return (
     <Tooltip>
       <TooltipTrigger
-        onPress={onPress}
+        onPress={disabled ? undefined : onPress}
+        disabled={disabled}
         accessibilityLabel={accessibilityLabel}
-        className="items-center justify-center rounded-full"
+        accessibilityState={{ disabled }}
+        className={cn(
+          "items-center justify-center rounded-full",
+          disabled && "opacity-50",
+        )}
         style={{ height: ACTION_BTN_SIZE, width: ACTION_BTN_SIZE }}
       >
-        <IconSymbol name={icon as any} size={size} color={iconColor} />
+        <IconSymbol
+          name={icon as any}
+          size={size}
+          color={variantColor[variant]}
+        />
       </TooltipTrigger>
       <TooltipContent>{accessibilityLabel}</TooltipContent>
     </Tooltip>
@@ -79,6 +165,11 @@ export function ScreenSearchIdleButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+const ACTION_VARIANT_ROW_CLASS: Record<ActionVariant, string> = {
+  default: "text-foreground",
+  destructive: "text-destructive",
+};
+
 function EllipsisButton({
   actions,
   module,
@@ -86,7 +177,10 @@ function EllipsisButton({
   actions: ScreenActionConfig[];
   module: ScreenModule;
 }) {
-  const iconColor = useThemeColor("foreground");
+  const variantColor: Record<ActionVariant, string> = {
+    default: useThemeColor("foreground"),
+    destructive: useThemeColor("destructive"),
+  };
   return (
     <Popover>
       <PopoverTrigger
@@ -94,22 +188,29 @@ function EllipsisButton({
         style={{ height: ACTION_BTN_SIZE, width: ACTION_BTN_SIZE }}
         accessibilityLabel="More actions"
       >
-        <IconSymbol name="ellipsis" size={18} color={iconColor} />
+        <IconSymbol name="ellipsis" size={18} color={variantColor.default} />
       </PopoverTrigger>
       <PopoverContent align="end" side="bottom" className="w-56 p-1.5">
         {actions.map((a, i) => (
           <PopoverClose
             key={i}
             onPress={a.onPress}
-            className="flex-row items-center gap-3 rounded-xl px-3 py-2.5 active:bg-accent/50"
+            disabled={a.disabled}
+            className={cn(
+              "flex-row items-center gap-3 rounded-xl px-3 py-2.5 active:bg-accent/50",
+              a.disabled && "opacity-50",
+            )}
           >
             <IconSymbol
               name={resolveIcon(a, module, i) as any}
               size={17}
-              color={iconColor}
+              color={variantColor[a.variant ?? "default"]}
             />
             <Text
-              className="flex-1 text-[15px] text-foreground"
+              className={cn(
+                "flex-1 text-[15px]",
+                ACTION_VARIANT_ROW_CLASS[a.variant ?? "default"],
+              )}
               numberOfLines={1}
             >
               {a.label}
@@ -143,6 +244,9 @@ interface ScreenActionsRowProps {
    * back to showing every action unclipped for that one frame.
    */
   maxWidth?: number;
+  /** ScreenLayoutConfig.maxVisibleActions, passed straight through — see
+   * fitIcons' own doc comment for how it combines with `maxWidth`. */
+  maxVisible?: number;
 }
 
 export function ScreenActionsRow({
@@ -154,14 +258,8 @@ export function ScreenActionsRow({
   searchExpanded,
   onSearchPress,
   maxWidth,
+  maxVisible,
 }: ScreenActionsRowProps) {
-  // Lower order first, default 999 — lets a caller (e.g. the filter button)
-  // guarantee a fixed position regardless of where it was concatenated into
-  // the `actions` array.
-  const sortedActions = [...actions].sort(
-    (a, b) => (a.order ?? 999) - (b.order ?? 999),
-  );
-
   if (!md) {
     if (hasSearch && searchExpanded) return null; // takeover owns the row
     if (hasSearch && searchTakeover) {
@@ -171,21 +269,31 @@ export function ScreenActionsRow({
         </ActionsPillContainer>
       );
     }
-    if (sortedActions.length === 0) return null;
-    if (sortedActions.length === 1) {
+    // Unmeasured (no maxWidth on this branch at all) — every eligible
+    // action fits width-wise, only explicit `primary: false` actions and
+    // anything beyond maxVisible are forced into the ellipsis, same
+    // semantics as the md+ branch below.
+    const { fitted, overflow } = fitIcons(actions, undefined, maxVisible);
+    if (fitted.length === 0 && overflow.length === 0) return null;
+    if (fitted.length === 1 && overflow.length === 0) {
       return (
         <ActionsPillContainer>
           <IconSlot
-            onPress={sortedActions[0].onPress}
-            icon={resolveIcon(sortedActions[0], module, 0)}
-            accessibilityLabel={sortedActions[0].label}
+            onPress={fitted[0].onPress}
+            icon={resolveIcon(fitted[0], module, 0)}
+            accessibilityLabel={fitted[0].label}
+            variant={fitted[0].variant}
+            disabled={fitted[0].disabled}
           />
         </ActionsPillContainer>
       );
     }
     return (
       <ActionsPillContainer>
-        <EllipsisButton actions={sortedActions} module={module} />
+        <EllipsisButton
+          actions={[...fitted, ...overflow].sort(byOrder)}
+          module={module}
+        />
       </ActionsPillContainer>
     );
   }
@@ -199,19 +307,12 @@ export function ScreenActionsRow({
   const showSearchIdle = hasSearch && searchTakeover && !searchExpanded;
   const reserved = showSearchIdle ? ACTION_BTN_SIZE + ACTION_GAP : 0;
   const actionsWidth =
-    maxWidth == null ? null : Math.max(0, maxWidth - reserved);
-  const capacity =
-    actionsWidth == null
-      ? sortedActions.length
-      : Math.floor(
-          (actionsWidth + ACTION_GAP) / (ACTION_BTN_SIZE + ACTION_GAP),
-        );
-  const overflowing = capacity < sortedActions.length;
-  const visibleCount = overflowing
-    ? Math.max(0, capacity - 1)
-    : sortedActions.length;
-  const visible = sortedActions.slice(0, visibleCount);
-  const overflow = overflowing ? sortedActions.slice(visibleCount) : [];
+    maxWidth == null ? undefined : Math.max(0, maxWidth - reserved);
+  const { fitted: visible, overflow } = fitIcons(
+    actions,
+    actionsWidth,
+    maxVisible,
+  );
 
   const hasAnyContent =
     showSearchIdle || visible.length > 0 || overflow.length > 0;
@@ -228,6 +329,8 @@ export function ScreenActionsRow({
           onPress={a.onPress}
           icon={resolveIcon(a, module, i)}
           accessibilityLabel={a.label}
+          variant={a.variant}
+          disabled={a.disabled}
         />
       ))}
       {overflow.length > 0 ? (

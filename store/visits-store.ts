@@ -8,8 +8,9 @@
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
-import { SDKError } from "@/lib/api/http-client";
+import { SDKError, type QueryParams } from "@/lib/api/http-client";
 import * as visitsApi from "@/lib/api/visits";
+import type { ListResponse } from "@/types/api";
 import type {
   Visit,
   CreateVisitRequest,
@@ -35,6 +36,9 @@ function errorMessage(err: unknown): string {
 }
 
 interface VisitsState {
+  /** GET /visits — callers pass `{patient_id, ...}` explicitly, same
+   * hardcoded-filter reasoning as `lib/api/clinical.ts`'s `listVitals`. */
+  fetchVisits: (params?: QueryParams) => Promise<Result<ListResponse<Visit>>>;
   createVisit: (body: CreateVisitRequest) => Promise<Result<Visit>>;
   updateVisit: (id: number, body: UpdateVisitRequest) => Promise<Result<Visit>>;
   createEncounter: (
@@ -48,6 +52,15 @@ interface VisitsState {
 }
 
 export const useVisitsStore = create<VisitsState>(() => ({
+  fetchVisits: async (params) => {
+    try {
+      const page = await visitsApi.listVisits(getClient(), params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
   createVisit: async (body) => {
     try {
       const visit = await visitsApi.createVisit(getClient(), body);

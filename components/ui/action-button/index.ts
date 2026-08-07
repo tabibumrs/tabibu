@@ -4,4 +4,5 @@ export type {
   ActionButtonItem,
   ActionSide,
   ActionLabelPosition,
+  ActionButtonFloatBounds,
 } from "./action-button";

@@ -31,6 +31,8 @@ export interface ScreenTabConfig {
   presetParams?: QueryParams;
 }
 
+export type ActionVariant = "default" | "destructive";
+
 export interface ScreenActionConfig {
   /** Accessibility label + popover-menu row text. Never rendered as visible top-bar text — actions are icon-only. */
   label: string;
@@ -41,8 +43,26 @@ export interface ScreenActionConfig {
    * fall back to a generic glyph.
    */
   icon?: string;
-  /** Sort order among sibling actions — lower first, default 999. */
+  /**
+   * Eligible for inline visible rendering as a text link (e.g. "Resume
+   * encounter", or a future "Install") on md+, instead of always collapsing
+   * into the ellipsis. Any number of actions can be primary — which ones
+   * actually render inline depends on available width (greedy fit sorted by
+   * `order`, see DataActions), same "declare intent, let capacity math
+   * decide what fits" shape as DataRow's persistent fields. Non-primary
+   * actions always go straight to the ellipsis, regardless of space.
+   */
+  primary?: boolean;
+  /** Sort order among primary actions for the width-fit pass, and among
+   * overflowed actions inside the ellipsis — lower first, default 999. */
   order?: number;
+  disabled?: boolean;
+  /** Excluded from rendering entirely — same purpose as
+   * DataRowFieldConfig.hidden, e.g. an action gated behind a permission
+   * the caller checks before building the actions array. */
+  hidden?: boolean;
+  /** @default "default" */
+  variant?: ActionVariant;
 }
 
 export interface ScreenSearchConfig {
@@ -93,6 +113,16 @@ export interface ScreenLayoutConfig {
   headerBlur?: number;
   /** Top-bar actions — rendered icon-only, collapsing to an ellipsis menu when there isn't room. */
   actions?: ScreenActionConfig[];
+  /**
+   * Caps how many `actions` render inline in the top-bar pill, independent
+   * of available width — ScreenActionsRow's width-fit pass would otherwise
+   * keep consuming space (at the tab strip's expense) for every eligible
+   * action that fits. Whatever's beyond this count always collapses into
+   * the overflow ellipsis, same as an action that doesn't fit or one marked
+   * `primary: false`. Actions already excluded via `hidden` don't count
+   * against this cap. @default undefined — no cap, width alone decides.
+   */
+  maxVisibleActions?: number;
   /** Declares a search affordance in the top bar's action area — animates an input into view on press. */
   search?: ScreenSearchConfig;
   /**

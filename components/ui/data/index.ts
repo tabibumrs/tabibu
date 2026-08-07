@@ -2,6 +2,8 @@ export { DataRow } from "./data-row";
 export { DataActions, fitPrimaryActions } from "./actions";
 export { DataSkeletonRow } from "./data-skeleton";
 export { DataFooter } from "./data-footer";
+export { DataInfoCard } from "./data-info-card";
+export { DataFlashList } from "./data-flash-list";
 export type {
   DataRowProps,
   DataRowConfig,
@@ -16,3 +18,8 @@ export type {
 } from "./actions";
 export type { DataFooterProps } from "./data-footer";
 export type { DataSkeletonRowProps } from "./data-skeleton";
+export type {
+  DataInfoCardProps,
+  DataInfoCardActionPlacement,
+} from "./data-info-card";
+export type { DataFlashListProps } from "./data-flash-list";

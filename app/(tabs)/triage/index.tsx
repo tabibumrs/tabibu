@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { View, Text } from "react-native";
+import { View, Text, Modal, Pressable as RNPressable } from "react-native";
 import { router } from "expo-router";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { QueueRow } from "@/components/triage/queue-row";
 import { PatientPicker } from "@/components/patients/patient-picker";
-import { RecordVitalsModal } from "@/components/clinical/record-vitals-modal";
 import {
   useQueueStore,
   STAGE_LABEL,
@@ -20,7 +19,6 @@ import {
   type Stage,
 } from "@/store/queue-store";
 import { usePatientsStore } from "@/store/patients-store";
-import { Modal, Pressable as RNPressable } from "react-native";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
 type FilterValue = "active" | "waiting" | "triage" | "completed";
@@ -28,16 +26,10 @@ type FilterValue = "active" | "waiting" | "triage" | "completed";
 export default function TriageScreen() {
   const queue = useQueueStore((s) => s.queue);
   const patients = usePatientsStore((s) => s.patients);
-  const enqueue = useQueueStore((s) => s.enqueue);
   const primaryColor = useThemeColor("primary");
 
   const [filter, setFilter] = useState<FilterValue>("active");
   const [findOpen, setFindOpen] = useState(false); // search → open patient chart
-  const [collectOpen, setCollectOpen] = useState(false); // search → collect vitals
-  const [vitalsFor, setVitalsFor] = useState<{
-    patientId: string;
-    queueEntryId: string;
-  } | null>(null);
   const [actionEntry, setActionEntry] = useState<QueueEntry | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
 
@@ -46,13 +38,6 @@ export default function TriageScreen() {
     module: "triage",
     title: "Triage Queue",
     subtitle: "Search a patient to begin intake",
-    actions: [
-      {
-        label: "Collect Vitals",
-        icon: "heart.text.square",
-        onPress: () => setCollectOpen(true),
-      },
-    ],
   };
 
   const counts = useMemo(
@@ -78,17 +63,6 @@ export default function TriageScreen() {
       return sorted.filter((e) => e.stage !== "completed");
     return sorted.filter((e) => e.stage === filter);
   }, [queue, filter]);
-
-  // Collect vitals: ensure the patient has an active queue entry, then open the form.
-  function startCollectVitals(patientId: string) {
-    const existing = queue.find(
-      (e) => e.patientId === patientId && e.stage !== "completed",
-    );
-    const queueEntryId = existing
-      ? existing.id
-      : enqueue(patientId, "not_urgent");
-    setVitalsFor({ patientId, queueEntryId });
-  }
 
   function handleMove(stage: Stage) {
     if (actionEntry) {
@@ -160,21 +134,6 @@ export default function TriageScreen() {
         onSelect={(patientId) => router.push(`/patients/${patientId}`)}
       />
 
-      {/* Collect vitals → pick patient, then vitals form + move-to */}
-      <PatientPicker
-        open={collectOpen}
-        onOpenChange={setCollectOpen}
-        onSelect={startCollectVitals}
-      />
-
-      <RecordVitalsModal
-        open={vitalsFor !== null}
-        onClose={() => setVitalsFor(null)}
-        patientId={vitalsFor?.patientId}
-        queueEntryId={vitalsFor?.queueEntryId}
-        showMoveTo
-      />
-
       {/* Action Menu Modal */}
       <Modal
         visible={actionEntry !== null && !moveOpen}
@@ -195,27 +154,6 @@ export default function TriageScreen() {
                 Actions
               </Text>
             </View>
-            <RNPressable
-              onPress={() => {
-                if (actionEntry) {
-                  setVitalsFor({
-                    patientId: actionEntry.patientId,
-                    queueEntryId: actionEntry.id,
-                  });
-                }
-                setActionEntry(null);
-              }}
-              className="flex-row items-center gap-3 border-b border-border px-4 py-3 active:bg-accent"
-            >
-              <IconSymbol
-                name="heart.text.square"
-                size={17}
-                color={primaryColor}
-              />
-              <Text className="text-sm font-medium text-foreground">
-                Record vitals
-              </Text>
-            </RNPressable>
             <RNPressable
               onPress={() => {
                 setMoveOpen(true);
