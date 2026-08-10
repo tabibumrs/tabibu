@@ -24,6 +24,7 @@
     "@rn-primitives/hover-card": "^1.5.2",
     "@rn-primitives/popover": "^1.5.2",
     "@rn-primitives/portal": "^1.4.0",
+    "@rn-primitives/progress": "^1.5.2",
     "@rn-primitives/radio-group": "^1.5.2",
     "@rn-primitives/tooltip": "^1.4.0",
     "@shopify/flash-list": "2.0.2",

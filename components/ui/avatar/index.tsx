@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Image } from "expo-image";
+import { Image, type ImageContentFit } from "expo-image";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
 
@@ -14,6 +14,15 @@ export interface AvatarProps {
    * image if the URL 404s or the network fails, `onError` just keeps the
    * fallback showing. Unset skips loading entirely, fallback shows immediately. */
   photoUrl?: string;
+  /** @default 999 — a radius past half of `size` visually clamps to a full
+   * circle on both RN and web, so 999 always reads as "fully round"
+   * without computing `size / 2` by hand. Pass a smaller value (e.g. for
+   * an iOS-style squircle avatar) to square off the corners instead. */
+  borderRadius?: number;
+  /** @default "cover" — real photos should keep their aspect ratio by
+   * default; only opt into "fill" for a designed square asset where
+   * stretching is actually desired. */
+  contentFit?: ImageContentFit;
 }
 
 /** Initials avatar on a muted circle (design.md §7), swapping to `photoUrl`
@@ -24,6 +33,8 @@ export function Avatar({
   size = 40,
   className,
   photoUrl,
+  borderRadius = 999,
+  contentFit = "cover",
 }: AvatarProps) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,10 +52,10 @@ export function Avatar({
   return (
     <View
       className={cn(
-        "items-center justify-center overflow-hidden rounded-full bg-muted",
+        "items-center justify-center overflow-hidden bg-muted",
         className,
       )}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
+      style={{ width: size, height: size, borderRadius, borderCurve: "continuous" }}
     >
       {!showImage || !loaded ? (
         <Text
@@ -58,7 +69,7 @@ export function Avatar({
         <Image
           source={{ uri: photoUrl }}
           style={StyleSheet.absoluteFillObject}
-          contentFit="cover"
+          contentFit={contentFit}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
         />

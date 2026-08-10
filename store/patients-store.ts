@@ -205,6 +205,7 @@ function handlePatientsUpdate(set: SetPatientsState) {
       {
         description: name,
         duration: 15000,
+        image: { url: patient.person.photo_url, name },
         action: {
           label: "View",
           onClick: () =>

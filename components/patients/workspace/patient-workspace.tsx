@@ -14,6 +14,8 @@ import {
   type ActionButtonFloatBounds,
   type ActionButtonItem,
 } from "@/components/ui/action-button";
+// TEMP: toast testing — remove this import once the toast overhaul is verified.
+import { useToastExampleActions } from "@/components/examples/toast-examples";
 
 // Distance the floating rail keeps from the screen edges when dragged.
 const RAIL_MARGIN = 10;
@@ -87,6 +89,9 @@ export function PatientWorkspace({ items = [] }: PatientWorkspaceProps) {
   const railPosition = useUIStore((s) => s.railPosition);
   const setRailPosition = useUIStore((s) => s.setRailPosition);
 
+  // TEMP: toast testing — remove this line + the spread below once verified.
+  const toastExampleItems = useToastExampleActions();
+
   return (
     <ActionButton
       float
@@ -95,7 +100,7 @@ export function PatientWorkspace({ items = [] }: PatientWorkspaceProps) {
       onPositionChange={(side, topFraction) =>
         setRailPosition({ side, topFraction })
       }
-      items={items}
+      items={[...items, ...toastExampleItems]}
       side="up"
     />
   );

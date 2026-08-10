@@ -103,6 +103,14 @@ export default function RootLayout() {
     }
   }, [hasHydrated, isAuthenticated, activeProfileId]);
 
+  // Re-checks the connection whenever the app returns to the foreground —
+  // see useAppActive's own doc comment (a backgrounded app's socket is
+  // often silently dropped with no close event ever firing). Guarded on
+  // isAuthenticated/activeProfileId here too: checkConnection() ultimately
+  // calls buildRealtimeUrl(), which throws if there's no active profile.
+  // Deps declare what this callback actually reads, matching useEffect's
+  // own convention (useAppActive always calls the latest closure via a ref
+  // regardless, but this keeps the dependency explicit rather than implicit).
   useAppActive(() => {
     if (isAuthenticated && activeProfileId) {
       useNotificationsStore.getState().checkConnection();

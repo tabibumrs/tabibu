@@ -102,6 +102,11 @@ const MAPPING = {
   "chart.bar.fill": "bar-chart",
   "exclamationmark.triangle.fill": "warning",
   "hand.raised.fill": "privacy-tip",
+  // Toast variant icons
+  "checkmark.circle.fill": "check-circle",
+  "info.circle.fill": "info",
+  "pause.fill": "pause",
+  "play.fill": "play-arrow",
 } as IconMapping;
 
 /**
