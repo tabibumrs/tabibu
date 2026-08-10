@@ -165,9 +165,18 @@ interface SummaryTabProps {
    * "Refresh" action fans out to whichever tab is currently active — same
    * pattern as patients/index.tsx's own registerRefresh. */
   onRegisterRefresh?: (tabId: string, refresh: () => Promise<void>) => void;
+  /** Fired with the fresh Patient a successful save returns — [id].tsx owns
+   * `patient` (this tab only receives it as a prop), so a save here would
+   * otherwise leave that screen showing stale values until a manual
+   * refetch. */
+  onPatientChange?: (patient: Patient) => void;
 }
 
-export function SummaryTab({ patient, onRegisterRefresh }: SummaryTabProps) {
+export function SummaryTab({
+  patient,
+  onRegisterRefresh,
+  onPatientChange,
+}: SummaryTabProps) {
   const updatePatient = usePatientsStore((s) => s.updatePatient);
   const fetchVisits = useVisitsStore((s) => s.fetchVisits);
   const fetchEncounters = useVisitsStore((s) => s.fetchEncounters);
@@ -286,7 +295,10 @@ export function SummaryTab({ patient, onRegisterRefresh }: SummaryTabProps) {
     setSavingDemographics(true);
     const res = await updatePatient(patient.id, stripBlank(changed));
     setSavingDemographics(false);
-    if (res.ok) setDemographicsSaved(nextBody);
+    if (res.ok) {
+      setDemographicsSaved(nextBody);
+      onPatientChange?.(res.data);
+    }
   }
 
   async function saveContact(updated: ContactView) {
@@ -295,7 +307,10 @@ export function SummaryTab({ patient, onRegisterRefresh }: SummaryTabProps) {
     setSavingContact(true);
     const res = await updatePatient(patient.id, stripBlank(changed));
     setSavingContact(false);
-    if (res.ok) setContactSaved(updated);
+    if (res.ok) {
+      setContactSaved(updated);
+      onPatientChange?.(res.data);
+    }
   }
 
   return (

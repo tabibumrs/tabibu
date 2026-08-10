@@ -266,3 +266,14 @@ export const MODULE_IDS = Object.keys(MODULE_REGISTRY) as ScreenModule[];
 export function isScreenModule(value: string): value is ScreenModule {
   return value in MODULE_REGISTRY;
 }
+
+/** Derives the active top-level module/tab from a pathname — "index" for
+ * the dashboard root, otherwise the first path segment (e.g. "/patients/123"
+ * → "patients"). Not narrowed to ScreenModule since a pathname can point at
+ * a non-module route too (e.g. "/new-form", "/settings"). Shared by
+ * useModuleNav (nav highlighting) and store/route-store.ts (a plain global
+ * outside React that stores can't call usePathname() from directly). */
+export function activeModuleFromPathname(pathname: string): string {
+  if (pathname === "/" || pathname === "/index") return "index";
+  return pathname.split("/")[1] ?? "index";
+}

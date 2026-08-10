@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { View } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Alert } from "@/components/ui/alert";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import {
@@ -31,6 +31,7 @@ import { usePatientsStore } from "@/store/patients-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { useVisitsStore } from "@/store/visits-store";
 import { useUIStore } from "@/store/ui-store";
+import { subscribeToUpdates } from "@/store/notifications-store";
 import type { Patient } from "@/types/patients";
 import type { Visit } from "@/types/visits";
 import type { ListOptions } from "@/types/api";
@@ -94,6 +95,35 @@ export default function PatientDetailScreen() {
     });
   }, [id, getPatient]);
 
+  // Live-syncs this one patient if it changes elsewhere (another session, or
+  // — once wired server-side — an edit that only touched the linked Person
+  // row) — complements the direct setPatient() SummaryTab's own save calls
+  // (that path is immediate/guaranteed; this one covers changes this screen
+  // didn't itself trigger). Reuses the same "patients" pub/sub
+  // store/patients-store.ts's own realtime handler already taps — additive,
+  // not competing. Unlike that store's app-lifetime subscription, this is a
+  // component and must unsubscribe on unmount/id change.
+  useEffect(() => {
+    if (!id) return;
+    return subscribeToUpdates("patients", (update) => {
+      if (!update.data) return;
+      const updated = update.data as Patient;
+      if (updated.id !== id) return;
+
+      if (update.action === "voided") {
+        toast("Patient deleted", {
+          description: "This patient record was deleted.",
+          duration: 8000,
+        });
+        router.back();
+        return;
+      }
+      if (update.action === "created" || update.action === "updated") {
+        setPatient(updated);
+      }
+    });
+  }, [id]);
+
   if (notFound) {
     return (
       <ScreenLayout config={NOT_FOUND_CONFIG}>
@@ -111,6 +141,7 @@ export default function PatientDetailScreen() {
   return (
     <PatientDetailContent
       patient={patient}
+      onPatientChange={setPatient}
       fallbackName={fallbackName}
       md={md}
     />
@@ -133,10 +164,12 @@ export default function PatientDetailScreen() {
  */
 function PatientDetailContent({
   patient,
+  onPatientChange,
   fallbackName,
   md,
 }: {
   patient: Patient | null;
+  onPatientChange: (patient: Patient) => void;
   fallbackName: string;
   md: boolean;
 }) {
@@ -392,7 +425,11 @@ function PatientDetailContent({
         <ScreenTabs.Tab name="summary">
           <RequireData data={patient}>
             {(p) => (
-              <SummaryTab patient={p} onRegisterRefresh={registerRefresh} />
+              <SummaryTab
+                patient={p}
+                onRegisterRefresh={registerRefresh}
+                onPatientChange={onPatientChange}
+              />
             )}
           </RequireData>
         </ScreenTabs.Tab>

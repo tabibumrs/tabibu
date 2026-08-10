@@ -297,7 +297,7 @@ export function DataRow<T extends object = Record<string, unknown>>({
   const actionsList = useMemo(() => actions ?? [], [actions]);
   const actionsUsedWidth =
     md && actionsList.length > 0
-      ? fitPrimaryActions(actionsList, remainingWidth).usedWidth
+      ? fitPrimaryActions(actionsList, remainingWidth, data).usedWidth
       : 0;
   const fieldsAvailableWidth = !md
     ? 0

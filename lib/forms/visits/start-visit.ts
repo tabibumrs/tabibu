@@ -26,7 +26,10 @@ async function resolveFields(): Promise<FieldConfig[]> {
       placeholder: "Outpatient (default)",
       half: true,
       defaultMatch: "outpatient",
-      options: visitTypes.map((vt) => ({ label: vt.name, value: String(vt.id) })),
+      options: visitTypes.map((vt) => ({
+        label: vt.name,
+        value: String(vt.id),
+      })),
     },
     {
       key: "department_id",
@@ -51,12 +54,15 @@ const startVisitForm = singleStepForm<StartVisitValues>({
   id: "visits.start-visit",
   version: 1,
   label: "Start Visit",
-  presentation: "sheet",
+  presentation: "screen", // use screen for now before we improve the sheet as you will notice selects not rendering properly in the sheet
   resolveFields,
   submit: async (values, context) => {
     const patientId = context.patientId;
     if (!patientId) {
-      return { ok: false, error: "Patient record not found — go back and try again." };
+      return {
+        ok: false,
+        error: "Patient record not found — go back and try again.",
+      };
     }
     const body = stripBlank({
       patient_id: patientId,
@@ -66,7 +72,10 @@ const startVisitForm = singleStepForm<StartVisitValues>({
     }) as CreateVisitRequest;
     const res = await useVisitsStore.getState().createVisit(body);
     if (!res.ok) {
-      toast.error("Couldn't start the visit", { description: res.error, duration: 8000 });
+      toast.error("Couldn't start the visit", {
+        description: res.error,
+        duration: 8000,
+      });
       return { ok: false, error: res.error };
     }
     return { ok: true, data: res.data };

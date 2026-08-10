@@ -36,10 +36,14 @@ const ACTION_VARIANT_ROW_CLASS: Record<DataActionVariant, string> = {
  * reuse DataActions below too.
  */
 export interface DataAction<T> {
-  label: string;
+  /** Static, or a function of the row's own data (e.g. "Start visit" vs
+   * "End active visit" depending on that row's current state) — resolved
+   * per-row at render time via resolveLabel below. */
+  label: string | ((data: T) => string);
   /** SF Symbol name — only rendered inside the ellipsis menu; a primary
-   * action rendered inline is text-only (see DataActions' own doc comment). */
-  icon: string;
+   * action rendered inline is text-only (see DataActions' own doc comment).
+   * Same static-or-per-row-function shape as `label`. */
+  icon: string | ((data: T) => string);
   onPress: (data: T) => void;
   /**
    * Eligible for inline visible rendering as a text link (e.g. "Resume
@@ -59,8 +63,10 @@ export interface DataAction<T> {
    * DataRowFieldConfig.hidden, e.g. an action gated behind a permission
    * the caller checks before building the actions array. */
   hidden?: boolean;
-  /** @default "default" */
-  variant?: DataActionVariant;
+  /** Static, or a function of the row's own data (e.g. a "delete" action
+   * turning destructive only for a locked record) — same
+   * static-or-per-row-function shape as `label`/`icon`. @default "default" */
+  variant?: DataActionVariant | ((data: T) => DataActionVariant);
 }
 
 const ACTION_GAP = 12;
@@ -70,6 +76,26 @@ const ACTION_GAP = 12;
 const CHAR_WIDTH = 7;
 const ACTION_PADDING = 16;
 const ELLIPSIS_WIDTH = 36;
+
+/** Resolves a DataAction's label/icon for a given row — both can be a
+ * static value or a function of that row's own data (see DataAction's own
+ * doc comment). */
+export function resolveLabel<T>(action: DataAction<T>, data: T): string {
+  return typeof action.label === "function" ? action.label(data) : action.label;
+}
+export function resolveIcon<T>(action: DataAction<T>, data: T): string {
+  return typeof action.icon === "function" ? action.icon(data) : action.icon;
+}
+export function resolveVariant<T>(
+  action: DataAction<T>,
+  data: T,
+): DataActionVariant {
+  return (
+    (typeof action.variant === "function"
+      ? action.variant(data)
+      : action.variant) ?? "default"
+  );
+}
 
 function estimateActionWidth(label: string): number {
   return label.length * CHAR_WIDTH + ACTION_PADDING;
@@ -95,6 +121,7 @@ export interface FitActionsResult<T> {
 export function fitPrimaryActions<T>(
   actions: DataAction<T>[],
   maxWidth: number | undefined,
+  data: T,
 ): FitActionsResult<T> {
   const visible = actions.filter((a) => !a.hidden);
   const primary = visible
@@ -106,7 +133,7 @@ export function fitPrimaryActions<T>(
   const fitted: DataAction<T>[] = [];
   const overflowPrimary: DataAction<T>[] = [];
   for (const a of primary) {
-    const w = estimateActionWidth(a.label);
+    const w = estimateActionWidth(resolveLabel(a, data));
     const next = used + (fitted.length > 0 ? ACTION_GAP : 0) + w;
     if (maxWidth == null || next <= maxWidth) {
       fitted.push(a);
@@ -185,7 +212,7 @@ export function DataActions<T>({
     );
   }
 
-  const { fitted, overflow } = fitPrimaryActions(visible, maxWidth);
+  const { fitted, overflow } = fitPrimaryActions(visible, maxWidth, data);
   if (fitted.length === 0 && overflow.length === 0) return null;
 
   return (
@@ -198,14 +225,14 @@ export function DataActions<T>({
           key={i}
           onPress={a.disabled ? undefined : () => a.onPress(data)}
           accessibilityRole="button"
-          accessibilityLabel={a.label}
+          accessibilityLabel={resolveLabel(a, data)}
           className={cn(
             "text-sm font-medium",
-            ACTION_VARIANT_LINK_CLASS[a.variant ?? "default"],
+            ACTION_VARIANT_LINK_CLASS[resolveVariant(a, data)],
             a.disabled && "opacity-50",
           )}
         >
-          {a.label}
+          {resolveLabel(a, data)}
         </Text>
       ))}
       {overflow.length > 0 ? (
@@ -252,18 +279,18 @@ function EllipsisMenu<T>({
             )}
           >
             <IconSymbol
-              name={a.icon as any}
+              name={resolveIcon(a, data) as any}
               size={17}
-              color={variantColor[a.variant ?? "default"]}
+              color={variantColor[resolveVariant(a, data)]}
             />
             <Text
               className={cn(
                 "flex-1 text-[15px]",
-                ACTION_VARIANT_ROW_CLASS[a.variant ?? "default"],
+                ACTION_VARIANT_ROW_CLASS[resolveVariant(a, data)],
               )}
               numberOfLines={1}
             >
-              {a.label}
+              {resolveLabel(a, data)}
             </Text>
           </PopoverClose>
         ))}

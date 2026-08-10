@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "expo-router";
 import {
   MODULE_REGISTRY,
   MODULE_IDS,
+  activeModuleFromPathname,
   type ScreenModule,
 } from "@/lib/modules";
 import { MODULE_SUBJECT } from "@/lib/ability";
@@ -28,10 +29,10 @@ export function useModuleNav() {
   const starred = useUIStore((st) => st.starred);
   const toggleStar = useUIStore((st) => st.toggleStar);
 
-  const activeTab = useMemo(() => {
-    if (pathname === "/" || pathname === "/index") return "index";
-    return pathname.split("/")[1] ?? "index";
-  }, [pathname]);
+  const activeTab = useMemo(
+    () => activeModuleFromPathname(pathname),
+    [pathname],
+  );
 
   // Modules this user is allowed to view (CASL), in registry order.
   const accessible = useMemo(

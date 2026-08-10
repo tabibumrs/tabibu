@@ -11,9 +11,12 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useSyncActiveModule } from "@/hooks/use-sync-active-module";
+import { useAppActive } from "@/hooks/use-app-active";
 import { useSessionStore } from "@/store/session-store";
 import { useUIStore } from "@/store/ui-store";
 import { useReferenceStore } from "@/store/reference-store";
+import { useNotificationsStore } from "@/store/notifications-store";
 import { ACCENT_VARS } from "@/lib/theme";
 import { PortalHost } from "@rn-primitives/portal";
 import { Toaster } from "@/components/ui/toast";
@@ -42,6 +45,7 @@ try {
 } catch {}
 
 export default function RootLayout() {
+  useSyncActiveModule();
   const deviceScheme = useColorScheme();
   const prefScheme = useUIStore((s) => s.colorSchemePreference);
   const accentTheme = useUIStore((s) => s.accentTheme);
@@ -85,6 +89,25 @@ export default function RootLayout() {
       void useReferenceStore.getState().fetchAll();
     }
   }, [hasHydrated, isAuthenticated, activeProfileId]);
+
+  // Opens the realtime WebSocket connection once a profile is actually
+  // signed in — same hasHydrated/isAuthenticated/activeProfileId gating as
+  // the reference-store preload above, for the same reason (activeToken
+  // must be guaranteed restored before buildRealtimeUrl() reads it).
+  // Disconnects on sign-out/profile-switch so a stale profile's socket
+  // doesn't linger; connect() is itself a no-op if already connected.
+  useEffect(() => {
+    if (hasHydrated && isAuthenticated && activeProfileId) {
+      useNotificationsStore.getState().connect();
+      return () => useNotificationsStore.getState().disconnect();
+    }
+  }, [hasHydrated, isAuthenticated, activeProfileId]);
+
+  useAppActive(() => {
+    if (isAuthenticated && activeProfileId) {
+      useNotificationsStore.getState().checkConnection();
+    }
+  }, [isAuthenticated, activeProfileId]);
 
   if (!hasHydrated) {
     return null;

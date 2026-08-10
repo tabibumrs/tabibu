@@ -19,11 +19,16 @@ import {
   DataAction,
 } from "@/components/ui/data";
 import { forms } from "@/lib/forms/runtime";
-import { usePatientsStore } from "@/store/patients-store";
+import { usePatientsStore, EMPTY_PATIENTS } from "@/store/patients-store";
 import { useReferenceStore } from "@/store/reference-store";
+import { useVisitsStore } from "@/store/visits-store";
+import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toast";
 import type { Patient } from "@/types/patients";
+import type { Visit } from "@/types/visits";
 import type { ListOptions } from "@/types/api";
 import type { QueryParams } from "@/lib/api/http-client";
+import { coreParamsKey } from "@/lib/api/utils";
 import { ageFromBirthdate, listName } from "@/lib/format";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 
@@ -316,21 +321,33 @@ function Patients({
   const fetchPatients = usePatientsStore((s) => s.fetchPatients);
   const { md } = useBreakpoint();
 
-  const isUnfiltered = Object.keys(appliedFilters).length === 0;
+  // Every tab (unfiltered or filtered) reads its own slot of
+  // store/patients-store.ts's keyed `lists` cache, keyed by this tab's own
+  // filter identity — collapsing page/per_page/sort/include variations
+  // into the same slot (see coreParamsKey's own doc comment). This makes
+  // every tab realtime-live via the store's "patients.updates" handler,
+  // not just the unfiltered one, and lets switching back to a
+  // already-fetched tab render instantly from cache.
+  const listKey = coreParamsKey(appliedFilters);
+  const entry = usePatientsStore((s) => s.lists[listKey]);
+  const patients = entry?.data ?? EMPTY_PATIENTS;
+  const listOptions = entry?.options ?? null;
 
-  // Opportunistic seed, "all-patients" only: if the global store already
-  // has data from an earlier unfiltered fetch this session, show it
-  // immediately instead of a loading flash, while still refetching below
-  // to confirm it's current. A visit-type tab's own baseline is never
-  // what's sitting in the global store, so it always starts empty.
-  const [patients, setPatients] = useState<Patient[]>(() =>
-    isUnfiltered ? usePatientsStore.getState().patients : [],
+  // Opportunistic seed: if this tab's own key already has data cached from
+  // earlier this session, skip the loading flash and show it immediately
+  // (the reactive read above already renders it) while still refetching
+  // below to confirm it's current.
+  const [loading, setLoading] = useState(
+    () => !usePatientsStore.getState().lists[listKey],
   );
-  const [listOptions, setLocalListOptions] = useState<ListOptions | null>(() =>
-    isUnfiltered ? usePatientsStore.getState().listOptions : null,
-  );
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Bulk-resolved via ?include=active_visit (pkg/listquery's generic
+  // include mechanism) — one query for the whole page, not one per row.
+  // Page-scoped and independent of the isUnfiltered/store split above:
+  // included data is inherently per-fetch, never written into the shared
+  // patients store.
+  const [activeVisits, setActiveVisits] = useState<Record<string, Visit>>({});
 
   // `showLoading` defaults on so every direct caller (mount, DataFooter's
   // onPageChange/onPerPageChange) gets skeleton-swap feedback — pull-to
@@ -339,12 +356,23 @@ function Patients({
   // underneath it.
   async function load(page = 1, per_page = PER_PAGE, showLoading = true) {
     if (showLoading) setLoading(true);
-    return await fetchPatients({ ...appliedFilters, page, per_page })
+    return await fetchPatients({
+      ...appliedFilters,
+      page,
+      per_page,
+      include: "active_visit",
+    })
       .then((res) => {
         if (res.ok) {
-          setPatients(res.data.data);
-          setLocalListOptions(res.data.options);
+          // fetchPatients already wrote this tab's own lists[listKey] entry
+          // into the shared store (read reactively above) — no local copy
+          // needed for any tab.
           onListOptions(res.data.options);
+          setActiveVisits(
+            (res.data.included?.active_visit as
+              | Record<string, Visit>
+              | undefined) ?? {},
+          );
         }
       })
       .finally(() => {
@@ -390,14 +418,43 @@ function Patients({
 
   const deletePatient = (id: string) => {};
   const restrictResource = (id: string) => {};
-  const startVisit = (id: string) => {};
+  const updateVisit = useVisitsStore((s) => s.updateVisit);
 
   const Actions: DataAction<PatientRowData>[] = [
     {
-      label: "Start visit",
-      icon: "play.circle",
-      onPress: (patient) => startVisit(patient.id),
+      label: (data) => (activeVisits[data.id] ? "End visit" : "Start visit"),
+      icon: (data) => (activeVisits[data.id] ? "xmark.circle" : "play.circle"),
+      onPress: (data) => {
+        const visit = activeVisits[data.id];
+        if (!visit) {
+          forms.open("visits.start-visit", { patientId: data.id });
+          return;
+        }
+        Alert.alert(
+          "End this visit?",
+          "This closes the patient's active visit.",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "End Visit",
+              style: "destructive",
+              onPress: async () => {
+                const res = await updateVisit(visit.id, { status: "closed" });
+                if (!res.ok) {
+                  toast.error("Couldn't end the visit", {
+                    description: res.error,
+                    duration: 8000,
+                  });
+                  return;
+                }
+                handleRefresh();
+              },
+            },
+          ],
+        );
+      },
       primary: true,
+      variant: (data) => (activeVisits[data.id] ? "destructive" : "default"),
     },
     {
       label: "Restrict access",

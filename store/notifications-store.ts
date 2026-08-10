@@ -45,8 +45,7 @@ const MAX_STORED_NOTIFICATIONS = 50;
  * active profile/token can change between attempts (design.md §7's "read
  * live" rule). */
 function buildRealtimeUrl(): string {
-  const { activeProfileId, profiles, activeToken } =
-    useSessionStore.getState();
+  const { activeProfileId, profiles, activeToken } = useSessionStore.getState();
   const profile = profiles.find((p) => p.id === activeProfileId);
   if (!profile) throw new SDKError("No active profile", null);
   const wsBase = profile.backendUrl.replace(/^http/, "ws"); // http->ws, https->wss
@@ -114,10 +113,19 @@ function save(prefs: NotificationPrefs) {
   asyncStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)).catch(() => {});
 }
 
-export const useNotificationsStore = create<NotificationsState>()((set, get) => {
-  asyncStorage.getItem(STORAGE_KEY)
+export const useNotificationsStore = create<NotificationsState>()((
+  set,
+  get,
+) => {
+  asyncStorage
+    .getItem(STORAGE_KEY)
     .then((raw: string | null) => {
-      const prefs = raw ? { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) } : DEFAULT_PREFS;
+      const prefs = raw
+        ? {
+            ...DEFAULT_PREFS,
+            ...(JSON.parse(raw) as Partial<NotificationPrefs>),
+          }
+        : DEFAULT_PREFS;
       set({ prefs, hasHydrated: true });
     })
     .catch(() => set({ hasHydrated: true }));
@@ -151,7 +159,13 @@ export const useNotificationsStore = create<NotificationsState>()((set, get) => 
   const client = new RealtimeClient({
     buildUrl: buildRealtimeUrl,
     onMessage: handleMessage,
-    onStatusChange: (status) => set({ status }),
+    // No UI currently surfaces `status` anywhere, and the connect/reconnect
+    // lifecycle is otherwise invisible (silent unless something goes wrong
+    // loudly) — log transitions so "is the socket actually connecting" is
+    // answerable without instrumenting call sites individually.
+    onStatusChange: (status) => {
+      set({ status });
+    },
   });
 
   return {

@@ -27,15 +27,32 @@ export interface FilterOption {
   enum_name?: string;
 }
 
+/** Declares one bulk-resolvable "?include=" a list endpoint supports —
+ * mirrors FilterOption/SortOption's own discovery role, just for the
+ * optional per-row extra data described in ListResponse.included below. */
+export interface IncludeOption {
+  name: string;
+  label: string;
+}
+
 export interface ListOptions {
   meta: ListMeta;
   sort_fields?: SortOption[];
   filters?: FilterOption[];
+  includes?: IncludeOption[];
 }
+
+/** Bulk-resolved "?include=" data, present only when requested — keyed by
+ * include name, then by record id (e.g. `included.active_visit[patientId]`).
+ * Deliberately untyped values (`unknown`) since the shape varies per
+ * include name; a caller narrows/casts at the point of use. Never merged
+ * into `data` itself. */
+export type Included = Record<string, Record<string, unknown>>;
 
 export interface ListResponse<T> {
   data: T[];
   options: ListOptions;
+  included?: Included;
 }
 
 /**
