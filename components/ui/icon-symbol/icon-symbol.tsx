@@ -4,12 +4,18 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { SymbolWeight, SymbolViewProps } from "expo-symbols";
 import { ComponentProps } from "react";
 import { OpaqueColorValue, type StyleProp, type TextStyle } from "react-native";
+import Animated from "react-native-reanimated";
+import { useSpinAnimation } from "@/components/ui/animate";
+import { parseIconName } from "./parse-name";
 
 type IconMapping = Record<
   SymbolViewProps["name"],
   ComponentProps<typeof MaterialIcons>["name"]
 >;
-type IconSymbolName = keyof typeof MAPPING;
+type BaseIconSymbolName = keyof typeof MAPPING;
+// Any base name, optionally prefixed with a recognized animation verb — see
+// parse-name.ts's own doc comment.
+type IconSymbolName = BaseIconSymbolName | `spin.${BaseIconSymbolName}`;
 
 /**
  * Add your SF Symbols to Material Icons mappings here.
@@ -57,6 +63,7 @@ const MAPPING = {
   "phone.fill": "call",
   pencil: "edit",
   "doc.text": "description",
+  "doc.text.fill": "description",
   // Chart workspace
   cart: "shopping-cart",
   "cart.fill": "shopping-cart",
@@ -69,6 +76,7 @@ const MAPPING = {
   "xmark.circle": "cancel",
   "xmark.circle.fill": "cancel",
   "arrow.right.circle": "arrow-forward-ios",
+  "arrow.clockwise": "refresh",
   checkmark: "check",
   // Drag handle
   "arrow.up.and.down.and.arrow.left.and.right": "open-with",
@@ -100,6 +108,14 @@ const MAPPING = {
  * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.
  * This ensures a consistent look across platforms, and optimal resource usage.
  * Icon `name`s are based on SF Symbols and require manual mapping to Material Icons.
+ *
+ * `name` alone drives animation — no separate trigger prop. Passing
+ * "spin.arrow.clockwise" spins immediately and indefinitely; the caller
+ * stops it by swapping the name back to the plain "arrow.clockwise" on its
+ * next render (e.g. once a promise it kicked off settles). See
+ * parse-name.ts and useSpinAnimation's own doc comments — this keeps every
+ * consumer (ScreenActionsRow included) unaware of animation state; they
+ * just pass whatever name string is currently appropriate.
  */
 export function IconSymbol({
   name,
@@ -113,12 +129,24 @@ export function IconSymbol({
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  return (
+  const { verb, base } = parseIconName<BaseIconSymbolName>(name);
+  const spinStyle = useSpinAnimation(verb === "spin");
+
+  const icon = (
     <MaterialIcons
       color={color}
       size={size}
-      name={MAPPING[name]}
+      name={MAPPING[base]}
       style={style}
     />
   );
+
+  if (verb === "spin") {
+    return (
+      <Animated.View style={[{ width: size, height: size }, spinStyle]}>
+        {icon}
+      </Animated.View>
+    );
+  }
+  return icon;
 }

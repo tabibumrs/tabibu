@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
-import { View, Text, Alert } from "react-native";
+import { View, Text } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { Alert } from "@/components/ui/alert";
 import {
   ScreenLayout,
   useScreenLayout,

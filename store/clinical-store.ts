@@ -1,12 +1,9 @@
 /**
  * Clinical store — observations/vitals, real. GET /vitals
  * (`lib/api/clinical.ts`), mirroring `store/patients-store.ts`'s
- * `fetchPatients`/`listPatients` pattern. There is no vitals *write* action
- * here — the real endpoint (`POST /encounters/:id/vitals`) needs an
- * `encounter_id` nothing in the current patient/queue flow resolves, plus a
- * concept-driven body (`GET /concepts/sets/.../members`) — real recording
- * (and visit notes, another still-unwired write) are wired later, as their
- * own pass.
+ * `fetchPatients`/`listPatients` pattern. `recordVitals` is the write
+ * counterpart (`POST /encounters/:id/vitals`) — visit notes (another
+ * still-unwired write) remain deferred, as their own pass.
  */
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
@@ -14,7 +11,7 @@ import { useSessionStore } from "@/store/session-store";
 import { SDKError, type QueryParams } from "@/lib/api/http-client";
 import * as clinicalApi from "@/lib/api/clinical";
 import type { ListOptions, ListResponse } from "@/types/api";
-import type { VitalsEntry } from "@/types/clinical";
+import type { RecordVitalsRequest, VitalsEntry, VitalsResult } from "@/types/clinical";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -44,6 +41,13 @@ interface ClinicalState {
   fetchVitals: (
     params?: QueryParams,
   ) => Promise<Result<ListResponse<VitalsEntry>>>;
+  /** POST /encounters/:id/vitals — records one vitals-taking event. Doesn't
+   * write into `entries`/`vitalsOptions` itself; the caller (Vitals tab)
+   * re-fetches via `fetchVitals` to pick up the new reading. */
+  recordVitals: (
+    encounterId: number,
+    body: RecordVitalsRequest,
+  ) => Promise<Result<VitalsResult>>;
 }
 
 export const useClinicalStore = create<ClinicalState>((set) => ({
@@ -61,6 +65,15 @@ export const useClinicalStore = create<ClinicalState>((set) => ({
       // would never be true and this would never write.
       set({ entries: page.data, vitalsOptions: page.options });
       return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  recordVitals: async (encounterId, body) => {
+    try {
+      const result = await clinicalApi.recordVitals(getClient(), encounterId, body);
+      return { ok: true, data: result };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
     }

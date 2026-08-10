@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
 import {
@@ -18,6 +18,7 @@ import {
   type DataRowConfig,
   DataAction,
 } from "@/components/ui/data";
+import { forms } from "@/lib/forms/runtime";
 import { usePatientsStore } from "@/store/patients-store";
 import { useReferenceStore } from "@/store/reference-store";
 import type { Patient } from "@/types/patients";
@@ -53,7 +54,7 @@ export default function PatientsScreen() {
   // from the filter's own "string"/"int" type.
   const filterOverrides = useMemo(
     () => ({
-      query: { hidden: true },
+      query: { hidden: false },
       identifier_type: {
         type: "select" as const,
         order: 1,
@@ -113,16 +114,54 @@ export default function PatientsScreen() {
     return map;
   }, [sharedFilters, filterOverrides, activeVisitTypes]);
 
+  // Each mounted Patients() instance registers its own `handleRefresh` here
+  // (see registerRefresh below) — the tab view mounts every tab's body
+  // eagerly (not just the active one, per tabElements' own comment), so
+  // "Refresh" presses every registered tab's own refresh rather than
+  // needing to know which one is currently active from outside the
+  // ScreenLayout provider (config is built above that provider's scope).
+  // Promise-returning (not just void) is what lets this screen know when to
+  // stop the icon spinning below — see refreshIcon's own comment.
+  const refreshFns = useRef<Record<string, () => Promise<void>>>({});
+  const registerRefresh = useCallback(
+    (tabId: string, fn: () => Promise<void>) => {
+      refreshFns.current[tabId] = fn;
+    },
+    [],
+  );
+
+  // ScreenActionsRow/IconSlot own no animation state themselves — they just
+  // render whatever icon name this screen hands them. Swapping the name to
+  // "spin.arrow.clockwise" while the refresh is in flight (and back once it
+  // settles) is what makes IconSymbol spin it, entirely on its own — see
+  // IconSymbol's own doc comment.
+  const [refreshIcon, setRefreshIcon] = useState<
+    "arrow.clockwise" | "spin.arrow.clockwise"
+  >("arrow.clockwise");
+
   const config = useMemo<ScreenLayoutConfig>(
     () => ({
       module: "patients",
       title: "Patients",
       subtitle: "Manage patient records",
+      maxVisibleActions: 3,
       actions: [
+        {
+          label: "Refresh",
+          icon: refreshIcon,
+          onPress: (activeTab) => {
+            const fn = activeTab ? refreshFns.current[activeTab] : undefined;
+            const toRun = fn ? [fn] : Object.values(refreshFns.current);
+            setRefreshIcon("spin.arrow.clockwise");
+            Promise.all(toRun.map((f) => f())).finally(() =>
+              setRefreshIcon("arrow.clockwise"),
+            );
+          },
+        },
         {
           label: "New Patient",
           icon: "person.badge.plus",
-          onPress: () => router.push("/patients/register"),
+          onPress: () => forms.open("patients.register"),
         },
       ],
       tabs: [
@@ -135,7 +174,7 @@ export default function PatientsScreen() {
       ],
       filters: filtersByTab,
     }),
-    [activeVisitTypes, filtersByTab],
+    [activeVisitTypes, filtersByTab, refreshIcon],
   );
 
   // Memoized (keyed only on activeVisitTypes, not on config/listOptions) so
@@ -152,7 +191,11 @@ export default function PatientsScreen() {
   const tabElements = useMemo(
     () => [
       <ScreenTabs.Tab key="all-patients" name="all-patients">
-        <Patients tabId="all-patients" onListOptions={setListOptions} />
+        <Patients
+          tabId="all-patients"
+          onListOptions={setListOptions}
+          onRegisterRefresh={registerRefresh}
+        />
       </ScreenTabs.Tab>,
       ...activeVisitTypes.map((vt) => (
         <ScreenTabs.Tab key={vt.id} name={`visit-type-${vt.id}`}>
@@ -160,11 +203,14 @@ export default function PatientsScreen() {
             tabId={`visit-type-${vt.id}`}
             presetParams={{ visit_type_id: vt.id }}
             onListOptions={setListOptions}
+            onRegisterRefresh={registerRefresh}
           />
         </ScreenTabs.Tab>
       )),
     ],
-    [activeVisitTypes],
+    // registerRefresh is a stable useCallback ([] deps) — safe to omit,
+    // same treatment as setListOptions (a useState setter) below.
+    [activeVisitTypes, registerRefresh],
   );
 
   return <ScreenLayoutTabs config={config}>{tabElements}</ScreenLayoutTabs>;
@@ -230,6 +276,10 @@ const patientRowConfig: DataRowConfig<PatientRowData> = {
   allergy_status: { label: "Allergies", additional: true },
 };
 
+// Backend-wide default (`pkg/listquery.DefaultPerPage`) — matches
+// DataFooter's own PER_PAGE_OPTIONS first entry.
+const PER_PAGE = 20;
+
 interface PatientsProps {
   tabId: string;
   /** Fixed baseline params implied by this tab (e.g. a visit-type tab's own
@@ -243,9 +293,19 @@ interface PatientsProps {
    * builds the shared config.filters from whichever tab's fetch resolves
    * first — see the comment on PatientsScreen's own listOptions state. */
   onListOptions: (options: ListOptions) => void;
+  /** Registers this tab's own `handleRefresh` with PatientsScreen, which the
+   * header's "Refresh" action (no pull-to-refresh gesture on web) fans out
+   * to every mounted tab — see the comment on PatientsScreen's own
+   * refreshFns ref. */
+  onRegisterRefresh?: (tabId: string, refresh: () => Promise<void>) => void;
 }
 
-function Patients({ tabId, presetParams, onListOptions }: PatientsProps) {
+function Patients({
+  tabId,
+  presetParams,
+  onListOptions,
+  onRegisterRefresh,
+}: PatientsProps) {
   const ctx = useScreenLayout();
   // Preset is the base; whatever's been applied via the filter sheet (or
   // committed search) for this tab is layered on top.
@@ -272,32 +332,52 @@ function Patients({ tabId, presetParams, onListOptions }: PatientsProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function load() {
-    return fetchPatients(appliedFilters).then((res) => {
-      if (res.ok) {
-        setPatients(res.data.data);
-        setLocalListOptions(res.data.options);
-        onListOptions(res.data.options);
-      }
-    });
+  // `showLoading` defaults on so every direct caller (mount, DataFooter's
+  // onPageChange/onPerPageChange) gets skeleton-swap feedback — pull-to
+  // refresh opts out since it already has its own `refreshing` spinner and
+  // toggling `loading` too would flicker the list to skeleton rows
+  // underneath it.
+  async function load(page = 1, per_page = PER_PAGE, showLoading = true) {
+    if (showLoading) setLoading(true);
+    return await fetchPatients({ ...appliedFilters, page, per_page })
+      .then((res) => {
+        if (res.ok) {
+          setPatients(res.data.data);
+          setLocalListOptions(res.data.options);
+          onListOptions(res.data.options);
+        }
+      })
+      .finally(() => {
+        if (showLoading) setLoading(false);
+      });
   }
 
   // Fires on mount and whenever this tab's own applied filters actually
   // change (reference-stable otherwise — see tabElements' own comment in
   // PatientsScreen) — not on every render, and not just because some other
-  // tab became active. Once loaded, switching away and back shows the same
-  // cached data with no refetch; pull-to-refresh (below) is what
-  // deliberately re-fetches without a filter change.
+  // tab became active. Defaults to page 1, so a filter change also resets
+  // pagination. Once loaded, switching away and back shows the same cached
+  // data with no refetch; pull-to-refresh (below) is what deliberately
+  // re-fetches without a filter change.
   useEffect(() => {
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPatients, appliedFilters, onListOptions]);
 
-  function handleRefresh() {
+  async function handleRefresh() {
     setRefreshing(true);
-    load().finally(() => setRefreshing(false));
+    return await load(1, listOptions?.meta.per_page ?? PER_PAGE, false).finally(
+      () => setRefreshing(false),
+    );
   }
+
+  // Re-registers on every render so PatientsScreen always holds this tab's
+  // latest closure (captures the current appliedFilters/listOptions) — a
+  // ref assignment is cheap enough that there's no need to gate this behind
+  // a dependency array.
+  useEffect(() => {
+    onRegisterRefresh?.(tabId, handleRefresh);
+  });
 
   // While loading, a fixed-length array of `null`s drives the same
   // ScreenLayoutFlashList/renderItem — swapping in DataSkeletonRow for
@@ -345,7 +425,15 @@ function Patients({ tabId, presetParams, onListOptions }: PatientsProps) {
             id={item.id}
             data={toPatientRowData(item)}
             config={patientRowConfig}
-            onPress={() => router.push(`/patients/${item.id}`)}
+            onPress={() =>
+              router.push({
+                pathname: "/patients/[id]",
+                params: {
+                  id: item.id,
+                  name: `${item.person.given_name} ${item.person.family_name}`,
+                },
+              })
+            }
             actions={Actions}
           />
         ) : (
@@ -361,7 +449,15 @@ function Patients({ tabId, presetParams, onListOptions }: PatientsProps) {
           </View>
         )
       }
-      ListFooterComponent={<DataFooter meta={listOptions?.meta} />}
+      ListFooterComponent={
+        <DataFooter
+          meta={listOptions?.meta}
+          onPageChange={(page) =>
+            load(page, listOptions?.meta.per_page ?? PER_PAGE)
+          }
+          onPerPageChange={(perPage) => load(1, perPage)}
+        />
+      }
     />
   );
 }

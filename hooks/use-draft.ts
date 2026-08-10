@@ -9,6 +9,9 @@ interface UseDraftOptions<T> {
   entryId: string;
   type: DraftEntryType;
   label: string;
+  /** Secondary line shown in the Draft Inbox — e.g. a patient's name. See
+   * DraftEntry.subtitle's own doc comment. */
+  subtitle?: string;
   /** Route to navigate to in order to resume this draft. */
   screen: string;
   initial: T;
@@ -37,8 +40,16 @@ interface UseDraftResult<T> {
 export function useDraft<T extends object>(
   opts: UseDraftOptions<T>,
 ): UseDraftResult<T> {
-  const { module: moduleKey, entryId, type, label, screen, initial, revive } =
-    opts;
+  const {
+    module: moduleKey,
+    entryId,
+    type,
+    label,
+    subtitle,
+    screen,
+    initial,
+    revive,
+  } = opts;
 
   const [state, setState] = useState(() => {
     const existing = useDraftsStore.getState().getEntry<T>(moduleKey, entryId);
@@ -64,11 +75,12 @@ export function useDraft<T extends object>(
         id: entryId,
         type,
         label,
+        subtitle,
         screen,
         data: next,
       });
     },
-    [moduleKey, entryId, type, label, screen],
+    [moduleKey, entryId, type, label, subtitle, screen],
   );
 
   const discard = useCallback(() => {

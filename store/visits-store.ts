@@ -39,6 +39,11 @@ interface VisitsState {
   /** GET /visits — callers pass `{patient_id, ...}` explicitly, same
    * hardcoded-filter reasoning as `lib/api/clinical.ts`'s `listVitals`. */
   fetchVisits: (params?: QueryParams) => Promise<Result<ListResponse<Visit>>>;
+  /** GET /encounters — callers pass `{patient_id, ...}` explicitly, same
+   * hardcoded-filter reasoning as `fetchVisits`. */
+  fetchEncounters: (
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<Encounter>>>;
   createVisit: (body: CreateVisitRequest) => Promise<Result<Visit>>;
   updateVisit: (id: number, body: UpdateVisitRequest) => Promise<Result<Visit>>;
   createEncounter: (
@@ -55,6 +60,15 @@ export const useVisitsStore = create<VisitsState>(() => ({
   fetchVisits: async (params) => {
     try {
       const page = await visitsApi.listVisits(getClient(), params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  fetchEncounters: async (params) => {
+    try {
+      const page = await visitsApi.listEncounters(getClient(), params);
       return { ok: true, data: page };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };

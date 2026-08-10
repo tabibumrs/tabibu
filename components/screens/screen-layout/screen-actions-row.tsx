@@ -117,13 +117,15 @@ function IconSlot({
   accessibilityLabel,
   variant = "default",
   disabled,
+  activeTab,
 }: {
-  onPress: () => void;
+  onPress: (activeTab?: string) => void;
   icon: string;
   size?: number;
   accessibilityLabel: string;
   variant?: ActionVariant;
   disabled?: boolean;
+  activeTab?: string;
 }) {
   // One useThemeColor call per known variant, same shape as DataActions'
   // own variantColor map — hooks can't be called conditionally/per-variant.
@@ -131,10 +133,16 @@ function IconSlot({
     default: useThemeColor("foreground"),
     destructive: useThemeColor("destructive"),
   };
+  // This row just executes onPress (forwarding activeTab, if it has one)
+  // and renders whatever `icon` name it's given — it owns no animation/
+  // async state itself. A caller wanting a spin (or any future verb)
+  // toggles the icon string it passes in (e.g. "spin.arrow.clockwise" while
+  // a promise it kicked off from onPress is in flight) — IconSymbol reacts
+  // to that name change entirely on its own, see its own doc comment.
   return (
     <Tooltip>
       <TooltipTrigger
-        onPress={disabled ? undefined : onPress}
+        onPress={disabled ? undefined : () => onPress(activeTab)}
         disabled={disabled}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled }}
@@ -173,9 +181,11 @@ const ACTION_VARIANT_ROW_CLASS: Record<ActionVariant, string> = {
 function EllipsisButton({
   actions,
   module,
+  activeTab,
 }: {
   actions: ScreenActionConfig[];
   module: ScreenModule;
+  activeTab?: string;
 }) {
   const variantColor: Record<ActionVariant, string> = {
     default: useThemeColor("foreground"),
@@ -194,7 +204,7 @@ function EllipsisButton({
         {actions.map((a, i) => (
           <PopoverClose
             key={i}
-            onPress={a.onPress}
+            onPress={() => a.onPress(activeTab)}
             disabled={a.disabled}
             className={cn(
               "flex-row items-center gap-3 rounded-xl px-3 py-2.5 active:bg-accent/50",
@@ -247,6 +257,10 @@ interface ScreenActionsRowProps {
   /** ScreenLayoutConfig.maxVisibleActions, passed straight through — see
    * fitIcons' own doc comment for how it combines with `maxWidth`. */
   maxVisible?: number;
+  /** ScreenLayoutContextValue.activeTab, forwarded to each action's onPress
+   * — see ScreenActionConfig.onPress's own doc comment. Optional: a screen
+   * with no tabs has none to give. */
+  activeTab?: string;
 }
 
 export function ScreenActionsRow({
@@ -259,6 +273,7 @@ export function ScreenActionsRow({
   onSearchPress,
   maxWidth,
   maxVisible,
+  activeTab,
 }: ScreenActionsRowProps) {
   if (!md) {
     if (hasSearch && searchExpanded) return null; // takeover owns the row
@@ -284,6 +299,7 @@ export function ScreenActionsRow({
             accessibilityLabel={fitted[0].label}
             variant={fitted[0].variant}
             disabled={fitted[0].disabled}
+            activeTab={activeTab}
           />
         </ActionsPillContainer>
       );
@@ -293,6 +309,7 @@ export function ScreenActionsRow({
         <EllipsisButton
           actions={[...fitted, ...overflow].sort(byOrder)}
           module={module}
+          activeTab={activeTab}
         />
       </ActionsPillContainer>
     );
@@ -331,10 +348,15 @@ export function ScreenActionsRow({
           accessibilityLabel={a.label}
           variant={a.variant}
           disabled={a.disabled}
+          activeTab={activeTab}
         />
       ))}
       {overflow.length > 0 ? (
-        <EllipsisButton actions={overflow} module={module} />
+        <EllipsisButton
+          actions={overflow}
+          module={module}
+          activeTab={activeTab}
+        />
       ) : null}
     </ActionsPillContainer>
   );

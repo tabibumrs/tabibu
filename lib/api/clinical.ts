@@ -1,6 +1,6 @@
 import type { HttpClient, QueryParams } from "./http-client";
 import type { ListResponse } from "@/types/api";
-import type { VitalsEntry } from "@/types/clinical";
+import type { RecordVitalsRequest, VitalsEntry, VitalsResult } from "@/types/clinical";
 export type { HttpClient } from "./http-client";
 
 /** GET /vitals — `params` is a bare `QueryParams` bag, same reasoning as
@@ -14,4 +14,14 @@ export async function listVitals(
   params?: QueryParams,
 ): Promise<ListResponse<VitalsEntry>> {
   return client.get("/v1/vitals", { params });
+}
+
+/** POST /encounters/:id/vitals — journey §2a step 3, records one
+ * vitals-taking event (an obs-group) against an already-created encounter. */
+export async function recordVitals(
+  client: HttpClient,
+  encounterId: number,
+  body: RecordVitalsRequest,
+): Promise<VitalsResult> {
+  return client.post(`/v1/encounters/${encounterId}/vitals`, body);
 }

@@ -22,5 +22,12 @@ import { FlashList, type FlashListProps } from "@shopify/flash-list";
 export type DataFlashListProps<T> = FlashListProps<T>;
 
 export function DataFlashList<T>(props: DataFlashListProps<T>) {
-  return <FlashList {...props} />;
+  return (
+    <FlashList
+      {...props}
+      contentContainerStyle={{
+        padding: 16,
+      }}
+    />
+  );
 }

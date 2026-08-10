@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { asyncStorage } from "@/lib/async-storage";
 import type { UISettings, RailPosition } from "@/types/ui-settings";
 import type { ScreenModule } from "@/lib/modules";
+import type { FormContext } from "@/types/forms";
 
 const BASE_MODULES: readonly ScreenModule[] = ["dashboard", "settings"];
 const STORAGE_PREFIX = "tabibu-ui-settings:";
@@ -81,6 +82,14 @@ interface UIState extends UISettings {
   // Ephemeral — not persisted
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
+
+  /** Set by lib/forms/runtime.ts's forms.open() for a "sheet"-presentation
+   * form — read by components/forms/global-form-sheet-host.tsx, mounted
+   * once at the app root, so a sheet-mode form can be triggered from
+   * anywhere without navigating (no URL change, no back-stack entry). */
+  activeFormSheet: { formId: string; context: FormContext } | null;
+  openFormSheet: (formId: string, context: FormContext) => void;
+  closeFormSheet: () => void;
 }
 
 function persistCurrent(get: () => UIState) {
@@ -179,4 +188,8 @@ export const useUIStore = create<UIState>()((set, get) => ({
   },
 
   setSearchOpen: (open) => set({ searchOpen: open }),
+
+  activeFormSheet: null,
+  openFormSheet: (formId, context) => set({ activeFormSheet: { formId, context } }),
+  closeFormSheet: () => set({ activeFormSheet: null }),
 }));

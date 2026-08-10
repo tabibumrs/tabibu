@@ -12,21 +12,30 @@ import Animated, {
 import { FlashList, type FlashListProps } from "@shopify/flash-list";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
+import { useDraftsStore } from "@/store/drafts-store";
 import { duration } from "@/components/ui/animate";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { useDesignToken } from "@/hooks/use-theme-size";
+import { PILL_MARGIN } from "@/components/ui/floating-tab-bar";
 
-type ScreenLayoutFlashListProps<T> = Omit<
+type Props<T> = Omit<
   FlashListProps<T>,
   "contentContainerStyle" | "ListHeaderComponentStyle"
 >;
 
+export type ScreenLayoutFlashListProps<T> = Props<T> & {
+  ListHeaderComponent?: React.ReactNode;
+  showBg?: boolean;
+};
+
 export function ScreenLayoutFlashList<T>({
   ListHeaderComponent,
+  showBg = false,
   ...props
 }: ScreenLayoutFlashListProps<T>) {
   const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
+  const totalCount = useDraftsStore((s) => s.totalCount);
   const cardBgColor = useThemeColor("card");
   const radius = useDesignToken("--radius-lg");
 
@@ -46,6 +55,13 @@ export function ScreenLayoutFlashList<T>({
     marginTop: 16,
   }));
 
+  // 84 baseline clears the mobile tab bar; when the draft pill is also
+  // showing (totalCount > 0), add further clearance for it — at least 84px,
+  // or PILL_MARGIN if that's ever larger. Mirrors screen-layout-flashlist.tsx.
+  const paddingBottom = !md
+    ? 84 + (totalCount > 0 ? Math.max(PILL_MARGIN, 60) : 0)
+    : 0;
+
   const header =
     ListHeaderComponent == null
       ? null
@@ -61,9 +77,9 @@ export function ScreenLayoutFlashList<T>({
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: md && 16,
-          backgroundColor: md && cardBgColor,
+          backgroundColor: (md || showBg) && cardBgColor,
           borderRadius: radius,
-          paddingBottom: !md && 84,
+          paddingBottom,
         }}
       />
     </Animated.View>

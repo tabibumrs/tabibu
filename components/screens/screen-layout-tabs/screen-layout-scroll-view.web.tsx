@@ -7,11 +7,18 @@ import Animated, {
 import { ScrollView, type StyleProp, type ViewStyle } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
+import { useDraftsStore } from "@/store/drafts-store";
+import { PILL_MARGIN } from "@/components/ui/floating-tab-bar";
 import { duration } from "@/components/ui/animate";
 
 interface ScreenLayoutScrollViewProps {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  /** No pull-to-refresh gesture on web — accepted only so callers can pass
+   * the same props as the native variant without a platform branch; the
+   * "Refresh" header action (see patients screens) is web's equivalent. */
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }
 
 export function ScreenLayoutScrollView({
@@ -20,6 +27,7 @@ export function ScreenLayoutScrollView({
 }: ScreenLayoutScrollViewProps) {
   const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
+  const totalCount = useDraftsStore((s) => s.totalCount);
 
   const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
@@ -36,8 +44,12 @@ export function ScreenLayoutScrollView({
     paddingBottom: md ? 16 : 92,
   }));
 
+  const paddingBottom = !md
+    ? 84 + (totalCount > 0 ? Math.max(PILL_MARGIN, 60) : 0)
+    : 0;
+
   return (
-    <ScrollView style={{ flex: 1, paddingLeft: md ? 32 : 16 }}>
+    <ScrollView style={{ flex: 1, paddingLeft: md ? 32 : 16, paddingBottom }}>
       <Animated.View style={[animatedStyle, contentStyle]}>
         {children}
       </Animated.View>

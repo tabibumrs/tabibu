@@ -378,6 +378,7 @@ export function ScreenHeaderRow({
                 onSearchPress={() => ctx.setSearchExpanded(true)}
                 maxWidth={actionsMaxWidth}
                 maxVisible={config.maxVisibleActions}
+                activeTab={ctx.activeTab}
               />
             </View>
           </>

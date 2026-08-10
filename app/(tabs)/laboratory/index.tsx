@@ -7,47 +7,34 @@ import {
   type FilterPillOption,
 } from "@/components/ui/filter-pills";
 import { OrderAccordion } from "@/components/orders/order-accordion";
-import { PatientPicker } from "@/components/patients/patient-picker";
 import { useOrdersStore, type OrderStatus } from "@/store/orders-store";
 import { usePatientsStore } from "@/store/patients-store";
 
 type LabFilter = "ordered" | "in_progress" | "cancelled" | "completed";
 
+const CONFIG: ScreenLayoutConfig = {
+  module: "laboratory",
+  title: "Laboratory",
+  subtitle: "Test worklist",
+};
+
 export default function LaboratoryScreen() {
-  const [pickerOpen, setPickerOpen] = useState(false);
-
-  const config: ScreenLayoutConfig = {
-    module: "laboratory",
-    title: "Laboratory",
-    subtitle: "Test worklist",
-    actions: [
-      {
-        label: "Order test",
-        icon: "testtube.2",
-        onPress: () => setPickerOpen(true),
-      },
-    ],
-  };
-
   return (
-    <ScreenLayout config={config}>
-      <Body pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
+    <ScreenLayout config={CONFIG}>
+      <Body />
     </ScreenLayout>
   );
 }
 
-function Body({
-  pickerOpen,
-  setPickerOpen,
-}: {
-  pickerOpen: boolean;
-  setPickerOpen: (v: boolean) => void;
-}) {
+/** "Order test" (patient-attach via PatientPicker) is retired along with
+ * patient-picker.tsx — this screen's order data is still the mock
+ * orders-store, and is slated for a full redo (real order backend + real
+ * patient search) rather than a patched-up picker in the meantime. */
+function Body() {
   const orders = useOrdersStore((s) => s.orders);
   const patients = usePatientsStore((s) => s.patients);
   const advanceOrder = useOrdersStore((s) => s.advanceOrder);
   const rejectOrder = useOrdersStore((s) => s.rejectOrder);
-  const addOrder = useOrdersStore((s) => s.addOrder);
   const [filter, setFilter] = useState<LabFilter>("ordered");
 
   const labOrders = useMemo(
@@ -109,14 +96,6 @@ function Body({
           ))
         )}
       </View>
-
-      <PatientPicker
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        onSelect={(patientId) =>
-          addOrder(patientId, "lab", "Complete blood count")
-        }
-      />
     </View>
   );
 }

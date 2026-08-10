@@ -15,7 +15,7 @@ import type { Patient } from "@/types/patients";
 import type { ListOptions } from "@/types/api";
 import type { Visit } from "@/types/visits";
 
-const PER_PAGE = 10;
+const PER_PAGE = 20;
 
 /** Flat view-model DataRow renders from — same "caller pre-flattens"
  * convention as patients/index.tsx's own toPatientRowData. visit_type is
@@ -61,9 +61,17 @@ interface VisitsTabProps {
    * — same "child fetches, parent builds the sheet config" split as
    * patients/index.tsx's own Patients()/onListOptions. */
   onListOptions?: (options: ListOptions) => void;
+  /** Registers this tab's own refresh with [id].tsx, which the header's
+   * "Refresh" action fans out to whichever tab is currently active — same
+   * pattern as patients/index.tsx's own registerRefresh. */
+  onRegisterRefresh?: (tabId: string, refresh: () => Promise<void>) => void;
 }
 
-export function VisitsTab({ patient, onListOptions }: VisitsTabProps) {
+export function VisitsTab({
+  patient,
+  onListOptions,
+  onRegisterRefresh,
+}: VisitsTabProps) {
   const { md } = useBreakpoint();
   const ctx = useScreenLayout();
   const fetchVisits = useVisitsStore((s) => s.fetchVisits);
@@ -83,30 +91,45 @@ export function VisitsTab({ patient, onListOptions }: VisitsTabProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  function load(page = 1, per_page = PER_PAGE) {
-    return fetchVisits({ ...appliedFilters, page, per_page }).then((res) => {
-      if (res.ok) {
-        setVisits(res.data.data);
-        setListOptions(res.data.options);
-        onListOptions?.(res.data.options);
-      }
-    });
+  // `showLoading` defaults on so every direct caller (mount, DataFooter's
+  // onPageChange/onPerPageChange) gets skeleton-swap feedback — pull-to
+  // refresh opts out since it already has its own `refreshing` spinner and
+  // toggling `loading` too would flicker the list to skeleton rows
+  // underneath it.
+  async function load(page = 1, per_page = PER_PAGE, showLoading = true) {
+    if (showLoading) setLoading(true);
+    return await fetchVisits({ ...appliedFilters, page, per_page })
+      .then((res) => {
+        if (res.ok) {
+          setVisits(res.data.data);
+          setListOptions(res.data.options);
+          onListOptions?.(res.data.options);
+        }
+      })
+      .finally(() => {
+        if (showLoading) setLoading(false);
+      });
   }
 
   // Refetches (from page 1) whenever the applied filters actually change —
   // not on every render, matching patients/index.tsx's own effect shape.
   useEffect(() => {
-    setLoading(true);
-    load().finally(() => setLoading(false));
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient.id, appliedFilters]);
 
-  function handleRefresh() {
+  function handleRefresh(): Promise<void> {
     setRefreshing(true);
-    load(1, listOptions?.meta.per_page ?? PER_PAGE).finally(() =>
+    return load(1, listOptions?.meta.per_page ?? PER_PAGE, false).finally(() =>
       setRefreshing(false),
     );
   }
+
+  // Re-registers on every render so [id].tsx always holds this tab's latest
+  // closure — a ref assignment is cheap enough to skip a dependency array.
+  useEffect(() => {
+    onRegisterRefresh?.("visits", handleRefresh);
+  });
 
   const listData: (Visit | null)[] = loading
     ? Array.from({ length: md ? 6 : 4 }, () => null)
@@ -118,6 +141,7 @@ export function VisitsTab({ patient, onListOptions }: VisitsTabProps) {
       keyExtractor={(v, i) => (v ? String(v.id) : `skeleton-${i}`)}
       refreshing={refreshing}
       onRefresh={handleRefresh}
+      showBg={true}
       renderItem={({ item }) =>
         item ? (
           <DataRow<VisitRowView>
@@ -142,7 +166,9 @@ export function VisitsTab({ patient, onListOptions }: VisitsTabProps) {
       ListFooterComponent={
         <DataFooter
           meta={listOptions?.meta}
-          onPageChange={(page) => load(page, listOptions?.meta.per_page ?? PER_PAGE)}
+          onPageChange={(page) =>
+            load(page, listOptions?.meta.per_page ?? PER_PAGE)
+          }
           onPerPageChange={(perPage) => load(1, perPage)}
         />
       }

@@ -2,6 +2,7 @@ import React from "react";
 import { View, Pressable, Text } from "react-native";
 import { cn } from "@/lib/utils";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useBreakpoint } from "@/hooks/use-breakpoint";
 
 export interface PaginationProps extends React.ComponentPropsWithoutRef<
   typeof View
@@ -43,6 +44,7 @@ export function Pagination({
   ...props
 }: PaginationProps) {
   const pages = getPages(total, current, siblings);
+  const { md } = useBreakpoint();
 
   return (
     <View
@@ -55,9 +57,9 @@ export function Pagination({
         accessible={true}
         accessibilityRole="button"
         accessibilityLabel="Previous page"
-        className="min-h-10 min-w-10 items-center justify-center rounded-md"
+        className="min-h-8 min-w-8 items-center justify-center rounded-full"
       >
-        <IconSymbol name="chevron.left" size={24} color="#71717a" />
+        <IconSymbol name="chevron.left" size={md ? 24 : 16} color="#71717a" />
       </Pressable>
       {pages.map((page, i) =>
         page === "..." ? (
@@ -73,7 +75,7 @@ export function Pagination({
             accessibilityLabel={`Page ${page}`}
             accessibilityState={{ selected: page === current }}
             className={cn(
-              "min-h-10 min-w-10 items-center justify-center rounded-md",
+              "min-h-8 min-w-8 items-center justify-center rounded-full",
               page === current ? "bg-primary" : "bg-transparent",
             )}
           >
@@ -96,9 +98,9 @@ export function Pagination({
         accessible={true}
         accessibilityRole="button"
         accessibilityLabel="Next page"
-        className="min-h-10 min-w-10 items-center justify-center rounded-md"
+        className="min-h-8 min-w-8 items-center justify-center rounded-full"
       >
-        <IconSymbol name="chevron.right" size={24} color="#71717a" />
+        <IconSymbol name="chevron.right" size={md ? 24 : 16} color="#71717a" />
       </Pressable>
     </View>
   );

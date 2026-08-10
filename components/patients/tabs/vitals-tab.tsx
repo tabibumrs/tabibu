@@ -37,7 +37,9 @@ function toVitalsRowView(entry: VitalsEntry): VitalsRowView {
   return {
     id: String(entry.obs_group_id),
     recorded_at: entry.obs_datetime,
-    summary: entry.vitals.map((v) => `${v.name} ${formatReading(v)}`).join(" · "),
+    summary: entry.vitals
+      .map((v) => `${v.name} ${formatReading(v)}`)
+      .join(" · "),
     readings,
   };
 }
@@ -85,14 +87,26 @@ function StatBox({
       <Text className="text-base font-bold tabular-nums text-foreground">
         {value}
         {unit ? (
-          <Text className="text-xs font-normal text-muted-foreground"> {unit}</Text>
+          <Text className="text-xs font-normal text-muted-foreground">
+            {" "}
+            {unit}
+          </Text>
         ) : null}
       </Text>
     </View>
   );
 }
 
-export function VitalsTab({ patient }: { patient: Patient }) {
+interface VitalsTabProps {
+  patient: Patient;
+  /** Registers this tab's own refresh with [id].tsx, which the header's
+   * "Refresh" action fans out to whichever tab is currently active — same
+   * pattern as patients/index.tsx's own registerRefresh. Promise-returning
+   * is what lets the header know when to stop spinning. */
+  onRegisterRefresh?: (tabId: string, refresh: () => Promise<void>) => void;
+}
+
+export function VitalsTab({ patient, onRegisterRefresh }: VitalsTabProps) {
   const entries = useClinicalStore((s) => s.entries);
   const vitalsOptions = useClinicalStore((s) => s.vitalsOptions);
   const fetchVitals = useClinicalStore((s) => s.fetchVitals);
@@ -109,20 +123,30 @@ export function VitalsTab({ patient }: { patient: Patient }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient.id]);
 
-  function handleRefresh() {
+  function handleRefresh(): Promise<void> {
     setRefreshing(true);
-    load(1, vitalsOptions?.meta.per_page ?? PER_PAGE).finally(() =>
-      setRefreshing(false),
-    );
+    return load(1, vitalsOptions?.meta.per_page ?? PER_PAGE)
+      .then(() => {})
+      .finally(() => setRefreshing(false));
   }
+
+  // Re-registers on every render so [id].tsx always holds this tab's latest
+  // closure — a ref assignment is cheap enough to skip a dependency array.
+  useEffect(() => {
+    onRegisterRefresh?.("vitals", handleRefresh);
+  });
 
   const latest = entries[0] as VitalsEntry | undefined;
   const rows = useMemo(() => entries.map(toVitalsRowView), [entries]);
 
   return (
-    <ScreenLayoutScrollView>
+    <ScreenLayoutScrollView refreshing={refreshing} onRefresh={handleRefresh}>
       <View className="gap-4">
-        <DataInfoCard<VitalsEntry> title="Latest Reading" icon="waveform.path.ecg" data={latest ?? ({} as VitalsEntry)}>
+        <DataInfoCard<VitalsEntry>
+          title="Latest Reading"
+          icon="waveform.path.ecg"
+          data={latest ?? ({} as VitalsEntry)}
+        >
           {loading ? (
             <Text className="text-sm text-muted-foreground">Loading…</Text>
           ) : !latest || latest.vitals.length === 0 ? (
@@ -145,20 +169,18 @@ export function VitalsTab({ patient }: { patient: Patient }) {
         </DataInfoCard>
 
         {!loading && rows.length === 0 ? (
-          <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 border-continuous">
+          <View className="items-center rounded-2xl bg-card px-4 py-12">
             <Text className="text-sm font-medium text-foreground">Vitals</Text>
             <Text className="mt-1 text-sm text-muted-foreground">
               No records yet.
             </Text>
           </View>
         ) : (
-          <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
+          <View className="overflow-hidden rounded-2xl bg-card">
             <DataFlashList<VitalsRowView>
               data={rows}
               keyExtractor={(r) => r.id}
               scrollEnabled={false}
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
               renderItem={({ item }) => (
                 <DataRow<VitalsRowView>
                   key={item.id}

@@ -1,3 +1,5 @@
+import type { VisitStatus } from "./enums";
+
 /**
  * Mirrors the backend's `modules/visits/models.VisitType` struct exactly
  * (`Backend/tabibu-server/modules/visits/models/models.go`) — id/name/
@@ -41,8 +43,12 @@ export interface CreateVisitRequest {
 /** PUT /visits/:id body — mirrors `updateVisitRequest` (PATCH-style). If
  * `visit_type_id` changes, `care_setting` is re-derived server-side from
  * the newly-resolved visit type. `patient_id` isn't re-assignable, so it's
- * omitted rather than left optional-but-meaningless. */
-export type UpdateVisitRequest = Partial<Omit<CreateVisitRequest, "patient_id">>;
+ * omitted rather than left optional-but-meaningless. `status` is only ever
+ * honored as an active→closed transition server-side — see
+ * `Repo.UpdateVisit`'s own doc comment (backend). */
+export type UpdateVisitRequest = Partial<Omit<CreateVisitRequest, "patient_id">> & {
+  status?: VisitStatus;
+};
 
 /** POST /visits response (also GET /visits/:id) — mirrors `models.Visit`. */
 export interface Visit {

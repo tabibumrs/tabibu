@@ -59,3 +59,25 @@ export function waitSince(ts: number): string {
   const m = mins % 60;
   return `${h}h ${String(m).padStart(2, "0")}m`;
 }
+
+/** "14s", "12m", or a 24h clock time ("14:32") once past an hour — the
+ * per-row time *within* a date-grouped section (see
+ * components/forms/draft-inbox/flatten-drafts.ts's own `dayLabel`, which
+ * handles "how many days ago" once, in a section header, rather than
+ * repeating "N days ago" on every row — this function only needs
+ * same-day-relative precision). Takes `unixSeconds` (matching
+ * DraftEntry.updatedAt) and an injectable `nowMs` so a caller can re-run
+ * this every tick without the function reading the clock itself. */
+export function relativeTimeFromNow(unixSeconds: number, nowMs = Date.now()): string {
+  if (!unixSeconds || unixSeconds <= 0) return "";
+  const thenMs = unixSeconds * 1000;
+  const diffSeconds = Math.max(0, Math.floor((nowMs - thenMs) / 1000));
+  if (diffSeconds < 60) return `${diffSeconds}s`;
+  const minutes = Math.floor(diffSeconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  return new Date(thenMs).toLocaleTimeString("en-US", {
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

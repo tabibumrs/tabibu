@@ -230,6 +230,20 @@ export const MODULE_REGISTRY = {
     requiredPrivilege: "admin:extensions:view",
     group: "System",
   },
+  // Foundation only — the backend forms module (modules/forms/) still has
+  // no routes wired (RegisterRoutes is an empty body), but its privileges
+  // package (forms:read/write/manage) is registered, so this can gate on
+  // the real privilege like every other module instead of "always".
+  forms: {
+    id: "forms",
+    label: "Forms",
+    caslSubject: "Forms",
+    sfSymbol: "doc.text.fill",
+    routes: ["/forms"],
+    apiPrefix: "/api/forms",
+    requiredPrivilege: "forms:read",
+    group: "System",
+  },
 } satisfies Record<string, ModuleEntry>;
 
 /** Union of all registered module identifiers — derived, never hand-written. */

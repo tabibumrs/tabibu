@@ -8,7 +8,11 @@ import { useThemeColor } from "@/hooks/use-theme-color";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { cn } from "@/lib/utils";
 import { DataActions, type DataAction } from "./actions";
-import { DataGridCell, resolveFields, type DataRowConfig } from "./field-format";
+import {
+  DataGridCell,
+  resolveFields,
+  type DataRowConfig,
+} from "./field-format";
 import { useDebouncedWidth } from "./use-debounced-width";
 
 /**
@@ -89,8 +93,10 @@ export function DataInfoCard<T extends object>({
   const [titleWidth, onTitleLayout] = useDebouncedWidth();
 
   const editable = onSave != null;
-  const isTop = actionPlacement === "top-left" || actionPlacement === "top-right";
-  const isLeft = actionPlacement === "top-left" || actionPlacement === "bottom-left";
+  const isTop =
+    actionPlacement === "top-left" || actionPlacement === "top-right";
+  const isLeft =
+    actionPlacement === "top-left" || actionPlacement === "bottom-left";
 
   function startEdit() {
     setDraft(data);
@@ -131,12 +137,7 @@ export function DataInfoCard<T extends object>({
   const fields = resolveFields(data, config);
 
   return (
-    <View
-      className={cn(
-        "gap-3 rounded-2xl border border-border bg-card p-5 border-continuous",
-        className,
-      )}
-    >
+    <View className={cn("gap-3 rounded-2xl bg-card p-5", className)}>
       {isTop ? (
         <View
           className={cn(

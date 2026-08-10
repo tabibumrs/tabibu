@@ -42,6 +42,17 @@ export async function updateVisit(
   return res.data;
 }
 
+/** GET /encounters — `params` is a bare `QueryParams` bag, same convention
+ * as `listVisits` above (backend declares its own accepted filters, see
+ * `models.ListEncountersFilterOptions`). Callers that want one patient's
+ * encounters pass `{patient_id: id}` explicitly. */
+export async function listEncounters(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<Encounter>> {
+  return client.get("/v1/encounters", { params });
+}
+
 /** POST /visits/:id/encounters — starts a (typically Triage) encounter on
  * the visit, once per visit. */
 export async function createEncounter(

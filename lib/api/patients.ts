@@ -111,3 +111,15 @@ export async function updateQueueEntry(
   );
   return res.data;
 }
+
+/** GET /patients/queue — serves both "everyone currently queued" (no
+ * params) and "one patient's own queue history" (`{patient_id}`), the same
+ * "bare QueryParams bag, backend self-declares its filter catalog" shape as
+ * `listPatients` above — callers pass `{patient_id, department_id, priority,
+ * ...}` explicitly. */
+export async function listQueue(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<PatientQueueEntry>> {
+  return client.get("/v1/patients/queue", { params });
+}

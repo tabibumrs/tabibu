@@ -1,5 +1,5 @@
-import { Alert } from "react-native";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
+import { Alert } from "@/components/ui/alert";
 
 interface UseUnsavedChangesGuardOptions {
   /** True while there's a draft worth protecting — the guard is a no-op otherwise. */

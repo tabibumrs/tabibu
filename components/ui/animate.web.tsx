@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import {
   Easing,
   FadeIn,
@@ -24,6 +24,7 @@ import {
   withSpring,
   withTiming,
   withDelay,
+  withRepeat,
   type WithSpringConfig,
 } from "react-native-reanimated";
 
@@ -99,4 +100,41 @@ export function stagger(index: number, interval = 50) {
     index * interval,
     withTiming(1, { duration: duration.normal }),
   );
+}
+
+// ── Continuous Loop Presets ────────────────────────────────────
+/** One full rotation's duration for `useSpinAnimation`. */
+export const SPIN_DURATION_MS = 800;
+
+/**
+ * Continuous 360° rotation loop — e.g. IconSymbol's "spin.<name>" verb
+ * convention, driven by a caller-owned `spinning` boolean (flips true right
+ * before a promise-based action starts, false once it settles). Stops at
+ * the next completed full rotation instead of snapping back to 0 mid-spin,
+ * so the stop never reads as a jarring reset. Unlike the layout-animation
+ * presets above, `.easing()`/`.springify()` aren't in play here at all —
+ * withRepeat/withTiming on a plain shared value works the same on web as
+ * native, so this is otherwise identical to animate.tsx's own version.
+ */
+export function useSpinAnimation(spinning: boolean) {
+  const rotation = useSharedValue(0);
+  useEffect(() => {
+    if (spinning) {
+      rotation.value = withRepeat(
+        withTiming(rotation.value + 360, {
+          duration: SPIN_DURATION_MS,
+          easing: Easing.linear,
+        }),
+        -1,
+      );
+    } else {
+      rotation.value = withTiming(Math.ceil(rotation.value / 360) * 360, {
+        duration: SPIN_DURATION_MS / 2,
+        easing: Easing.linear,
+      });
+    }
+  }, [spinning, rotation]);
+  return useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
 }

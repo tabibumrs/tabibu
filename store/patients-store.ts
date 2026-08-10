@@ -66,8 +66,12 @@ interface PatientsState {
   fetchPatients: (
     params?: QueryParams,
   ) => Promise<Result<ListResponse<Patient>>>;
-  /** GET /patients/:id — upserts the result into `patients` so any
-   * `patients.find(...)` lookup elsewhere resolves once this settles. */
+  /** GET /patients/:id — a standalone fetch, not tied to the shared
+   * `patients` list. Callers needing this one record (e.g. the patient
+   * detail screen) should hold the returned `data` themselves rather than
+   * reading it back out of `patients` — that array represents whatever the
+   * last *list* fetch returned (a specific filtered/paginated page), and
+   * splicing an unrelated single record into it would corrupt that. */
   getPatient: (id: string) => Promise<Result<Patient>>;
 
   registerPatient: (body: RegisterPatientRequest) => Promise<Result<Patient>>;
@@ -98,6 +102,13 @@ interface PatientsState {
     queueId: number,
     body: UpdateQueueEntryRequest,
   ) => Promise<Result<PatientQueueEntry>>;
+  /** GET /patients/queue — stateless passthrough (no store-level caching,
+   * same shape as `visits-store.ts`'s `fetchVisits`) since each caller
+   * (triage/visits/clinical screens, the chart's own queue lookup) holds
+   * its own fetched page rather than sharing one global list. */
+  fetchQueue: (
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<PatientQueueEntry>>>;
 }
 
 export const usePatientsStore = create<PatientsState>((set) => ({
@@ -120,15 +131,7 @@ export const usePatientsStore = create<PatientsState>((set) => ({
   getPatient: async (id) => {
     try {
       const res = await patientsApi.getPatient(getClient(), id);
-      set((s) => {
-        const exists = s.patients.some((p) => p.id === res.data.id);
-        return {
-          patients: exists
-            ? s.patients.map((p) => (p.id === res.data.id ? res.data : p))
-            : [res.data, ...s.patients],
-          patientMeta: res.meta,
-        };
-      });
+      set({ patientMeta: res.meta });
       return { ok: true, data: res.data };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
@@ -202,6 +205,15 @@ export const usePatientsStore = create<PatientsState>((set) => ({
         body,
       );
       return { ok: true, data: entry };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  fetchQueue: async (params) => {
+    try {
+      const page = await patientsApi.listQueue(getClient(), params);
+      return { ok: true, data: page };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
     }

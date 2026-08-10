@@ -28,7 +28,6 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { usePatientsStore } from "@/store/patients-store";
 import { usePersonsStore } from "@/store/persons-store";
 import { useVisitsStore } from "@/store/visits-store";
-import { useQueueStore } from "@/store/queue-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { diff, enumOptions, stripBlank } from "@/lib/forms";
 import { normalizePhoneValue } from "@/components/ui/phone-input";
@@ -286,7 +285,6 @@ export default function RegisterScreen() {
   const updateVisit = useVisitsStore((s) => s.updateVisit);
   const createEncounter = useVisitsStore((s) => s.createEncounter);
   const updateEncounter = useVisitsStore((s) => s.updateEncounter);
-  const enqueue = useQueueStore((s) => s.enqueue);
   const enums = useReferenceStore((s) => s.enums);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
   const identifierTypes = useReferenceStore((s) => s.identifierTypes);
@@ -913,7 +911,6 @@ export default function RegisterScreen() {
     setSaving(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    enqueue(patient.id, draft.visitStep.priority, "Outpatient Consultation");
     discard();
     router.replace("/triage");
   }
@@ -1134,6 +1131,7 @@ export default function RegisterScreen() {
         type: "select",
         placeholder: "Outpatient (default)",
         half: true,
+        defaultMatch: "outpatient",
         options: visitTypes.map((vt) => ({
           label: vt.name,
           value: String(vt.id),

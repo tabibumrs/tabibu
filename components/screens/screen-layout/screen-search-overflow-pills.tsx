@@ -56,7 +56,7 @@ export function ScreenSearchOverflowPills({
         {actions.map((a, i) => (
           <HapticPressable
             key={i}
-            onPress={a.onPress}
+            onPress={() => a.onPress()}
             className="flex-row items-center gap-1.5 rounded-full border border-border overflow-hidden relative px-4"
             style={{ height: 40 }}
           >

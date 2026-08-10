@@ -11,7 +11,6 @@ import {
   type FilterPillOption,
 } from "@/components/ui/filter-pills";
 import { OrderAccordion } from "@/components/orders/order-accordion";
-import { PatientPicker } from "@/components/patients/patient-picker";
 import { useOrdersStore } from "@/store/orders-store";
 import { usePatientsStore } from "@/store/patients-store";
 
@@ -21,13 +20,6 @@ const CONFIG: ScreenLayoutConfig = {
   module: "pharmacy",
   title: "Pharmacy",
   subtitle: "Dispensing queue",
-  actions: [
-    {
-      label: "New Rx",
-      icon: "pills",
-      onPress: () => {},
-    },
-  ],
   tabs: [
     { id: "queue", label: "Queue" },
     { id: "dispensed", label: "Dispensed" },
@@ -36,17 +28,10 @@ const CONFIG: ScreenLayoutConfig = {
 };
 
 export default function PharmacyScreen() {
-  const [pickerOpen, setPickerOpen] = useState(false);
-
-  const config = {
-    ...CONFIG,
-    actions: [{ ...CONFIG.actions![0], onPress: () => setPickerOpen(true) }],
-  };
-
   return (
-    <ScreenLayoutTabs config={config}>
+    <ScreenLayoutTabs config={CONFIG}>
       <ScreenTabs.Tab name="queue">
-        <DispensingQueue pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
+        <DispensingQueue />
       </ScreenTabs.Tab>
       <ScreenTabs.Tab name="dispensed">
         <ScreenLayoutScrollView>
@@ -72,18 +57,15 @@ export default function PharmacyScreen() {
   );
 }
 
-function DispensingQueue({
-  pickerOpen,
-  setPickerOpen,
-}: {
-  pickerOpen: boolean;
-  setPickerOpen: (v: boolean) => void;
-}) {
+/** "New Rx" (patient-attach via PatientPicker) is retired along with
+ * patient-picker.tsx — this screen's order data is still the mock
+ * orders-store, and is slated for a full redo (real order backend + real
+ * patient search) rather than a patched-up picker in the meantime. */
+function DispensingQueue() {
   const orders = useOrdersStore((s) => s.orders);
   const patients = usePatientsStore((s) => s.patients);
   const advanceOrder = useOrdersStore((s) => s.advanceOrder);
   const rejectOrder = useOrdersStore((s) => s.rejectOrder);
-  const addOrder = useOrdersStore((s) => s.addOrder);
   const [filter, setFilter] = useState<PharmacyFilter>("ordered");
 
   const drugOrders = useMemo(
@@ -142,14 +124,6 @@ function DispensingQueue({
             ))
           )}
         </View>
-
-        <PatientPicker
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-          onSelect={(patientId) =>
-            addOrder(patientId, "drug", "Amoxicillin 500mg — 1 cap TDS")
-          }
-        />
       </View>
     </ScreenLayoutScrollView>
   );

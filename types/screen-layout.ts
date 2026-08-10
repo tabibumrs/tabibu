@@ -36,7 +36,16 @@ export type ActionVariant = "default" | "destructive";
 export interface ScreenActionConfig {
   /** Accessibility label + popover-menu row text. Never rendered as visible top-bar text — actions are icon-only. */
   label: string;
-  onPress: () => void;
+  /**
+   * `activeTab` is ScreenLayoutContextValue.activeTab, passed through when
+   * the action is rendered from a context that has one — e.g. a "Refresh"
+   * action wanting to refresh only the tab currently in view rather than
+   * every tab. Optional and often unused: not every action cares, and
+   * tabless screens (or invocations from an ellipsis-menu row) have no
+   * meaningful value to give ("" is ScreenLayoutContextValue's own
+   * documented "no tabs" sentinel).
+   */
+  onPress: (activeTab?: string) => void;
   /**
    * SF Symbol name. Falls back to the module's `quickAction.sfSymbol` ONLY
    * for the first action in the array — later actions with no explicit icon

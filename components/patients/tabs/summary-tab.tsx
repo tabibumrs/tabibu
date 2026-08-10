@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { ScreenLayoutScrollView } from "@/components/screens/screen-layout-tabs";
-import { StatusPill } from "@/components/ui/status-pill";
 import { usePatientsStore } from "@/store/patients-store";
 import { useVisitsStore } from "@/store/visits-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { diff, enumOptions, stripBlank } from "@/lib/forms";
-import { DataInfoCard } from "@/components/ui/data";
+import { DataFlashList, DataInfoCard, DataRow } from "@/components/ui/data";
 import type { DataRowConfig } from "@/components/ui/data";
 import type { FieldOverrides } from "@/components/ui/dynamic-form";
 import type { Patient, UpdatePatientRequest } from "@/types/patients";
-import type { Visit } from "@/types/visits";
+import type { Encounter, Visit } from "@/types/visits";
 import type { Sex } from "@/types/enums";
 import { formatDate } from "@/lib/format";
 
@@ -100,10 +99,80 @@ const demographicsViewConfig: DataRowConfig<DemographicsView> = {
 
 const contactViewConfig: DataRowConfig<ContactView> = {};
 
-export function SummaryTab({ patient }: { patient: Patient }) {
+/** Compact row view-models for the two "Recent X" cards below — each tab
+ * owns its own flattened view this same way (see visits-tab.tsx's own
+ * VisitRowView/toVisitRowView, vitals-tab.tsx's VitalsRowView/
+ * toVitalsRowView), rather than importing another tab's fuller config. */
+interface RecentVisitRow {
+  id: string;
+  visit_type: string;
+  status: string;
+  date_started: string;
+}
+
+function toRecentVisitRow(
+  visit: Visit,
+  visitTypes: { id: number; name: string }[],
+): RecentVisitRow {
+  const type = visitTypes.find((t) => t.id === visit.visit_type_id);
+  return {
+    id: String(visit.id),
+    visit_type: type?.name ?? "Visit",
+    status: visit.status,
+    date_started: visit.date_started,
+  };
+}
+
+const recentVisitRowConfig: DataRowConfig<RecentVisitRow> = {
+  id: { hidden: true },
+  visit_type: { pinned: true, bold: true },
+  date_started: { type: "datetime", order: 1 },
+  status: { type: "status", order: 2 },
+};
+
+interface RecentEncounterRow {
+  id: string;
+  encounter_type: string;
+  status: string;
+  encounter_datetime: string;
+}
+
+function toRecentEncounterRow(
+  encounter: Encounter,
+  encounterTypes: { id: number; name: string }[],
+): RecentEncounterRow {
+  const type = encounterTypes.find(
+    (t) => t.id === encounter.encounter_type_id,
+  );
+  return {
+    id: String(encounter.id),
+    encounter_type: type?.name ?? "Encounter",
+    status: encounter.status,
+    encounter_datetime: encounter.encounter_datetime,
+  };
+}
+
+const recentEncounterRowConfig: DataRowConfig<RecentEncounterRow> = {
+  id: { hidden: true },
+  encounter_type: { pinned: true, bold: true },
+  encounter_datetime: { type: "datetime", order: 1 },
+  status: { type: "status", order: 2 },
+};
+
+interface SummaryTabProps {
+  patient: Patient;
+  /** Registers this tab's own refresh with [id].tsx, which the header's
+   * "Refresh" action fans out to whichever tab is currently active — same
+   * pattern as patients/index.tsx's own registerRefresh. */
+  onRegisterRefresh?: (tabId: string, refresh: () => Promise<void>) => void;
+}
+
+export function SummaryTab({ patient, onRegisterRefresh }: SummaryTabProps) {
   const updatePatient = usePatientsStore((s) => s.updatePatient);
   const fetchVisits = useVisitsStore((s) => s.fetchVisits);
+  const fetchEncounters = useVisitsStore((s) => s.fetchEncounters);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
+  const encounterTypes = useReferenceStore((s) => s.encounterTypes);
   const enums = useReferenceStore((s) => s.enums);
 
   const [demographicsSaved, setDemographicsSaved] =
@@ -118,16 +187,57 @@ export function SummaryTab({ patient }: { patient: Patient }) {
 
   const [visits, setVisits] = useState<Visit[]>([]);
   const [loadingVisits, setLoadingVisits] = useState(true);
+  const [encounters, setEncounters] = useState<Encounter[]>([]);
+  const [loadingEncounters, setLoadingEncounters] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    setLoadingVisits(true);
-    fetchVisits({ patient_id: patient.id, per_page: 3 })
+  // `showLoading` defaults on so the mount fetch shows the "Loading…" text
+  // inside the Recent Visits/Recent Encounters cards; pull-to-refresh (and
+  // the header's "Refresh" action) opt out since they have their own
+  // refresh indicator.
+  function loadVisits(showLoading = true) {
+    if (showLoading) setLoadingVisits(true);
+    return fetchVisits({ patient_id: patient.id, per_page: 3 })
       .then((res) => {
         if (res.ok) setVisits(res.data.data);
       })
-      .finally(() => setLoadingVisits(false));
+      .finally(() => {
+        if (showLoading) setLoadingVisits(false);
+      });
+  }
+
+  function loadEncounters(showLoading = true) {
+    if (showLoading) setLoadingEncounters(true);
+    return fetchEncounters({ patient_id: patient.id, per_page: 3 })
+      .then((res) => {
+        if (res.ok) setEncounters(res.data.data);
+      })
+      .finally(() => {
+        if (showLoading) setLoadingEncounters(false);
+      });
+  }
+
+  useEffect(() => {
+    loadVisits();
+    loadEncounters();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient.id]);
+
+  // The Identity/Contact cards derive straight from the `patient` prop
+  // (owned/fetched by [id].tsx, not this tab) — refreshing here only
+  // re-fetches what this tab itself owns: Recent Visits/Recent Encounters.
+  function handleRefresh(): Promise<void> {
+    setRefreshing(true);
+    return Promise.all([loadVisits(false), loadEncounters(false)])
+      .then(() => {})
+      .finally(() => setRefreshing(false));
+  }
+
+  // Re-registers on every render so [id].tsx always holds this tab's latest
+  // closure — a ref assignment is cheap enough to skip a dependency array.
+  useEffect(() => {
+    onRegisterRefresh?.("summary", handleRefresh);
+  });
 
   const demographicsEditConfig: FieldOverrides<DemographicsView> = {
     given_name: { label: "First name", required: true, half: true, order: 1 },
@@ -189,7 +299,7 @@ export function SummaryTab({ patient }: { patient: Patient }) {
   }
 
   return (
-    <ScreenLayoutScrollView>
+    <ScreenLayoutScrollView refreshing={refreshing} onRefresh={handleRefresh}>
       <View className="gap-4">
         <DataInfoCard<DemographicsView>
           title="Identity"
@@ -223,30 +333,47 @@ export function SummaryTab({ patient }: { patient: Patient }) {
               No visits recorded yet.
             </Text>
           ) : (
-            <View className="gap-3">
-              {visits.map((v) => {
-                const type = visitTypes.find((t) => t.id === v.visit_type_id);
-                return (
-                  <View
-                    key={v.id}
-                    className="flex-row items-center justify-between gap-3"
-                  >
-                    <View className="min-w-0 flex-1">
-                      <Text
-                        className="font-medium text-foreground"
-                        numberOfLines={1}
-                      >
-                        {type?.name ?? "Visit"}
-                      </Text>
-                      <Text className="text-xs text-muted-foreground">
-                        {formatDate(v.date_started)}
-                      </Text>
-                    </View>
-                    <StatusPill status={v.status} size="sm" />
-                  </View>
-                );
-              })}
-            </View>
+            <DataFlashList<Visit>
+              data={visits}
+              keyExtractor={(v) => String(v.id)}
+              scrollEnabled={false}
+              renderItem={({ item }) => (
+                <DataRow<RecentVisitRow>
+                  key={item.id}
+                  id={String(item.id)}
+                  data={toRecentVisitRow(item, visitTypes)}
+                  config={recentVisitRowConfig}
+                />
+              )}
+            />
+          )}
+        </DataInfoCard>
+
+        <DataInfoCard<Patient>
+          title="Recent Encounters"
+          icon="stethoscope"
+          data={patient}
+        >
+          {loadingEncounters ? (
+            <Text className="text-sm text-muted-foreground">Loading…</Text>
+          ) : encounters.length === 0 ? (
+            <Text className="text-sm text-muted-foreground">
+              No encounters recorded yet.
+            </Text>
+          ) : (
+            <DataFlashList<Encounter>
+              data={encounters}
+              keyExtractor={(e) => String(e.id)}
+              scrollEnabled={false}
+              renderItem={({ item }) => (
+                <DataRow<RecentEncounterRow>
+                  key={item.id}
+                  id={String(item.id)}
+                  data={toRecentEncounterRow(item, encounterTypes)}
+                  config={recentEncounterRowConfig}
+                />
+              )}
+            />
           )}
         </DataInfoCard>
       </View>

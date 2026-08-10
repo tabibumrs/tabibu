@@ -12,9 +12,14 @@ export const GRID_PADDING = 8;
 /** Velocity (px/s) a vertical flick must exceed to toggle the pill. */
 export const FLICK_VELOCITY = 500;
 
-/** Total height the expanded menu area needs for `count` items. */
-export function expandedMenuHeight(count: number): number {
-  const rows = Math.ceil(count / GRID_COLUMNS);
+/** Total height the expanded menu area needs for `count` items laid out at
+ * `columns` (defaults to the module-overflow menu's own 3) — e.g. the
+ * draft inbox reuses this at `columns={1}` for its single-column list. */
+export function expandedMenuHeight(
+  count: number,
+  columns: number = GRID_COLUMNS,
+): number {
+  const rows = Math.ceil(count / columns);
   if (rows === 0) return 0;
   return (
     rows * GRID_ITEM_HEIGHT + (rows - 1) * GRID_GAP + GRID_PADDING * 2

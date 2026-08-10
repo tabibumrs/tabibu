@@ -1,7 +1,9 @@
 import React, {
+  useEffect,
   useState,
   useMemo,
   useImperativeHandle,
+  useRef,
   type ReactNode,
   type Ref,
 } from "react";
@@ -90,6 +92,17 @@ export interface FieldOverride {
   disabled?: boolean;
   /** select | radio-group | toggle-group | tags (restricts tags to this finite pool instead of free text — see TagsInput's own `options` prop). */
   options?: SelectOption[];
+  /**
+   * select | radio-group | toggle-group only. Once `options` has loaded, if
+   * the field's value is still blank, auto-selects the first option whose
+   * `label` or `value` case-insensitively contains this string — e.g.
+   * `defaultMatch: "outpatient"` picks whichever visit type is named
+   * "Outpatient" without the backend's id being known at render time. Fires
+   * exactly once per field instance (a user who explicitly clears the field
+   * back to blank afterward is never fought). No match (or no `options`
+   * yet) leaves the field blank, same as not setting this at all.
+   */
+  defaultMatch?: string;
   /** Shown before the value (text type only). */
   prefix?: string;
   /** Shown after the value (text/number types only) — e.g. "mmHg". */
@@ -611,6 +624,37 @@ function FieldRenderer({
 }) {
   const type = field.type ?? inferType(field.value);
   const label = field.label ?? formatLabel(field.key);
+
+  // Auto-selects a default option once `options` has loaded, for the
+  // single-value option types, if the field is still blank — see
+  // FieldOverride.defaultMatch's own doc comment. Guarded by a ref (not a
+  // dependency-array skip) so it fires at most once per mounted field
+  // instance and never re-fights a user who deliberately clears the field
+  // back to blank afterward.
+  const appliedDefaultRef = useRef(false);
+  useEffect(() => {
+    if (appliedDefaultRef.current) return;
+    if (
+      !field.defaultMatch ||
+      field.value ||
+      !field.options?.length ||
+      (type !== "select" &&
+        type !== "radio-group" &&
+        type !== "toggle-group")
+    ) {
+      return;
+    }
+    const needle = field.defaultMatch.toLowerCase();
+    const match = field.options.find(
+      (o) =>
+        o.label.toLowerCase().includes(needle) ||
+        o.value.toLowerCase().includes(needle),
+    );
+    if (match) {
+      appliedDefaultRef.current = true;
+      onChange(match.value);
+    }
+  }, [field.defaultMatch, field.options, field.value, type, onChange]);
 
   if (type === "object") {
     return (

@@ -1,23 +1,16 @@
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
-import {
-  ScreenLayout,
-  useScreenLayout,
-} from "@/components/screens/screen-layout";
+import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
 import { QueueRow } from "@/components/triage/queue-row";
-import { useQueueStore } from "@/store/queue-store";
 import { usePatientsStore } from "@/store/patients-store";
+import type { PatientQueueEntry } from "@/types/patients";
 
 const CONFIG: ScreenLayoutConfig = {
   module: "visits",
   title: "Visits",
-  subtitle: "Encounter history",
-  tabs: [
-    { id: "in_consult", label: "Active" },
-    { id: "completed", label: "Completed" },
-  ],
+  subtitle: "Patients currently queued",
 };
 
 export default function VisitsScreen() {
@@ -28,39 +21,41 @@ export default function VisitsScreen() {
   );
 }
 
+/** No stage/status concept exists on the real backend queue (`patient_queues`
+ * has only patient_id/service/priority/rank/ticket_number/created_at) — this
+ * is a flat, real `GET /patients/queue` list rather than the previous
+ * fake-stage-tabbed view. Slated for a full redo alongside the other
+ * queue/order screens once real visit-completion tracking exists. */
 function Body() {
-  const { activeTab } = useScreenLayout();
-  const queue = useQueueStore((s) => s.queue);
+  const fetchQueue = usePatientsStore((s) => s.fetchQueue);
   const patients = usePatientsStore((s) => s.patients);
-  const advanceStage = useQueueStore((s) => s.advanceStage);
+  const [entries, setEntries] = useState<PatientQueueEntry[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const stage = activeTab ?? "in_consult";
-  const list = useMemo(
-    () =>
-      queue
-        .filter((e) => e.stage === stage)
-        .sort((a, b) => b.createdAt - a.createdAt),
-    [queue, stage],
-  );
+  useEffect(() => {
+    fetchQueue().then((res) => {
+      if (res.ok) setEntries(res.data.data);
+      setLoading(false);
+    });
+  }, [fetchQueue]);
 
   return (
     <View className="gap-4 pt-2">
       <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
-        {list.length === 0 ? (
+        {!loading && entries.length === 0 ? (
           <View className="items-center px-4 py-10">
             <Text className="text-sm text-muted-foreground">
-              No visits in this view.
+              No patients currently queued.
             </Text>
           </View>
         ) : (
-          list.map((entry) => (
+          entries.map((entry) => (
             <QueueRow
               key={entry.id}
               entry={entry}
-              patient={patients.find((p) => p.id === entry.patientId)}
-              onActionPress={() => advanceStage(entry.id)}
+              patient={patients.find((p) => p.id === entry.patient_id)}
               onPressPatient={() =>
-                router.push(`/patients/${entry.patientId}`)
+                router.push(`/patients/${entry.patient_id}`)
               }
             />
           ))

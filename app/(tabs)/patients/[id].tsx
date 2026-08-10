@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { View, Text } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { View } from "react-native";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Alert } from "@/components/ui/alert";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import {
   ScreenLayoutTabs,
@@ -11,31 +12,43 @@ import type {
   ScreenLayoutConfig,
   ScreenFilterConfig,
 } from "@/components/screens/screen-layout";
-import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { PatientWorkspace } from "@/components/patients/workspace/patient-workspace";
-import { usePatientVisitActions } from "@/components/patients/workspace/use-patient-visit-actions";
-import { useWorkspaceStore } from "@/store/workspace-store";
+import { PatientBioStrip } from "@/components/patients/patient-bio-strip";
 import { SummaryTab } from "@/components/patients/tabs/summary-tab";
 import { VitalsTab } from "@/components/patients/tabs/vitals-tab";
 import { VisitsTab } from "@/components/patients/tabs/visits-tab";
+import { EncountersTab } from "@/components/patients/tabs/encounters-tab";
+import { NotFound } from "@/components/shared/not-found";
+import { EmptyTab } from "@/components/shared/empty-tab";
+import { RequireData } from "@/components/shared/require-data";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { toast } from "@/components/ui/toast";
+import type { ActionButtonItem } from "@/components/ui/action-button";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import { forms } from "@/lib/forms/runtime";
 import { usePatientsStore } from "@/store/patients-store";
 import { useReferenceStore } from "@/store/reference-store";
+import { useVisitsStore } from "@/store/visits-store";
+import { useUIStore } from "@/store/ui-store";
 import type { Patient } from "@/types/patients";
+import type { Visit } from "@/types/visits";
 import type { ListOptions } from "@/types/api";
-import { formatDate, fullName, ageFromBirthdate } from "@/lib/format";
+import { fullName } from "@/lib/format";
 
 const TABS = [
   { id: "summary", label: "Summary" },
   { id: "vitals", label: "Vitals & Biometrics" },
+  { id: "visits", label: "Visits" },
+  { id: "encounters", label: "Encounters" },
+  { id: "diagnoses", label: "Diagnoses" },
   { id: "medications", label: "Medications" },
   { id: "orders", label: "Orders" },
   { id: "results", label: "Results" },
-  { id: "visits", label: "Visits" },
   { id: "allergies", label: "Allergies" },
   { id: "conditions", label: "Conditions" },
   { id: "immunizations", label: "Immunizations" },
+  { id: "procedures", label: "Procedures" },
   { id: "attachments", label: "Attachments" },
   { id: "programs", label: "Programs" },
   { id: "appointments", label: "Appointments" },
@@ -47,108 +60,145 @@ const NOT_FOUND_CONFIG: ScreenLayoutConfig = {
   title: "Patient",
 };
 
-/** Compact persistent strip in the hero showing key patient identity facts —
- * always visible regardless of which tab is active, distinct from the
- * Summary tab's own (editable) Identity card. */
-function PatientBioStrip({ patient }: { patient: Patient }) {
-  const person = patient.person;
-  const age = ageFromBirthdate(person.birthdate);
-  const sexLabel =
-    person.sex === "male"
-      ? "Male"
-      : person.sex === "female"
-        ? "Female"
-        : "Other";
-
-  const facts = [
-    person.birthdate
-      ? `DOB ${formatDate(person.birthdate)}${age !== null ? ` (${age} yrs)` : ""}`
-      : null,
-    sexLabel,
-    person.primary_phone ?? null,
-  ].filter(Boolean) as string[];
-
-  return (
-    <View className="flex-row items-center gap-3 pb-2 pt-1">
-      <Avatar given={person.given_name} family={person.family_name} size={36} />
-      <View className="flex-1 min-w-0">
-        <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">
-          {facts.map((f, i) => (
-            <View key={f} className="flex-row items-center gap-2">
-              {i > 0 ? (
-                <View className="h-3 w-px bg-border hidden md:block" />
-              ) : null}
-              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                {f}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 export default function PatientDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const patient = usePatientsStore((s) => s.patients.find((p) => p.id === id));
+  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const getPatient = usePatientsStore((s) => s.getPatient);
+  // Split back into given/family name — see patients/index.tsx's own
+  // onPress, which combined them into this one param. `given_name` is
+  // assumed to be a single token; whatever's left (possibly multi-word)
+  // is the family name. Undefined when navigated to directly (deep link,
+  // browser refresh) rather than from the list row — `fallbackName` below
+  // is then also undefined, and the title falls all the way back to
+  // "Patient" until the real fetch resolves.
+  const fallbackName = useMemo(() => {
+    if (!name) return "Patient";
+    const [given_name, ...rest] = name.split(" ");
+    return fullName(given_name, rest.join(" "));
+  }, [name]);
+  // `Patient | null`, never a placeholder cast — a fake `{} as Patient`
+  // would crash the moment anything below dereferences `.person.given_name`
+  // etc. `null` is the honest "not loaded yet" state every consumer below
+  // (config.title, PatientBioStrip, each tab body, PatientWorkspace) guards
+  // against instead.
+  const [patient, setPatient] = useState<Patient | null>(null);
   const [notFound, setNotFound] = useState(false);
   const { md } = useBreakpoint();
 
   useEffect(() => {
     if (!id) return;
     setNotFound(false);
+    setPatient(null);
     getPatient(id).then((res) => {
-      if (!res.ok) setNotFound(true);
+      if (res.ok) setPatient(res.data);
+      else setNotFound(true);
     });
   }, [id, getPatient]);
 
   if (notFound) {
     return (
       <ScreenLayout config={NOT_FOUND_CONFIG}>
-        <NotFound />
+        <NotFound title="Patient not found." />
       </ScreenLayout>
     );
   }
 
-  // Not yet fetched (and no cached copy from a prior list fetch) — render
-  // nothing rather than a not-found flash while the request is in flight.
-  if (!patient) return null;
-
-  return <PatientDetailContent patient={patient} md={md} />;
+  // No early `if (!patient) return null` — PatientDetailContent renders its
+  // shell (header, tab strip) immediately with `patient: null`, showing a
+  // FullScreenLoader in each data-dependent tab's own content pane instead
+  // of leaving the whole screen blank while the fetch is in flight.
+  // `fallbackName` covers the header title for that same window — see its
+  // own comment above.
+  return (
+    <PatientDetailContent
+      patient={patient}
+      fallbackName={fallbackName}
+      md={md}
+    />
+  );
 }
 
 /**
- * Split from PatientDetailScreen so usePatientVisitActions (and the other
- * hooks below) only ever run once `patient` is confirmed non-null — hooks
- * can't be called conditionally/after an early return in the parent.
- *
  * This screen owns fetching `patient` (above) and hands it down as a plain
  * prop to each tab — SummaryTab/VitalsTab/VisitsTab each fetch their own
  * *additional* data (vitals, visits) independently, the same way
  * patients/index.tsx's own per-tab Patients() component does, but never
- * re-fetch the patient record itself.
+ * re-fetch the patient record itself. `patient` is `null` until that fetch
+ * resolves — every patient-dependent piece below (title, headerExtra, tab
+ * bodies, PatientWorkspace) guards for that, falling back to a
+ * FullScreenLoader (or omitting itself) rather than assuming non-null.
+ * `fallbackName` (from the list row's own navigation params, see
+ * patients/index.tsx) fills the header title during that same window
+ * instead of a generic "Patient", avoiding a layout-shifting title swap
+ * the instant the real fetch resolves.
  */
 function PatientDetailContent({
   patient,
+  fallbackName,
   md,
 }: {
-  patient: Patient;
+  patient: Patient | null;
+  fallbackName: string;
   md: boolean;
 }) {
-  const setMoveOpen = useWorkspaceStore((s) => s.setMoveOpen);
-  const { hasActiveVisit, activeEntry, toggleVisit } = usePatientVisitActions(
-    patient.id,
-  );
-
   // Populated once VisitsTab's own GET /visits fetch resolves and reports
   // its catalog back up — same "child fetches, parent builds the filter
   // sheet config" split as patients/index.tsx's own listOptions state.
   const [visitsListOptions, setVisitsListOptions] =
     useState<ListOptions | null>(null);
+  // Same pattern for the Encounters tab's own GET /encounters catalog.
+  const [encountersListOptions, setEncountersListOptions] =
+    useState<ListOptions | null>(null);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
+  const encounterTypes = useReferenceStore((s) => s.encounterTypes);
   const departments = useReferenceStore((s) => s.departments);
+  const fetchVisits = useVisitsStore((s) => s.fetchVisits);
+  const updateVisit = useVisitsStore((s) => s.updateVisit);
+  const primaryForeground = useThemeColor("primary-foreground");
+
+  // The patient's current active visit (if any) — drives the header's
+  // Start/End Visit action and gates the Record Vitals action button.
+  // Refetched (not derived from VisitsTab's own, differently-filtered list)
+  // since [id].tsx needs this regardless of which tab or filters are active.
+  const [activeVisit, setActiveVisit] = useState<Visit | null>(null);
+  const refreshActiveVisit = useCallback(async () => {
+    if (!patient) return;
+    const res = await fetchVisits({
+      patient_id: patient.id,
+      status: "active",
+      per_page: 1,
+    });
+    setActiveVisit(res.ok ? (res.data.data[0] ?? null) : null);
+  }, [patient, fetchVisits]);
+
+  useEffect(() => {
+    refreshActiveVisit();
+  }, [refreshActiveVisit]);
+
+  // Covers "Record Vitals" (screen presentation — router.back() refocuses
+  // this screen) and opportunistically refreshes whichever of the
+  // Visits/Encounters/Vitals tabs is currently mounted, so returning from
+  // either form reflects the change without a manual Refresh tap.
+  useFocusEffect(
+    useCallback(() => {
+      refreshActiveVisit();
+      refreshFns.current["visits"]?.();
+      refreshFns.current["encounters"]?.();
+      refreshFns.current["vitals"]?.();
+    }, [refreshActiveVisit]),
+  );
+
+  // Covers "Start Visit" (sheet presentation — never changes focus, since
+  // GlobalFormSheetHost is an overlay, not a routed screen). Every dismiss
+  // path (success or cancel) routes through closeFormSheet(), so this fires
+  // exactly when the sheet closes.
+  const activeFormSheet = useUIStore((s) => s.activeFormSheet);
+  const prevFormSheetRef = useRef(activeFormSheet);
+  useEffect(() => {
+    if (prevFormSheetRef.current && !activeFormSheet) {
+      refreshActiveVisit();
+    }
+    prevFormSheetRef.current = activeFormSheet;
+  }, [activeFormSheet, refreshActiveVisit]);
 
   // query/patient_id/patient_identifier(_type) are all implied by already
   // being on this one patient's own Visits tab — hidden rather than left
@@ -188,31 +238,118 @@ function PatientDetailContent({
     [visitsListOptions, visitsFilterOverrides],
   );
 
+  // patient_id is implied by already being on this one patient's own
+  // Encounters tab — hidden rather than left for the user to redundantly
+  // fill in. encounter_type_id/department_id are id-typed filters resolved
+  // to a Select of pre-fetched reference options, same convention as
+  // visitsFilterOverrides above (department_id reuses the same
+  // already-fetched `departments`, not refetched).
+  const encountersFilterOverrides = useMemo(
+    () => ({
+      patient_id: { hidden: true },
+      encounter_type_id: {
+        type: "select" as const,
+        options: encounterTypes.map((t) => ({
+          label: t.name,
+          value: String(t.id),
+        })),
+      },
+      department_id: {
+        type: "select" as const,
+        options: departments.map((d) => ({
+          label: d.name,
+          value: String(d.id),
+        })),
+      },
+    }),
+    [encounterTypes, departments],
+  );
+  const encountersFilterConfig: ScreenFilterConfig = useMemo(
+    () => ({
+      options: encountersListOptions?.filters,
+      sortFields: encountersListOptions?.sort_fields,
+      fieldOverrides: encountersFilterOverrides,
+    }),
+    [encountersListOptions, encountersFilterOverrides],
+  );
+
+  const refreshFns = useRef<Record<string, () => Promise<void>>>({});
+  const registerRefresh = useCallback(
+    (tabId: string, fn: () => Promise<void>) => {
+      refreshFns.current[tabId] = fn;
+    },
+    [],
+  );
+
+  // ScreenActionsRow/IconSlot own no animation state themselves — they just
+  // render whatever icon name this screen hands them. Swapping the name to
+  // "spin.arrow.clockwise" while the refresh is in flight (and back once it
+  // settles) is what makes IconSymbol spin it, entirely on its own — see
+  // IconSymbol's own doc comment.
+  const [refreshIcon, setRefreshIcon] = useState<
+    "arrow.clockwise" | "spin.arrow.clockwise"
+  >("arrow.clockwise");
+
   const config: ScreenLayoutConfig = {
     module: "patients",
-    title: fullName(patient.person.given_name, patient.person.family_name),
-    headerExtra: <PatientBioStrip patient={patient} />,
+    title: patient
+      ? fullName(patient.person.given_name, patient.person.family_name)
+      : fallbackName,
+    headerExtra: patient ? <PatientBioStrip patient={patient} /> : undefined,
     headerExtraHeight: md ? 60 : 90,
     showBack: true,
     maxVisibleActions: 2,
     actions: [
       {
-        label: hasActiveVisit ? "End active visit" : "Start visit",
-        icon: hasActiveVisit ? "xmark.circle" : "play.circle",
-        onPress: toggleVisit,
+        label: activeVisit ? "End active visit" : "Start visit",
+        icon: activeVisit ? "xmark.circle" : "play.circle",
+        onPress: () => {
+          if (!patient) return;
+          if (!activeVisit) {
+            forms.open("visits.start-visit", { patientId: patient.id });
+            return;
+          }
+          Alert.alert(
+            "End this visit?",
+            "This closes the patient's active visit.",
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "End Visit",
+                style: "destructive",
+                onPress: async () => {
+                  const res = await updateVisit(activeVisit.id, {
+                    status: "closed",
+                  });
+                  if (!res.ok) {
+                    toast.error("Couldn't end the visit", {
+                      description: res.error,
+                      duration: 8000,
+                    });
+                    return;
+                  }
+                  setActiveVisit(null);
+                },
+              },
+            ],
+          );
+        },
       },
-      ...(activeEntry
-        ? [
-            {
-              label: "Move in queue",
-              icon: "arrow.right.circle",
-              onPress: () => setMoveOpen(true),
-            },
-          ]
-        : []),
       {
-        label: "Edit information",
-        icon: "pencil",
+        label: "Refresh",
+        icon: refreshIcon,
+        onPress: (activeTab) => {
+          const fn = activeTab ? refreshFns.current[activeTab] : undefined;
+          const toRun = fn ? [fn] : Object.values(refreshFns.current);
+          setRefreshIcon("spin.arrow.clockwise");
+          Promise.all(toRun.map((f) => f())).finally(() =>
+            setRefreshIcon("arrow.clockwise"),
+          );
+        },
+      },
+      {
+        label: "Restrict access",
+        icon: "lock.fill",
         onPress: () => {},
       },
       {
@@ -223,17 +360,75 @@ function PatientDetailContent({
       },
     ],
     tabs: TABS,
-    filters: { visits: visitsFilterConfig },
+    filters: { visits: visitsFilterConfig, encounters: encountersFilterConfig },
   };
+
+  const recordVitalsItem: ActionButtonItem | null = patient
+    ? {
+        icon: (
+          <IconSymbol
+            name="waveform.path.ecg"
+            size={20}
+            color={primaryForeground}
+          />
+        ),
+        label: "Record Vitals",
+        onPress: () => {
+          if (!activeVisit) {
+            toast.error("Start a visit before recording vitals");
+            return;
+          }
+          forms.open("clinical.collect-vitals", {
+            patientId: patient.id,
+            visitId: String(activeVisit.id),
+          });
+        },
+      }
+    : null;
 
   return (
     <View style={{ flex: 1 }}>
       <ScreenLayoutTabs config={config}>
         <ScreenTabs.Tab name="summary">
-          <SummaryTab patient={patient} />
+          <RequireData data={patient}>
+            {(p) => (
+              <SummaryTab patient={p} onRegisterRefresh={registerRefresh} />
+            )}
+          </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="vitals">
-          <VitalsTab patient={patient} />
+          <RequireData data={patient}>
+            {(p) => (
+              <VitalsTab patient={p} onRegisterRefresh={registerRefresh} />
+            )}
+          </RequireData>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="visits">
+          <RequireData data={patient}>
+            {(p) => (
+              <VisitsTab
+                patient={p}
+                onListOptions={setVisitsListOptions}
+                onRegisterRefresh={registerRefresh}
+              />
+            )}
+          </RequireData>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="encounters">
+          <RequireData data={patient}>
+            {(p) => (
+              <EncountersTab
+                patient={p}
+                onListOptions={setEncountersListOptions}
+                onRegisterRefresh={registerRefresh}
+              />
+            )}
+          </RequireData>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="diagnoses">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Diagnoses" />
+          </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="medications">
           <ScreenLayoutScrollView>
@@ -250,9 +445,6 @@ function PatientDetailContent({
             <EmptyTab label="Results" />
           </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
-        <ScreenTabs.Tab name="visits">
-          <VisitsTab patient={patient} onListOptions={setVisitsListOptions} />
-        </ScreenTabs.Tab>
         <ScreenTabs.Tab name="allergies">
           <ScreenLayoutScrollView>
             <EmptyTab label="Allergies" />
@@ -266,6 +458,11 @@ function PatientDetailContent({
         <ScreenTabs.Tab name="immunizations">
           <ScreenLayoutScrollView>
             <EmptyTab label="Immunizations" />
+          </ScreenLayoutScrollView>
+        </ScreenTabs.Tab>
+        <ScreenTabs.Tab name="procedures">
+          <ScreenLayoutScrollView>
+            <EmptyTab label="Procedures" />
           </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="attachments">
@@ -289,36 +486,7 @@ function PatientDetailContent({
           </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
       </ScreenLayoutTabs>
-      <PatientWorkspace patientId={patient.id} />
-    </View>
-  );
-}
-
-function NotFound() {
-  return (
-    <View className="items-center gap-3 px-4 py-16">
-      <Text className="text-sm text-muted-foreground">Patient not found.</Text>
-      <Button
-        variant="outline"
-        size="sm"
-        className="rounded-full px-4"
-        onPress={() => router.back()}
-      >
-        Go back
-      </Button>
-    </View>
-  );
-}
-
-/** No real backend module yet for this tab — an honest empty state, not
- * fabricated data. */
-function EmptyTab({ label }: { label: string }) {
-  return (
-    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 border-continuous">
-      <Text className="text-sm font-medium text-foreground">{label}</Text>
-      <Text className="mt-1 text-sm text-muted-foreground">
-        No records yet.
-      </Text>
+      <PatientWorkspace items={recordVitalsItem ? [recordVitalsItem] : []} />
     </View>
   );
 }

@@ -17,6 +17,9 @@ import { useReferenceStore } from "@/store/reference-store";
 import { ACCENT_VARS } from "@/lib/theme";
 import { PortalHost } from "@rn-primitives/portal";
 import { Toaster } from "@/components/ui/toast";
+import { AlertHost } from "@/components/ui/alert";
+import { GlobalFormSheetHost } from "@/components/forms/global-form-sheet-host";
+import "@/lib/forms/index";
 import { Uniwind } from "uniwind";
 import {
   configureReanimatedLogger,
@@ -103,6 +106,10 @@ export default function RootLayout() {
             >
               <Stack.Protected guard={isAuthenticated}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="new-form"
+                  options={{ presentation: "modal", headerShown: false }}
+                />
               </Stack.Protected>
 
               <Stack.Protected guard={!isAuthenticated}>
@@ -120,6 +127,8 @@ export default function RootLayout() {
             </Stack>
             <StatusBar style="auto" />
             <Toaster />
+            <GlobalFormSheetHost />
+            <AlertHost />
           </ThemeProvider>
           <PortalHost />
         </BottomSheetModalProvider>
