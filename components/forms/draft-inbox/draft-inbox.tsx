@@ -149,6 +149,7 @@ export function DraftInboxPill() {
           (sidebarPinned ? SIDEBAR_EXPANDED_W : SEARCH_SIZE) +
           PILL_MARGIN,
         bottom: InsetBottom,
+        paddingVertical: PILL_MARGIN / 1.5,
       }
     : {
         bottom: InsetBottom + MOBILE_PILL_H + PILL_MARGIN,
@@ -158,12 +159,7 @@ export function DraftInboxPill() {
 
   return (
     <Animated.View
-      style={[
-        styles.wrapper,
-        positionStyle,
-        showStyle,
-        { paddingVertical: PILL_MARGIN / 1.5 },
-      ]}
+      style={[styles.wrapper, positionStyle, showStyle]}
       pointerEvents={hasDrafts ? "box-none" : "none"}
       className="flex-col items-center justify-center"
     >
@@ -212,7 +208,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 8,
   },
   header: {
     flexDirection: "row",
