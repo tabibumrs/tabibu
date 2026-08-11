@@ -157,7 +157,11 @@ function handlePatientsUpdate(set: SetPatientsState) {
       patient.person.family_name,
     );
 
-    if (update.action !== "voided" && update.action !== "created" && update.action !== "updated") {
+    if (
+      update.action !== "voided" &&
+      update.action !== "created" &&
+      update.action !== "updated"
+    ) {
       return; // unrecognized action — ignore
     }
 
@@ -178,9 +182,9 @@ function handlePatientsUpdate(set: SetPatientsState) {
             : key === GLOBAL_LIST_KEY
               ? [patient, ...entry.data]
               : entry.data; // a brand-new patient's membership in a
-                // *filtered* slot (e.g. visit_type_id=3) can't be
-                // evaluated from a bare Patient payload — left stale
-                // until that tab's own next fetch/refresh
+        // *filtered* slot (e.g. visit_type_id=3) can't be
+        // evaluated from a bare Patient payload — left stale
+        // until that tab's own next fetch/refresh
         lists[key] = { ...entry, data };
       }
       const global = lists[GLOBAL_LIST_KEY];
@@ -204,10 +208,11 @@ function handlePatientsUpdate(set: SetPatientsState) {
         : "Patient updated",
       {
         description: name,
-        duration: 15000,
+        duration: 5000,
         image: { url: patient.person.photo_url, name },
         action: {
           label: "View",
+          showButton: false,
           onClick: () =>
             router.push({
               pathname: "/patients/[id]",

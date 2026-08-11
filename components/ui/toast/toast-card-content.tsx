@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ActivityIndicator,
+  Dimensions,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import { AdaptiveView } from "@/components/ui/adaptive-view";
@@ -14,7 +20,7 @@ import { entering, exiting } from "@/components/ui/animate";
 import Animated from "react-native-reanimated";
 import type { ToastAction, ToastCardProps, ToastVariant } from "./types";
 
-export const CARD_MAX_WIDTH = 370;
+export const CARD_MAX_WIDTH = 400;
 const SQUIRCLE_SIZE = 40;
 const SQUIRCLE_RADIUS = 10;
 // Matches components/ui/linear-tab's own FLICK_VELOCITY — same proven
@@ -122,6 +128,8 @@ export function ToastCardContent(props: ToastCardContentProps) {
   const singleAction = !hasContent && actions.length === 1 ? actions[0] : null;
   const wholeCardPressable = singleAction?.showButton === false;
   const showBottomSegment = hasContent ? expanded : actions.length >= 2;
+  const { width } = Dimensions.get("screen");
+  const cardWidth = Math.min(width * 0.92, CARD_MAX_WIDTH);
 
   function toggleExpanded() {
     setExpanded((e) => {
@@ -255,23 +263,13 @@ export function ToastCardContent(props: ToastCardContentProps) {
   );
 
   return (
-    <View
-      // alignSelf: "center" (not just maxWidth) is what actually centers
-      // this card — sonner-native's own ToastSwipeHandler wraps every
-      // toast (including a custom one) in a `width: "100%"` Animated.View
-      // with no `alignItems: "center"` of its own
-      // (node_modules/sonner-native/src/gestures.tsx), so the default
-      // cross-axis alignment is flex-start: without this, a
-      // narrower-than-100%-parent child like this card (capped by
-      // maxWidth below) still docks to the left edge of that full-width
-      // row instead of centering in it — this was visible as the card
-      // rendering top-left on native despite the Toaster's own
-      // position="top-center".
-      style={{ maxWidth: CARD_MAX_WIDTH, width: "100%", alignSelf: "center" }}
-    >
-      <CardSwipeWrapper enabled={isNative && hasContent} gesture={revealGesture}>
+    <View style={{ width: cardWidth, alignSelf: "center" }}>
+      <CardSwipeWrapper
+        enabled={isNative && hasContent}
+        gesture={revealGesture}
+      >
         <View
-          className="overflow-hidden rounded-3xl border border-border border-continuous"
+          className="overflow-hidden rounded-3xl border border-border border-continuous w-full"
           style={{ borderCurve: "continuous" }}
         >
           <AdaptiveView
