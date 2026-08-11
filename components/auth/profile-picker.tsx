@@ -1,9 +1,4 @@
-import React, {
-  forwardRef,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import React, { forwardRef, useImperativeHandle, useRef } from "react";
 import { View, Text, Pressable } from "react-native";
 import { useSessionStore } from "@/store/session-store";
 import type { Profile } from "@/types/admin";
@@ -13,7 +8,7 @@ import {
   BottomSheet,
   type BottomSheetMethods,
 } from "@/components/ui/bottom-sheet";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -37,11 +32,12 @@ interface ProfilePickerProps {
 }
 
 /**
- * Owns its own remove-confirm sheet AND (in "login" context) its own
- * presentation sheet. Deliberately not wrapped in a second, separate
- * BottomSheet by callers — nesting one BottomSheetModal's content inside
- * another's is exactly the kind of duplicated, easy-to-get-wrong sheet
- * management this avoids by keeping it in one place.
+ * In "login" context, owns its own presentation BottomSheet. Deliberately
+ * not wrapped in a second, separate BottomSheet by callers — nesting one
+ * BottomSheetModal's content inside another's is exactly the kind of
+ * duplicated, easy-to-get-wrong sheet management this avoids by keeping it
+ * in one place. Remove confirmation is a plain Alert (components/ui/alert),
+ * not a sheet — it never touches this component's own presentation state.
  */
 export const ProfilePicker = forwardRef<
   ProfilePickerMethods,
@@ -52,9 +48,7 @@ export const ProfilePicker = forwardRef<
   const switchProfile = useSessionStore((s) => s.switchProfile);
   const removeProfile = useSessionStore((s) => s.removeProfile);
 
-  const [pendingRemove, setPendingRemove] = useState<Profile | null>(null);
   const listSheetRef = useRef<BottomSheetMethods>(null);
-  const confirmSheetRef = useRef<BottomSheetMethods>(null);
   const iconPrimary = useThemeColor("primary");
 
   useImperativeHandle(ref, () => ({
@@ -74,16 +68,29 @@ export const ProfilePicker = forwardRef<
     }
   }
 
-  function confirmRemove(profile: Profile) {
-    setPendingRemove(profile);
-    confirmSheetRef.current?.present();
+  async function handleRemove(profile: Profile) {
+    await removeProfile(profile.id);
+    toast("Profile removed");
   }
 
-  async function handleRemove() {
-    if (!pendingRemove) return;
-    await removeProfile(pendingRemove.id);
-    toast("Profile removed");
-    confirmSheetRef.current?.dismiss();
+  // Alert, not a second BottomSheet — deliberately doesn't touch
+  // listSheetRef, so confirming/cancelling a remove never dismisses the
+  // profile list underneath it (the two are fully independent
+  // presentation layers — AlertHost is mounted at the app root, not
+  // nested inside any BottomSheet).
+  function confirmRemove(profile: Profile) {
+    Alert.alert(
+      "Remove profile?",
+      `You'll need to sign in again to use ${profile.installLabel} as ${profile.user.username}.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => handleRemove(profile),
+        },
+      ],
+    );
   }
 
   function handleAdd() {
@@ -119,64 +126,15 @@ export const ProfilePicker = forwardRef<
     </View>
   );
 
-  const confirmSheet = (
-    <BottomSheet
-      ref={confirmSheetRef}
-      snapPoints={["32%"]}
-      onDismiss={() => setPendingRemove(null)}
-      footer={
-        <View className="flex-row justify-end gap-3 border-t border-border px-5 py-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onPress={() => confirmSheetRef.current?.dismiss()}
-            className="h-10 min-h-0 rounded-full px-5"
-            textClassName="text-sm"
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onPress={handleRemove}
-            className="h-10 min-h-0 rounded-full px-6"
-            textClassName="text-sm"
-          >
-            Remove
-          </Button>
-        </View>
-      }
-    >
-      <View className="gap-2 p-5">
-        <Text className="text-base font-semibold text-foreground">
-          Remove profile?
-        </Text>
-        <Text className="text-sm text-muted-foreground">
-          {pendingRemove
-            ? `You'll need to sign in again to use ${pendingRemove.installLabel} as ${pendingRemove.user.username}.`
-            : ""}
-        </Text>
-      </View>
-    </BottomSheet>
-  );
-
   if (context === "login") {
     return (
-      <>
-        <BottomSheet ref={listSheetRef} snapPoints={["60%"]}>
-          <View style={{ padding: 16 }}>{list}</View>
-        </BottomSheet>
-        {confirmSheet}
-      </>
+      <BottomSheet ref={listSheetRef} snapPoints={["60%"]}>
+        <View style={{ padding: 16 }}>{list}</View>
+      </BottomSheet>
     );
   }
 
-  return (
-    <>
-      {list}
-      {confirmSheet}
-    </>
-  );
+  return list;
 });
 
 function ProfileRow({

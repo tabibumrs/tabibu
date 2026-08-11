@@ -6,6 +6,27 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Switch } from "@/components/ui/switch/switch";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
+/**
+ * Determines what renders on the row's trailing edge — the single source
+ * of truth for that, rather than inferring it ad hoc from which props
+ * happen to be set. Omit `variant` and it's inferred from props (switch >
+ * label-only > link > default) for zero-diff backward compatibility with
+ * every existing call site; pass it explicitly to override that guess
+ * (e.g. an `href` row that should still show the "link" arrow).
+ *
+ * - `default`: chevron.right — drilling down within this app.
+ * - `link`: a top-right arrow instead of a chevron — matches iOS's own
+ *   convention of distinguishing "this leaves the app" (external URL)
+ *   from "this pushes another screen." Auto-inferred whenever
+ *   `externalHref` is set.
+ * - `switch`: a Switch control; the row itself stops being pressable,
+ *   only the switch is (matches iOS Settings).
+ * - `label-only`: a static trailing value (e.g. a version number), no
+ *   icon — auto-inferred whenever `rightLabel` is set on a
+ *   non-interactive row.
+ */
+type SettingsRowVariant = "default" | "link" | "switch" | "label-only";
+
 interface SettingsRowProps {
   /** SF Symbol name, rendered in a soft tinted badge. Omit for a row with no leading icon. */
   icon?: string;
@@ -22,8 +43,10 @@ interface SettingsRowProps {
    * stops being pressable, only the switch is (matches iOS Settings). */
   switchValue?: boolean;
   onSwitchChange?: (value: boolean) => void;
-  switchDisabled?: boolean;
+  disabled?: boolean;
   destructive?: boolean;
+  /** @see SettingsRowVariant — auto-inferred from other props when omitted. */
+  variant?: SettingsRowVariant;
 }
 
 export function SettingsRow({
@@ -36,8 +59,9 @@ export function SettingsRow({
   rightLabel,
   switchValue,
   onSwitchChange,
-  switchDisabled,
+  disabled,
   destructive,
+  variant,
 }: SettingsRowProps) {
   const mutedFgColor = useThemeColor("muted-foreground");
   const accentFgColor = useThemeColor("accent-foreground");
@@ -46,6 +70,15 @@ export function SettingsRow({
 
   const hasSwitch = onSwitchChange != null;
   const isInteractive = !hasSwitch && !!(href || externalHref || onPress);
+  const effectiveVariant: SettingsRowVariant =
+    variant ??
+    (hasSwitch
+      ? "switch"
+      : rightLabel
+        ? "label-only"
+        : externalHref
+          ? "link"
+          : "default");
 
   const body = (
     <View className="flex-row items-center gap-3 px-4 py-3">
@@ -75,16 +108,22 @@ export function SettingsRow({
           </Text>
         ) : null}
       </View>
-      {hasSwitch ? (
+      {effectiveVariant === "switch" ? (
         <Switch
           value={switchValue}
           onValueChange={onSwitchChange}
-          disabled={switchDisabled}
+          disabled={disabled}
         />
-      ) : rightLabel ? (
-        <Text style={{ color: mutedFgColor, fontSize: 15 }} numberOfLines={1}>
-          {rightLabel}
-        </Text>
+      ) : effectiveVariant === "label-only" ? (
+        rightLabel ? (
+          <Text style={{ color: mutedFgColor, fontSize: 15 }} numberOfLines={1}>
+            {rightLabel}
+          </Text>
+        ) : null
+      ) : effectiveVariant === "link" ? (
+        isInteractive ? (
+          <IconSymbol name="arrow.up.right" size={15} color={mutedFgColor} />
+        ) : null
       ) : isInteractive ? (
         <IconSymbol name="chevron.right" size={16} color={mutedFgColor} />
       ) : null}
@@ -93,7 +132,11 @@ export function SettingsRow({
 
   if (externalHref) {
     return (
-      <ExternalLink href={externalHref as Href & string} asChild>
+      <ExternalLink
+        href={externalHref as Href & string}
+        asChild
+        disabled={disabled}
+      >
         <HapticPressable className="active:opacity-60">{body}</HapticPressable>
       </ExternalLink>
     );
@@ -104,6 +147,7 @@ export function SettingsRow({
       <HapticPressable
         onPress={() => router.push(href)}
         className="active:opacity-60"
+        disabled={disabled}
       >
         {body}
       </HapticPressable>

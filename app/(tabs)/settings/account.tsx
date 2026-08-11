@@ -1,8 +1,6 @@
-import { View } from "react-native";
 import { router } from "expo-router";
 import { SettingsScreen, SettingsSection, SettingsRow } from "@/components/settings";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useSessionStore } from "@/store/session-store";
 
@@ -31,17 +29,12 @@ export default function AccountScreen() {
 
   return (
     <SettingsScreen config={CONFIG}>
-      {/* Avatar */}
-      <View className="mb-7 items-center gap-2">
-        <Avatar given={given} family={family} size={84} />
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 min-h-0 rounded-full px-3"
-        >
-          Edit Photo
-        </Button>
-      </View>
+      <SettingsSection>
+        <SettingsRow
+          label="Add account"
+          onPress={() => router.push("/add-profile")}
+        />
+      </SettingsSection>
 
       <SettingsSection>
         <SettingsRow label="Name" rightLabel={fullName} />

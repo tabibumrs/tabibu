@@ -30,7 +30,7 @@ export function SettingsSection({
           {title}
         </Text>
       ) : null}
-      <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
+      <View className="overflow-hidden rounded-2xl bg-card">
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {row}

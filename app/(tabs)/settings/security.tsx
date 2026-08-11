@@ -1,4 +1,8 @@
-import { SettingsScreen, SettingsSection, SettingsRow } from "@/components/settings";
+import {
+  SettingsScreen,
+  SettingsSection,
+  SettingsRow,
+} from "@/components/settings";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { useUIStore } from "@/store/ui-store";
 
@@ -23,7 +27,7 @@ export default function SecurityScreen() {
           icon="faceid"
           label="Face ID / Biometrics"
           switchValue={false}
-          switchDisabled
+          disabled
           onSwitchChange={() => {}}
         />
       </SettingsSection>
