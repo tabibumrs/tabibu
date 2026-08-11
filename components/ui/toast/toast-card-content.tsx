@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Dimensions,
+  Platform,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
@@ -20,7 +21,7 @@ import { entering, exiting } from "@/components/ui/animate";
 import Animated from "react-native-reanimated";
 import type { ToastAction, ToastCardProps, ToastVariant } from "./types";
 
-export const CARD_MAX_WIDTH = 400;
+export const CARD_MAX_WIDTH = 370;
 const SQUIRCLE_SIZE = 40;
 const SQUIRCLE_RADIUS = 10;
 // Matches components/ui/linear-tab's own FLICK_VELOCITY — same proven

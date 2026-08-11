@@ -32,16 +32,16 @@ export function useUnsavedChangesGuard(
     Alert.alert(title, message, [
       { text: "Cancel", style: "cancel" },
       {
+        text: "Keep Draft",
+        onPress: () => navigation.dispatch(data.action),
+      },
+      {
         text: "Discard Draft",
         style: "destructive",
         onPress: () => {
           onDiscard();
           navigation.dispatch(data.action);
         },
-      },
-      {
-        text: "Keep Draft",
-        onPress: () => navigation.dispatch(data.action),
       },
     ]);
   });

@@ -32,6 +32,13 @@ const HIDDEN_OFFSET = 200;
 const HEADER_HEIGHT = 44;
 const TICK_MS = 1000;
 const MAX_EXPANDED_WIDTH = 320;
+// expandedMenuHeight(items.length, 1) grows with every draft, unbounded —
+// without a cap the pill itself keeps growing right along with it instead
+// of the list scrolling internally. ExpandedPanel's Grid has no
+// scrollEnabled={false}, so it's scrollable by default (FlatList's own
+// default) — capping the *container* height here is what actually turns
+// "more drafts" into "scroll for more" instead of "pill fills the screen."
+const MAX_EXPANDED_HEIGHT = 270;
 
 /** The expanded panel's contents — split out so its own effect (the
  * same-day relative-time ticker) mounts and unmounts exactly when
@@ -125,7 +132,10 @@ export function DraftInboxPill() {
   }));
 
   const items = useMemo(() => flattenDrafts(modules), [modules]);
-  const expandedMaxHeight = HEADER_HEIGHT + expandedMenuHeight(items.length, 1);
+  const expandedMaxHeight = Math.min(
+    MAX_EXPANDED_HEIGHT,
+    HEADER_HEIGHT + expandedMenuHeight(items.length, 1),
+  );
   const expandedWidth = Math.min(
     MAX_EXPANDED_WIDTH,
     screenWidth - 2 * (PILL_MARGIN + Math.max(insets.left, insets.right)),
