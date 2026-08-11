@@ -1,6 +1,7 @@
 import React, { useMemo, type ReactNode } from "react";
 import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { usePlatform } from "@/hooks/use-platform";
 import { formatLabel } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
@@ -286,6 +287,7 @@ export function DataRow<T extends object = Record<string, unknown>>({
   className,
 }: DataRowProps<T>): React.ReactElement {
   const { md } = useBreakpoint();
+  const { isWeb } = usePlatform();
   const [rowWidth, onRowLayout] = useDebouncedWidth();
   const [pinnedWidth, onPinnedLayout] = useDebouncedWidth();
 
@@ -390,7 +392,7 @@ export function DataRow<T extends object = Record<string, unknown>>({
               given={v.given}
               family={v.family}
               photoUrl={v.photoUrl}
-              size={36}
+              size={42}
             />
           );
         })()
@@ -418,14 +420,18 @@ export function DataRow<T extends object = Record<string, unknown>>({
     return <View className={cn(className, !md && "px-4")}>{header}</View>;
   }
 
+  const borderOffset = md ? 32 : 12;
   return (
     <View className={cn(className, !md && "px-4")}>
       <Accordion type="single">
         <AccordionItem
           value={id ?? "row"}
           trigger={header}
-          showBottomBorder={md}
+          showBottomBorder={true}
           iconPosition={actionsList.length > 0 ? "left" : "right"}
+          showIcon={isWeb && md}
+          offSetDirection={avatarField ? "right" : undefined}
+          borderOffset={avatarField ? 42 + borderOffset : undefined}
         >
           {overflowedScalars.length > 0 ? (
             <Grid

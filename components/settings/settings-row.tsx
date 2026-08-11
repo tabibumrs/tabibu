@@ -24,8 +24,16 @@ import { useThemeColor } from "@/hooks/use-theme-color";
  * - `label-only`: a static trailing value (e.g. a version number), no
  *   icon — auto-inferred whenever `rightLabel` is set on a
  *   non-interactive row.
+ * - `button`: no leading icon, no trailing accessory — just the label,
+ *   centered (e.g. "Sign Out"). Combine with `destructive` for red text.
+ *   Explicit-only, never auto-inferred.
  */
-type SettingsRowVariant = "default" | "link" | "switch" | "label-only";
+type SettingsRowVariant =
+  | "default"
+  | "link"
+  | "switch"
+  | "label-only"
+  | "button";
 
 interface SettingsRowProps {
   /** SF Symbol name, rendered in a soft tinted badge. Omit for a row with no leading icon. */
@@ -80,17 +88,9 @@ export function SettingsRow({
           ? "link"
           : "default");
 
-  const body = (
-    <View className="flex-row items-center gap-3 px-4 py-3">
-      {icon ? (
-        <View
-          className="items-center justify-center rounded-xl bg-accent"
-          style={{ width: 32, height: 32 }}
-        >
-          <IconSymbol name={icon as any} size={17} color={accentFgColor} />
-        </View>
-      ) : null}
-      <View className="min-w-0 flex-1">
+  const body =
+    effectiveVariant === "button" ? (
+      <View className="items-center justify-center px-4 py-3">
         <Text
           className="text-base font-medium"
           style={{ color: destructive ? dangerColor : fgColor }}
@@ -98,37 +98,59 @@ export function SettingsRow({
         >
           {label}
         </Text>
-        {subtitle ? (
-          <Text
-            className="mt-0.5 text-xs"
-            style={{ color: mutedFgColor }}
-            numberOfLines={2}
+      </View>
+    ) : (
+      <View className="flex-row items-center gap-3 px-4 py-3">
+        {icon ? (
+          <View
+            className="items-center justify-center rounded-xl bg-accent"
+            style={{ width: 32, height: 32 }}
           >
-            {subtitle}
+            <IconSymbol name={icon as any} size={17} color={accentFgColor} />
+          </View>
+        ) : null}
+        <View className="min-w-0 flex-1">
+          <Text
+            className="text-base font-medium"
+            style={{ color: destructive ? dangerColor : fgColor }}
+            numberOfLines={1}
+          >
+            {label}
           </Text>
+          {subtitle ? (
+            <Text
+              className="mt-0.5 text-xs"
+              style={{ color: mutedFgColor }}
+              numberOfLines={2}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {effectiveVariant === "switch" ? (
+          <Switch
+            value={switchValue}
+            onValueChange={onSwitchChange}
+            disabled={disabled}
+          />
+        ) : effectiveVariant === "label-only" ? (
+          rightLabel ? (
+            <Text
+              style={{ color: mutedFgColor, fontSize: 15 }}
+              numberOfLines={1}
+            >
+              {rightLabel}
+            </Text>
+          ) : null
+        ) : effectiveVariant === "link" ? (
+          isInteractive ? (
+            <IconSymbol name="arrow.up.right" size={15} color={mutedFgColor} />
+          ) : null
+        ) : isInteractive ? (
+          <IconSymbol name="chevron.right" size={16} color={mutedFgColor} />
         ) : null}
       </View>
-      {effectiveVariant === "switch" ? (
-        <Switch
-          value={switchValue}
-          onValueChange={onSwitchChange}
-          disabled={disabled}
-        />
-      ) : effectiveVariant === "label-only" ? (
-        rightLabel ? (
-          <Text style={{ color: mutedFgColor, fontSize: 15 }} numberOfLines={1}>
-            {rightLabel}
-          </Text>
-        ) : null
-      ) : effectiveVariant === "link" ? (
-        isInteractive ? (
-          <IconSymbol name="arrow.up.right" size={15} color={mutedFgColor} />
-        ) : null
-      ) : isInteractive ? (
-        <IconSymbol name="chevron.right" size={16} color={mutedFgColor} />
-      ) : null}
-    </View>
-  );
+    );
 
   if (externalHref) {
     return (

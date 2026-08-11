@@ -55,7 +55,12 @@ export function Avatar({
         "items-center justify-center overflow-hidden bg-muted",
         className,
       )}
-      style={{ width: size, height: size, borderRadius, borderCurve: "continuous" }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius,
+        borderCurve: "continuous",
+      }}
     >
       {!showImage || !loaded ? (
         <Text

@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Pressable, Platform } from "react-native";
+import { View, Pressable, Platform, StyleSheet } from "react-native";
 import * as AccordionPrimitive from "@rn-primitives/accordion";
 import Animated from "react-native-reanimated";
 import { entering, exiting } from "../animate";
@@ -84,7 +84,16 @@ export interface AccordionItemProps extends React.ComponentPropsWithoutRef<
   contentClassName?: string;
   children?: React.ReactNode;
   showBottomBorder?: boolean;
-  iconPosition?: "left" | "right";
+  iconPosition?: "left" | "right" | "none";
+  showIcon?: boolean;
+  /** Insets the bottom border from one edge by this many pixels — e.g. so
+   * it doesn't render underneath a leading avatar. Ignored unless
+   * `offSetDirection` is also set. No effect if `showBottomBorder` is false. */
+  borderOffset?: number;
+  /** Which edge `borderOffset` insets from: "right" pushes the border's
+   * *start* inward (a gap on the left — the DataRow avatar case), "left"
+   * pulls its *end* inward (a gap on the right). */
+  offSetDirection?: "left" | "right";
 }
 
 /** Reads the enclosing item's expanded state via context — must be rendered
@@ -117,14 +126,25 @@ export function AccordionItem({
   children,
   showBottomBorder = true,
   iconPosition = "right",
+  showIcon = true,
+  borderOffset,
+  offSetDirection,
   ...props
 }: AccordionItemProps) {
+  const borderColor = useThemeColor("border");
+  // A plain className border-b always spans the item's full width — an
+  // explicit View is what actually lets one edge inset independently
+  // (e.g. so it doesn't render underneath a leading avatar).
+  const offsetStyle =
+    showBottomBorder && offSetDirection && borderOffset
+      ? offSetDirection === "right"
+        ? { marginLeft: borderOffset }
+        : { marginRight: borderOffset }
+      : null;
+
   return (
     <AccordionPrimitive.Item value={value} asChild>
-      <View
-        className={cn(showBottomBorder && "border-b border-border", className)}
-        {...props}
-      >
+      <View className={cn(className)} {...props}>
         <AccordionPrimitive.Trigger asChild>
           <Pressable
             className={cn(
@@ -134,11 +154,11 @@ export function AccordionItem({
             accessible={true}
             accessibilityRole="button"
           >
-            {iconPosition === "left" && (
+            {iconPosition === "left" && showIcon && (
               <AccordionChevron iconPosition="left" />
             )}
             {trigger}
-            {iconPosition === "right" && (
+            {iconPosition === "right" && showIcon && (
               <AccordionChevron iconPosition="right" />
             )}
           </Pressable>
@@ -151,6 +171,14 @@ export function AccordionItem({
             <View className={cn("pb-4 ", contentClassName)}>{children}</View>
           </Animated.View>
         </AccordionPrimitive.Content>
+        {showBottomBorder ? (
+          <View
+            style={[
+              { height: StyleSheet.hairlineWidth, backgroundColor: borderColor },
+              offsetStyle,
+            ]}
+          />
+        ) : null}
       </View>
     </AccordionPrimitive.Item>
   );

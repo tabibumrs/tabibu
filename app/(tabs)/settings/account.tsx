@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { SettingsScreen, SettingsSection, SettingsRow } from "@/components/settings";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { useSessionStore } from "@/store/session-store";
 
 const CONFIG: ScreenLayoutConfig = {
@@ -22,9 +22,18 @@ export default function AccountScreen() {
   const fullName =
     [given, family].filter(Boolean).join(" ") || profile?.user.username || "—";
 
-  async function handleSignOut() {
-    await signOut();
-    router.replace("/auth/login" as any);
+  function handleSignOut() {
+    Alert.alert("Sign out?", "You'll need to sign in again to use this account.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign Out",
+        style: "destructive",
+        onPress: async () => {
+          await signOut();
+          router.replace("/auth/login" as any);
+        },
+      },
+    ]);
   }
 
   return (
@@ -42,14 +51,14 @@ export default function AccountScreen() {
         <SettingsRow label="Username" rightLabel={profile?.user.username ?? "—"} />
       </SettingsSection>
 
-      <Button
-        variant="outline"
-        onPress={handleSignOut}
-        className="mt-2 w-full"
-        textClassName="text-danger"
-      >
-        Sign Out
-      </Button>
+      <SettingsSection>
+        <SettingsRow
+          variant="button"
+          label="Sign Out"
+          destructive
+          onPress={handleSignOut}
+        />
+      </SettingsSection>
     </SettingsScreen>
   );
 }
