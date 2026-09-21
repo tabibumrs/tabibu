@@ -425,20 +425,14 @@ export function CommandMenu({
 
   // Debounced async search. Fires only when `onSearch` is provided.
   // AbortController cancels the previous in-flight request so stale responses
-  // never overwrite a newer query's results.
+  // never overwrite a newer query's results. `handleSearchChange` already set
+  // `isLoading`/reset the previous results the instant this keystroke landed
+  // — this effect's only job is to schedule (and, via its cleanup, re-debounce)
+  // the actual fetch, never to set state synchronously itself.
   useEffect(() => {
-    if (!onSearch) return;
+    if (!onSearch || !search.trim()) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    if (!search.trim()) {
-      abortRef.current?.abort();
-      setAsyncResults(null);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
 
     debounceRef.current = setTimeout(async () => {
       abortRef.current?.abort();
@@ -524,12 +518,32 @@ export function CommandMenu({
     return Object.entries(map).map(([title, data]) => ({ title, data }));
   }, [filtered]);
 
+  // Sets `search` and, in the same event, whatever async-search state that
+  // change implies — not via the debounce effect above, which only ever
+  // reacts to an already-committed `search` value one render later.
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value);
+      if (!onSearch) return;
+      if (value.trim()) {
+        setIsLoading(true);
+      } else {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        abortRef.current?.abort();
+        setAsyncResults(null);
+        setIsLoading(false);
+      }
+    },
+    [onSearch],
+  );
+
   const close = useCallback(() => {
     onOpenChange(false);
     setSearch("");
     setActiveGroup(null);
     setAsyncResults(null);
     setIsLoading(false);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     abortRef.current?.abort();
   }, [onOpenChange]);
 
@@ -687,7 +701,7 @@ export function CommandMenu({
             />
             <SearchInputRow
               search={search}
-              onSearchChange={setSearch}
+              onSearchChange={handleSearchChange}
               placeholder={placeholder}
               dark={dark}
               onClose={close}

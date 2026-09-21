@@ -28,7 +28,6 @@ import {
   type ResolvedDataRowField,
 } from "./field-format";
 import { useDebouncedWidth } from "./use-debounced-width";
-
 export type {
   DataRowConfig,
   DataRowFieldConfig,
