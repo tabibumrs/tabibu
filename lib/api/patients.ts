@@ -13,15 +13,11 @@ import type {
 } from "@/types/patients";
 export type { HttpClient } from "./http-client";
 
-/** GET /patients — the registry list. `params` is deliberately a bare
- * `QueryParams` bag, not a hand-maintained field-by-field type — the
- * backend already declares exactly which keys this endpoint accepts via
- * its own `options.filters`/`options.sort_fields` (the previous
- * `GET /patients` response's `ListOptions`, cached as `listOptions` in
- * `store/patients-store.ts`), so the UI can build this object from that
- * catalog at render time instead of a type here needing a manual update
- * every time a filter is added server-side. An unrecognized/invalid key is
- * simply ignored by the backend, not rejected. */
+/** GET /patients — the registry list. `params` is a bare `QueryParams` bag,
+ * not a hand-maintained type — the backend self-declares its filter catalog
+ * via `options.filters`/`options.sort_fields` (cached as `listOptions` in
+ * `store/patients-store.ts`), so no type here needs updating per new filter.
+ * An unrecognized key is ignored server-side, not rejected. */
 export async function listPatients(
   client: HttpClient,
   params?: QueryParams,
@@ -49,12 +45,10 @@ export async function registerPatient(
   return client.post("/v1/patients", body);
 }
 
-/** PUT /patients/:id — edit-in-place once a patient already exists. Only
- * send keys that actually changed (see `lib/forms.ts`'s `diff`); the
- * backend nil-skips whatever's absent. Unlike `POST /patients`'s bare
- * object, the response is wrapped (`{data, meta}`) — unwrapped here so
- * every caller of this file always gets a plain `Patient` back regardless
- * of which call produced it. */
+/** PUT /patients/:id. Only send changed keys (see `lib/forms.ts`'s `diff`);
+ * backend nil-skips the rest. Response is wrapped (`{data, meta}`) unlike
+ * `POST /patients`'s bare object — unwrapped here so every caller of this
+ * file gets a plain `Patient` regardless of which call produced it. */
 export async function updatePatient(
   client: HttpClient,
   id: string,
@@ -112,11 +106,9 @@ export async function updateQueueEntry(
   return res.data;
 }
 
-/** GET /patients/queue — serves both "everyone currently queued" (no
- * params) and "one patient's own queue history" (`{patient_id}`), the same
- * "bare QueryParams bag, backend self-declares its filter catalog" shape as
- * `listPatients` above — callers pass `{patient_id, department_id, priority,
- * ...}` explicitly. */
+/** GET /patients/queue — serves both "everyone queued" (no params) and
+ * "one patient's queue history" (`{patient_id}`); same self-declared
+ * filter-catalog shape as `listPatients` above. */
 export async function listQueue(
   client: HttpClient,
   params?: QueryParams,

@@ -6,32 +6,20 @@ import { useThemeColor } from "@/hooks/use-theme-color";
 import { ToastCardContent } from "./toast-card-content";
 import type { ToastCardProps } from "./types";
 
-/**
- * Web wraps the shared card with a close button that floats just outside
- * the top-right corner, hidden until hover — matching macOS Notification
- * Center. Native needs no equivalent: it already gets swipe-to-dismiss for
- * free from sonner-native's own gesture handling (see toast.native.tsx's
- * doc comment).
- */
+/** Web wraps the shared card with a close button floating outside the
+ * top-right corner, hidden until hover (macOS Notification Center style).
+ * Native needs no equivalent — it gets swipe-to-dismiss for free. */
 export function ToastCard(props: ToastCardProps) {
   const [hovered, setHovered] = useState(false);
   const mutedColor = useThemeColor("muted-foreground");
   const fgColor = useThemeColor("foreground");
 
-  // Re-invokes sonner's own toast.custom for this same id — a normal
-  // same-id update (see toast-shared.ts's `render` doc comment). Reusing
-  // the exact same <ToastCard {...props}/> element type at the same tree
-  // position is what lets React preserve ToastCardContent's own internal
-  // `expanded` state across this self-triggered update, rather than
-  // resetting it.
-  //
-  // Must explicitly re-apply the same content->Infinity duration override
-  // toast.web.tsx's own `custom()` applies at creation — `props.duration`
-  // here is the caller's real intended value (content toasts drive their
-  // own setTimeout-based auto-dismiss in ToastCardContent instead of the
-  // library's), so passing it straight through would explicitly overwrite
-  // the library's currently-Infinity duration with a finite one on every
-  // expand/collapse, reawakening its own auto-dismiss timer.
+  // Re-invokes sonner's toast.custom for this same id (a same-id update —
+  // see toast-shared.ts's `render`); reusing the same element type/position
+  // lets React preserve ToastCardContent's `expanded` state. Must re-apply
+  // the content->Infinity duration override on every re-invoke, or
+  // `props.duration` would overwrite the library's Infinity with a finite
+  // value and reawaken its auto-dismiss timer.
   function handleExpandedChange(expanded: boolean) {
     sonnerToast.custom(() => <ToastCard {...props} />, {
       id: props.id,

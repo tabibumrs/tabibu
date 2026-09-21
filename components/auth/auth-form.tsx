@@ -43,9 +43,13 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
   return (
     <View className="gap-5">
       <View className="gap-2">
-        <Label>Username</Label>
+        <Label>
+          <Label.Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Username
+          </Label.Text>
+        </Label>
         <Input
-          leadingIcon={
+          startContent={
             <IconSymbol name="person.fill" size={18} color={iconMuted} />
           }
           value={username}
@@ -57,25 +61,29 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
           textContentType="username"
           returnKeyType="next"
           editable={hasServer}
+          accessibilityLabel="Username"
+          isRequired
         />
       </View>
 
       <View className="gap-2">
-        <Label>Password</Label>
+        <Label>
+          <Label.Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Password
+          </Label.Text>
+        </Label>
         <PasswordInput
           value={password}
           onChangeText={setPassword}
           placeholder="Enter password"
           variant="card"
-          className={error ? "border-destructive" : undefined}
           textContentType="password"
           returnKeyType="go"
           onSubmitEditing={submit}
           editable={hasServer}
+          isRequired
+          errorMessage={error ?? undefined}
         />
-        {error ? (
-          <Text className="text-sm text-destructive">{error}</Text>
-        ) : null}
       </View>
 
       <Button
@@ -84,6 +92,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
         disabled={!hasServer}
         className="w-full"
         size="md"
+        haptic
       >
         Sign in
       </Button>

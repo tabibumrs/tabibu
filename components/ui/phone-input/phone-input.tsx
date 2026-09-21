@@ -46,13 +46,10 @@ const countryOptions: SelectOption[] = countries.map((c) => ({
 }));
 
 /**
- * The device's own region (e.g. "KE", "US"), read once at module load —
- * device locale doesn't change mid-session, so there's no need to re-read
- * it on every render. Falls back to Kenya when the device reports no
- * region, or one this component doesn't have a dial code for. Note: iOS
- * Simulator / Android Emulator default their region to "US" unless you
- * explicitly change it under Settings → General → Language & Region — that
- * default reflects the simulator's own configuration, not a detection bug.
+ * Device region, read once at module load (locale doesn't change
+ * mid-session). Falls back to Kenya if the device has no region or one
+ * without a dial code here. Simulators/emulators default to "US" unless
+ * changed in Settings — that's their own config, not a detection bug.
  */
 const DEVICE_DEFAULT_COUNTRY_CODE: string = (() => {
   const region = getLocales()[0]?.regionCode;
@@ -60,11 +57,9 @@ const DEVICE_DEFAULT_COUNTRY_CODE: string = (() => {
 })();
 
 /**
- * Finds which known country's dial code `value` actually starts with —
- * picking the longest match so an ambiguous shared prefix (e.g. "+1" is
- * both US and Canada) doesn't misfire against a longer, more specific dial
- * code. Falls back to `fallback` when `value` is empty or matches none of
- * `countries` (an unsupported dial code — nothing to detect against).
+ * Finds the country whose dial code `value` starts with, picking the
+ * longest match so a shared prefix (e.g. "+1" for US/Canada) doesn't
+ * misfire against a more specific one. Falls back when nothing matches.
  */
 function findCountryForValue(value: string, fallback: Country): Country {
   if (!value) return fallback;
@@ -75,12 +70,9 @@ function findCountryForValue(value: string, fallback: Country): Country {
 }
 
 /**
- * True when `value` is exactly a known dial code with nothing typed after
- * it (e.g. `"+254"`) — the precise shape `handleChange` below produces the
- * moment its digits become empty (typed-then-deleted, or the country
- * picker was used but no number was ever entered). Exact equality against
- * the known list, not a length/pattern guess, since this is the one place
- * that actually has the dial codes to check against.
+ * True when `value` is exactly a known dial code with no digits typed
+ * after it (e.g. `"+254"`) — the shape `handleChange` produces when the
+ * number is emptied out or never entered.
  */
 export function isBareDialCode(value: string): boolean {
   return countries.some((c) => c.dial === value);
@@ -122,12 +114,9 @@ export const PhoneInput = React.forwardRef<
   },
   ref,
 ) {
-  // Detect the country from an incoming persisted value (e.g. a draft
-  // restored from storage) rather than always defaulting to `defaultCountry`
-  // — otherwise a non-default-country number renders as empty on mount even
-  // though the underlying value is intact (its dial code never matches the
-  // hardcoded default, and the old fallback of blindly stripping every
-  // leading digit after "+" ate the whole number with nothing left to show).
+  // Detect country from an incoming persisted value rather than always
+  // defaulting to `defaultCountry` — otherwise a non-default-country number
+  // renders as empty on mount (its dial code never matches the default).
   const [country, setCountry] = useState(() =>
     findCountryForValue(
       value,
@@ -177,8 +166,9 @@ export const PhoneInput = React.forwardRef<
         value={selectedCode}
         onValueChange={handleCountryChange}
         searchPlaceholder="Search"
-        className="me-2 h-8 min-h-0 w-24 border-0 border-e border-border rounded-none bg-transparent px-0 pe-2 active:bg-transparent"
+        className="me-2 h-8 min-h-0 w-26 border-0 border-e border-border rounded-none bg-transparent px-0 py-0 pe-2 active:bg-transparent"
         contentClassName="min-w-38"
+        presentation="overlay"
       />
       <TextInput
         ref={ref}

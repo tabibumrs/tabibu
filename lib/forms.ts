@@ -20,27 +20,21 @@ export function formatLabel(key: string): string {
 }
 
 /**
- * Converts a raw backend enum's string values (from GET /enums, e.g.
- * `["cash","mpesa","private_insurance","sha"]`) into `<Select>`-ready
- * options, title-casing each value via formatLabel.
- *
- * Deliberately simple — no acronym dictionary, so `"sha"` becomes `"Sha"`
- * not `"SHA"`. A caller needing exact labels should pass hand-written
- * `options` instead of this helper.
+ * Converts a raw backend enum's string values (e.g. from GET /enums) into
+ * `<Select>`-ready options via formatLabel. Deliberately simple — no
+ * acronym dictionary, so `"sha"` becomes `"Sha"` not `"SHA"`; pass
+ * hand-written `options` instead when exact labels matter.
  */
 export function enumOptions(values: string[]): SelectOption[] {
   return values.map((value) => ({ label: formatLabel(value), value }));
 }
 
 /**
- * Strips keys whose value is `""` from a flat request object before it
- * goes over the wire. DynamicForm model-mode objects are always
- * fully-populated (empty string, not `undefined`) so type inference never
- * hits its "cannot infer from undefined" gap — but several backend enum
- * fields (`blood_group`, `payment_type`, ...) have a custom JSON
- * unmarshaler that *rejects* an explicit `""` (only an absent key or
- * `null` leaves the field unset); this closes that gap at the API-call
- * boundary rather than each screen having to remember to.
+ * Strips keys whose value is `""` before a request goes over the wire.
+ * DynamicForm model-mode objects are always fully-populated with `""` (not
+ * `undefined`), but some backend enum fields' JSON unmarshaler rejects an
+ * explicit `""` (only an absent key/`null` leaves it unset) — this closes
+ * that gap once at the API boundary instead of per-screen.
  */
 export function stripBlank<T extends object>(obj: T): Partial<T> {
   const result: Partial<T> = {};
@@ -52,12 +46,10 @@ export function stripBlank<T extends object>(obj: T): Partial<T> {
 }
 
 /**
- * Compares two same-shaped objects key-by-key and returns only the keys of
- * `next` whose value differs from `prev`'s — for building a PATCH-style
- * update body once a record already exists server-side, so an unchanged
- * field (e.g. `email`) is never re-sent and can't trip a uniqueness check
- * it never actually violated. Shallow `!==` comparison, which is exactly
- * right for DynamicForm's flat model objects.
+ * Returns only the keys of `next` that differ from `prev` — for a
+ * PATCH-style update body, so an unchanged field (e.g. `email`) is never
+ * re-sent and can't trip a uniqueness check it never violated. Shallow
+ * `!==`, which is exactly right for DynamicForm's flat model objects.
  */
 export function diff<T extends object>(prev: T, next: T): Partial<T> {
   const result: Partial<T> = {};
@@ -73,13 +65,10 @@ export function diff<T extends object>(prev: T, next: T): Partial<T> {
 
 /**
  * Converts DynamicForm draft values into QueryParams for a list-filter
- * request. DynamicForm's "date" field type produces a Date object, which
- * QueryParams/buildQueryString doesn't know how to stringify — convert to
- * an ISO date string here. buildQueryString already drops undefined/""
- * keys on its own, so blanks need no extra handling. Shared by anything
- * that writes into ScreenLayoutContextValue's filterValues — the filter
- * sheet's own Apply button, and the search takeover's auto-wired "query"
- * writes (see screen-header-row.tsx) — so both normalize the same way.
+ * request. DynamicForm's "date" fields produce a `Date`, which
+ * buildQueryString can't stringify — converted to an ISO date string here.
+ * Shared by the filter sheet's Apply button and the search takeover's
+ * auto-wired "query" writes, so both normalize the same way.
  */
 export function toFilterQueryParams(values: FormValues): QueryParams {
   const params: QueryParams = {};

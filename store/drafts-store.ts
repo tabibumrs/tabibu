@@ -1,12 +1,8 @@
 /**
- * Drafts store — a generic, opaque, two-level "unsaved work" registry
- * (module → entries), so any multi-step create/edit screen (registration
- * today, others later — clinical notes, etc.) can persist in-progress work
- * without losing it to an app restart or a crashed web tab, and so a
- * global "you have unsaved work" surface (components/forms/draft-inbox/)
- * can group by module and list each pending entry underneath. See
- * hooks/use-draft.ts for the screen-facing API — screens should use that
- * hook, not this store directly.
+ * Drafts store — generic, opaque, two-level "unsaved work" registry
+ * (module → entries) so create/edit screens survive an app restart or
+ * crashed tab, and a global "unsaved work" surface can group entries by
+ * module. Screens should use hooks/use-draft.ts, not this store directly.
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -87,10 +83,8 @@ export const useDraftsStore = create<DraftsState>()(
     {
       name: "tabibu-drafts",
       storage: createJSONStorage(() => asyncStorage),
-      // A blob persisted before `totalCount` existed rehydrates with
-      // `modules` populated but no `totalCount` key — recompute it here
-      // rather than trusting the merge, so drafts saved before this field
-      // was added don't leave the pill wrongly hidden until the next
+      // Blobs persisted before `totalCount` existed rehydrate without it —
+      // recompute here so the pill isn't wrongly hidden until the next
       // save/discard.
       onRehydrateStorage: () => (state) => {
         if (state) state.totalCount = countEntries(state.modules);

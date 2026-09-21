@@ -1,5 +1,5 @@
-import { useState, useEffect, type ReactElement } from "react";
-import { View, StyleSheet, Platform } from "react-native";
+import { useState, useEffect, useRef, type ReactElement } from "react";
+import { View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -17,6 +17,7 @@ import {
   CARD_GAP,
   CARDS_PADDING,
   HEADER_TOP_EXTRA,
+  TAB_STRIP_H,
 } from "@/components/screens/screen-layout/constants";
 import { ScreenTabStrip } from "@/components/screens/screen-layout/screen-tab-strip";
 import { ScreenSearchOverflowPills } from "@/components/screens/screen-layout/screen-search-overflow-pills";
@@ -30,7 +31,8 @@ import { ScreenFilterSheet } from "@/components/screens/screen-layout/screen-fil
 import { createTabChangeHandler } from "./handle-tab-change";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import type { QueryParams } from "@/lib/api/http-client";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
+import { Glass } from "@/components/ui/glass";
 
 interface ScreenLayoutTabsProps {
   config: ScreenLayoutConfig;
@@ -51,7 +53,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedOption, setSelectedOption] = useState("");
   const [isSearchExpanded, setSearchExpanded] = useState(false);
-  const [isFilterExpanded, setFilterExpanded] = useState(false);
+  const filterSheetRef = useRef<BottomSheetMethods>(null);
   const [filterValues, setFilterValuesState] = useState<
     Record<string, QueryParams>
   >(() => {
@@ -110,8 +112,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     setSelectedOption,
     isSearchExpanded,
     setSearchExpanded,
-    isFilterExpanded,
-    setFilterExpanded,
+    filterSheetRef,
     filterValues,
     setFilterValues,
   };
@@ -128,6 +129,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
         <Tabs.Container
           headerHeight={expandedHeight}
           minHeaderHeight={collapsedHeight}
+          allowHeaderOverscroll
           onTabChange={({ tabName }) => handleTabChange(tabName)}
           headerContainerStyle={{
             backgroundColor: "transparent",
@@ -149,23 +151,24 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
           renderTabBar={(tabBarProps) => {
             if (md) return null;
             return (
-              <Animated.View
-                style={[padStyle]}
-                className="relative self-center border border-border overflow-hidden flex items-center justify-center rounded-full"
-              >
-                <AdaptiveView
-                  style={StyleSheet.absoluteFillObject}
-                  blurIntensity={80}
-                  activate={Platform.OS !== "android"}
-                  className="bg-card"
-                  glassEffect="regular"
-                  opacity={1}
-                />
-                <ScreenTabStrip
-                  tabs={config.tabs!}
-                  activeTab={activeTabName}
-                  onTabChange={tabBarProps.onTabPress}
-                />
+              <Animated.View style={padStyle} className="self-center">
+                <Glass
+                  interactive
+                  radius={999}
+                  fallbackClassName="bg-card border border-border"
+                  className="py-1"
+                  style={{
+                    height: TAB_STRIP_H,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <ScreenTabStrip
+                    tabs={config.tabs!}
+                    activeTab={activeTabName}
+                    onTabChange={tabBarProps.onTabPress}
+                  />
+                </Glass>
               </Animated.View>
             );
           }}

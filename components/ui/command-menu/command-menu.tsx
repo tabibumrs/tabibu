@@ -20,14 +20,13 @@ import {
   useColorScheme,
   useWindowDimensions,
   type LayoutChangeEvent,
-  StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "@/lib/utils";
-import Svg, { Path } from "react-native-svg";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Grid } from "@/components/ui/grid";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
+import { Input } from "@/components/ui/input";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { PILL_MARGIN } from "../floating-tab-bar";
 
@@ -73,11 +72,10 @@ export interface CommandMenuProps extends React.ComponentPropsWithoutRef<
    */
   renderItem?: (item: CommandItem, onSelect: () => void) => React.ReactElement;
   /**
-   * Async search function. When provided, the internal in-memory filter is
-   * bypassed and results come from this call instead. The function receives the
-   * current query and an AbortSignal — throw or ignore if the signal is aborted.
-   * Calls are debounced at 300 ms. When the query is empty, `items` is shown as
-   * the initial/browse state so the panel is never blank on open.
+   * Async search function. When provided, bypasses the in-memory filter;
+   * receives the query and an AbortSignal to ignore/throw on. Debounced at
+   * `searchDebounceMs`. When the query is empty, `items` is shown as the
+   * initial/browse state.
    */
   onSearch?: (query: string, signal: AbortSignal) => Promise<CommandItem[]>;
   /** Debounce delay in ms for `onSearch` calls. @default 300 */
@@ -88,10 +86,9 @@ const isNative = Platform.OS !== "web";
 const isIOS = Platform.OS === "ios";
 
 // ── Module-level sub-components ────────────────────────────────────────────
-// Defined outside CommandMenu so their type identity is stable across renders.
-// Components defined inside a render function get a new type on every render,
-// causing React to unmount/remount — which dismisses the keyboard on each
-// keystroke. Stable module-level types fix this entirely.
+// Defined outside CommandMenu so their type identity is stable — components
+// defined inside a render function remount on every render, which would
+// dismiss the keyboard on each keystroke.
 
 interface SearchInputRowProps {
   search: string;
@@ -112,35 +109,25 @@ const SearchInputRow = React.memo(function SearchInputRow({
 
   return (
     <View
-      className="flex-row items-center transparent rounded-2xl justify-between "
+      className="flex-row items-center transparent rounded-2xl justify-between"
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
     >
-      <View
-        className={cn(
-          "flex-row items-center gap-3 px-4 transparent relative rounded-full  overflow-hidden ",
-          isNative && "border border-border",
-        )}
+      <Glass
+        interactive
+        radius={28}
+        fallbackClassName={
+          isNative ? "bg-card border border-border" : "bg-transparent"
+        }
+        hideBorder={!isNative}
+        disabled={!isNative}
         style={{
           height: 56,
           width: containerWidth - (isNative ? 60 : 0),
+          alignItems: "center",
         }}
       >
-        <Svg
-          width={16}
-          height={16}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#71717a"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{ zIndex: 10 }}
-        >
-          <Path d="M11 17.25a6.25 6.25 0 1 1 0-12.5 6.25 6.25 0 0 1 0 12.5Z" />
-          <Path d="m16 16 4.5 4.5" />
-        </Svg>
-        <TextInput
-          className="flex-1 text-base text-foreground focus:outline-none"
+        <Input
+          className="text-base text-foreground focus:outline-none"
           placeholder={placeholder}
           placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
           value={search}
@@ -148,63 +135,73 @@ const SearchInputRow = React.memo(function SearchInputRow({
           autoFocus
           returnKeyType="search"
           accessibilityLabel="Command search"
-          style={{ height: 56, width: "100%", zIndex: 10 }}
+          style={{ height: 56, width: containerWidth - (isNative ? 60 : 0) }}
+          variant="ghost"
+          startContent={
+            <IconSymbol
+              name="magnifyingglass"
+              size={16}
+              color={dark ? "#a1a1aa" : "#71717a"}
+            />
+          }
+          endContent={
+            search.length > 0 ? (
+              <Pressable onPress={() => onSearchChange("")} hitSlop={8}>
+                <View
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    backgroundColor: dark ? "#52525b" : "#d4d4d8",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: dark ? "#a1a1aa" : "#71717a",
+                      lineHeight: 14,
+                    }}
+                  >
+                    ✕
+                  </Text>
+                </View>
+              </Pressable>
+            ) : undefined
+          }
         />
-        <AdaptiveView
-          style={StyleSheet.absoluteFillObject}
-          blurIntensity={80}
-          glassEffect="regular"
-          activate={isIOS}
-          className="bg-card"
-          opacity={1}
-        />
-        {search.length > 0 && (
-          <Pressable onPress={() => onSearchChange("")} hitSlop={8}>
-            <View
-              style={{
-                width: 18,
-                height: 18,
-                borderRadius: 9,
-                backgroundColor: dark ? "#52525b" : "#d4d4d8",
-                alignItems: "center",
-                justifyContent: "center",
-                zIndex: 10,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 10,
-                  color: dark ? "#a1a1aa" : "#71717a",
-                  lineHeight: 14,
-                }}
-              >
-                ✕
-              </Text>
-            </View>
-          </Pressable>
-        )}
-      </View>
+      </Glass>
       {isNative && (
-        <HapticPressable
-          onPress={onClose}
-          hitSlop={8}
-          className="rounded-full transparent relative flex-row items-center justify-center overflow-hidden border border-border"
-          style={{ height: 56, width: 56 }}
+        <Glass
+          interactive
+          radius={28}
+          fallbackClassName="bg-card border border-border"
+          style={{
+            height: 56,
+            width: 56,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            activate={isIOS}
-            className="bg-card"
-            glassEffect="regular"
-            opacity={1}
-          />
-          <IconSymbol
-            name="xmark"
-            size={16}
-            color={dark ? "#a1a1aa" : "#71717a"}
-          />
-        </HapticPressable>
+          <HapticPressable
+            onPress={onClose}
+            hitSlop={8}
+            style={{
+              height: 56,
+              width: 56,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <IconSymbol
+              name="xmark"
+              size={16}
+              color={dark ? "#a1a1aa" : "#71717a"}
+            />
+          </HapticPressable>
+        </Glass>
       )}
     </View>
   );
@@ -223,77 +220,67 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
 }: GroupPillsRowProps) {
   if (groups.length === 0) return null;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="always"
-      style={{
-        alignSelf: "flex-start",
-        width: "100%",
-        height: 45,
-        flexGrow: 0,
-      }}
-      contentContainerStyle={{
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        gap: 8,
-      }}
-      className="relative rounded-2xl my-2 "
+    <Glass
+      interactive
+      radius={999}
+      className="h-max flex flex-row items-center relative rounded-full p-1"
+      hideBorder={!isNative}
+      disabled={!isNative}
     >
-      <HapticPressable
-        className={cn(
-          "px-3 py-1.5 rounded-full h-max relative overflow-hidden flex flex-row items-center",
-          !activeGroup ? "bg-primary" : "bg-transparent",
-        )}
-        onPress={() => onGroupChange(null)}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="always"
+        style={{
+          alignSelf: "flex-start",
+          width: "100%",
+          flexGrow: 0,
+        }}
       >
-        <AdaptiveView
-          style={StyleSheet.absoluteFillObject}
-          blurIntensity={80}
-          glassEffect="regular"
-          activate={isIOS}
-          className={cn(!activeGroup ? "bg-primary" : "bg-card")}
-          opacity={1}
-        />
-        <Text
-          className={cn(
-            "text-xs font-semibold",
-            !activeGroup ? "text-primary-foreground" : "text-foreground",
-          )}
-        >
-          All
-        </Text>
-      </HapticPressable>
-      {groups.map((group) => (
         <HapticPressable
-          key={group}
+          onPress={() => onGroupChange(null)}
           className={cn(
-            "px-3 py-1.5 rounded-full h-max relative overflow-hidden flex flex-row items-center",
-            activeGroup === group ? "bg-primary" : "bg-transparent",
+            "rounded-full px-4 py-2",
+            activeGroup === null && "bg-primary",
           )}
-          onPress={() => onGroupChange(activeGroup === group ? null : group)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+          }}
         >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            glassEffect="regular"
-            activate={isIOS}
-            className={cn(activeGroup === group ? "bg-primary" : "bg-card")}
-            opacity={1}
-          />
           <Text
             className={cn(
               "text-xs font-semibold",
-              activeGroup === group
-                ? "text-primary-foreground"
-                : "text-foreground",
+              !activeGroup ? "text-primary-foreground" : "text-foreground",
             )}
           >
-            {group}
+            All
           </Text>
         </HapticPressable>
-      ))}
-    </ScrollView>
+        {groups.map((group) => (
+          <HapticPressable
+            key={group}
+            onPress={() => onGroupChange(activeGroup === group ? null : group)}
+            className={cn(
+              "rounded-full px-4 py-2",
+              activeGroup === group && "bg-primary",
+            )}
+            style={{ flexDirection: "row", alignItems: "center" }}
+          >
+            <Text
+              className={cn(
+                "text-xs font-semibold",
+                activeGroup === group
+                  ? "text-primary-foreground"
+                  : "text-foreground",
+              )}
+            >
+              {group}
+            </Text>
+          </HapticPressable>
+        ))}
+      </ScrollView>
+    </Glass>
   );
 });
 
@@ -594,20 +581,16 @@ export function CommandMenu({
     : { flex: 1 };
 
   const Results = (
-    <View
-      className={cn(
-        "transparent relative rounded-2xl overflow-hidden max-h-125",
-        isNative && "border border-border",
-      )}
+    <Glass
+      interactive
+      radius={isNative ? 16 : undefined}
+      fallbackClassName={
+        isNative ? "bg-card border border-border" : "bg-transparent"
+      }
+      hideBorder={!isNative}
+      disabled={!isNative}
+      className="max-h-125"
     >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        glassEffect="regular"
-        activate={isIOS}
-        className="bg-card"
-        opacity={1}
-      />
       {isLoading ? (
         <View
           style={{ height: 80, alignItems: "center", justifyContent: "center" }}
@@ -668,7 +651,7 @@ export function CommandMenu({
           stickySectionHeadersEnabled={false}
         />
       )}
-    </View>
+    </Glass>
   );
 
   // ── Native: bottom-sheet, input below results ─────────────────────────────
@@ -693,6 +676,7 @@ export function CommandMenu({
               paddingHorizontal: 12,
               width: "100%",
               maxWidth: 600,
+              gap: 12,
             }}
           >
             {Results}
@@ -708,7 +692,7 @@ export function CommandMenu({
               dark={dark}
               onClose={close}
             />
-            <View style={{ height: InsetBottom }} />
+            <View style={{ height: InsetBottom - 12 }} />
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -730,11 +714,13 @@ export function CommandMenu({
       >
         <Pressable
           className={cn(
-            "px-2 rounded-xl border border-border shadow-lg overflow-hidden max-h-[70%] max-w-5xl w-full ",
+            "px-2 rounded-xl shadow-lg overflow-hidden max-h-[70%] max-w-5xl w-full",
             isNative ? "transparent" : "bg-card",
+            "border border-border",
             className,
           )}
           onPress={() => {}}
+          style={{ gap: 12 }}
         >
           <SearchInputRow
             search={search}

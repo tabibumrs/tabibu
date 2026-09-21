@@ -1,9 +1,10 @@
 import React from "react";
-import { View, Text, Pressable } from "react-native";
+import { StyleSheet, View, Text, Pressable } from "react-native";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { Accordion, AccordionItem } from "@/components/ui/accordion/accordion";
+import { Collapsible } from "@/components/ui/collapsible";
+import { useThemeColor } from "@/hooks/use-theme-color";
 import type { ClinicalOrder } from "@/store/orders-store";
 import type { Patient } from "@/types/patients";
 import { ageFromBirthdate, listName } from "@/lib/format";
@@ -95,17 +96,15 @@ export function OrderAccordion({
 }: OrderAccordionProps) {
   const age = ageFromBirthdate(patient?.person.birthdate);
   const terminal = order.status === "completed" || order.status === "cancelled";
+  const borderColor = useThemeColor("border");
 
   return (
-    <Accordion>
-      <AccordionItem
-        value={order.orderNumber}
-        triggerClassName="gap-3 px-4 py-3 active:bg-accent"
-        contentClassName="bg-muted/40 pt-1"
-        trigger={
-          <OrderTrigger order={order} patient={patient} age={age ?? 0} />
-        }
-      >
+    <Collapsible>
+      <Collapsible.Trigger className="gap-3 px-4 py-3 active:bg-accent">
+        <OrderTrigger order={order} patient={patient} age={age ?? 0} />
+        <Collapsible.Indicator />
+      </Collapsible.Trigger>
+      <Collapsible.Content className="bg-muted/40 pt-1">
         <View className="rounded-xl border border-border bg-card p-4 border-continuous">
           <DetailRow label="Urgency">
             <StatusPill status={order.priority} size="sm" />
@@ -156,7 +155,10 @@ export function OrderAccordion({
             </View>
           )}
         </View>
-      </AccordionItem>
-    </Accordion>
+      </Collapsible.Content>
+      <View
+        style={{ height: StyleSheet.hairlineWidth, backgroundColor: borderColor }}
+      />
+    </Collapsible>
   );
 }

@@ -52,9 +52,10 @@ export function DataFooter({
 
   const pagination = (
     <Pagination
-      total={total_pages}
-      current={page}
+      count={total_pages}
+      page={page}
       onPageChange={(p) => onPageChange?.(p)}
+      size="sm"
     />
   );
 
@@ -85,7 +86,9 @@ export function DataFooter({
         options={PER_PAGE_OPTIONS}
         value={String(per_page)}
         onValueChange={(v) => onPerPageChange?.(Number(v))}
-        className="h-9 min-h-0 w-36 rounded-xl border-continuous"
+        className="h-9 min-h-0 w-42 rounded-xl border-continuous py-0"
+        contentClassName="min-w-42"
+        presentation="overlay"
       />
     </View>
   );

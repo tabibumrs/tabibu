@@ -2,24 +2,19 @@ import {
   forwardRef,
   useCallback,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from "react";
 import { ScrollView } from "react-native";
-import {
-  BottomSheetModal,
-  BottomSheetScrollView,
-  BottomSheetFooter,
-  BottomSheetBackdrop,
-  type BottomSheetFooterProps,
-  type BottomSheetBackdropProps,
-} from "@gorhom/bottom-sheet";
-import { useColorScheme } from "@/hooks/use-color-scheme";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { Drawer, DrawerContent } from "@/components/ui/drawer";
+import { Drawer } from "@/components/ui/drawer";
+import {
+  BottomSheet as PanelBottomSheet,
+  type BottomSheetProps as PanelBottomSheetProps,
+} from "./panelui-bottom-sheet";
 
 export interface BottomSheetMethods {
   present: () => void;
@@ -28,12 +23,49 @@ export interface BottomSheetMethods {
 
 export interface BottomSheetProps {
   children?: ReactNode;
+  /** Percentage strings ("60%") — the same shape every current caller
+   * passes — or a bare number, treated as a pixel height. Converted to
+   * PanelUI's snapPoints shape internally (see toPanelSnapPoints). */
   snapPoints?: (string | number)[];
   header?: ReactElement;
   footer?: ReactElement;
   onDismiss?: () => void;
-  /** Bottom-sheet-only (mobile) — has no equivalent in the md+ Drawer path. */
-  enablePanDownToClose?: boolean;
+  /** Confine the drag gesture to the grabber handle instead of the whole
+   * sheet, so content stays a plain scrollable surface. Off by default
+   * (whole sheet drags via scroll-vs-drag handoff); turn on if that
+   * handoff proves unreliable against the body's own scrolling. */
+  dragHandleOnly?: boolean;
+}
+
+/** "60%" -> { fraction: 0.6 }; a bare number -> { height: n } (pixels) — no
+ * current caller passes one, but the previous (gorhom-backed) prop type
+ * allowed it, so it's kept for parity. */
+function toPanelSnapPoints(
+  points: (string | number)[] | undefined,
+): NonNullable<PanelBottomSheetProps["snapPoints"]> | undefined {
+  if (!points || points.length === 0) return undefined;
+  return points.map((p) =>
+    typeof p === "string" && p.endsWith("%")
+      ? { fraction: parseFloat(p) / 100 }
+      : { height: typeof p === "string" ? parseFloat(p) : p },
+  );
+}
+
+/** The root `snapPoints` prop only reaches PanelBottomSheet's native branch,
+ * not the styled/JS one this wrapper uses — that one needs its own
+ * `Content.detents`, without which the sheet falls back to `size="auto"`
+ * (content-sized, no scroll clamping, one rest position). Converts the same
+ * percentages to the fractions `detents` expects. */
+function toDetents(
+  points: (string | number)[] | undefined,
+): number[] | undefined {
+  const fractions = points
+    ?.filter((p): p is string => typeof p === "string" && p.endsWith("%"))
+    .map((p) => parseFloat(p) / 100);
+  // No current caller passes a bare pixel height (see toPanelSnapPoints'
+  // own note) — dropped rather than guessed at, since Content.detents needs
+  // a fraction of screen height, not a fixed pixel count.
+  return fractions && fractions.length > 0 ? fractions : undefined;
 }
 
 export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
@@ -44,29 +76,40 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
       header,
       footer,
       onDismiss,
-      enablePanDownToClose = true,
+      dragHandleOnly = false,
     },
     ref,
   ) {
     const { md } = useBreakpoint();
-    const sheetRef = useRef<BottomSheetModal>(null);
-    // Track whether the sheet is currently presented and who closed it.
-    // Guards against the gorhom double-fire loop:
-    //   swipe-dismiss → onDismiss → state update → dismiss() → onDismiss again
-    const isPresentedRef = useRef(false);
-    const closedByGestureRef = useRef(false);
-    const insets = useSafeAreaInsets();
+    // Keyed on the joined values, not `snapPoints` itself — callers passing
+    // an inline array literal produce a new reference every render, which
+    // made Content.detents look "changed" and re-run the open/rest effect,
+    // snapping the sheet back to its first detent on every keystroke.
+    const snapPointsKey = snapPoints.join("|");
+    const resolvedSnapPoints = useMemo(
+      () => toPanelSnapPoints(snapPoints),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [snapPointsKey],
+    );
+    const resolvedDetents = useMemo(
+      () => toDetents(snapPoints),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [snapPointsKey],
+    );
+    const [isPresented, setIsPresented] = useState(false);
+    // onOpenChange(false) fires both for user-initiated closes and our own
+    // dismiss() call; forward onDismiss only for the former, matching the
+    // contract callers already rely on.
+    const dismissingProgrammaticallyRef = useRef(false);
 
-    // md+ only — Drawer is a plain controlled `open` boolean, no gesture
-    // double-fire hazard to guard against like the bottom sheet above.
+    // md+ only — Drawer is a plain controlled `open` boolean, no
+    // programmatic-vs-gesture double-fire hazard to guard against like the
+    // bottom sheet above.
     const [drawerOpen, setDrawerOpen] = useState(false);
     const closeDrawer = useCallback(() => {
       setDrawerOpen(false);
       onDismiss?.();
     }, [onDismiss]);
-
-    const colorScheme = useColorScheme();
-    const bgColor = colorScheme === "dark" ? "#09090b" : "#ffffff";
 
     useImperativeHandle(
       ref,
@@ -76,60 +119,31 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
             setDrawerOpen(true);
             return;
           }
-          closedByGestureRef.current = false;
-          isPresentedRef.current = true;
-          sheetRef.current?.present();
+          setIsPresented(true);
         },
         dismiss() {
           if (md) {
             closeDrawer();
             return;
           }
-          // Skip if the gesture already closed it — prevents re-entering gorhom's
-          // dismiss path and firing onDismiss (and therefore onClose) a second time.
-          if (isPresentedRef.current && !closedByGestureRef.current) {
-            sheetRef.current?.dismiss();
-          }
+          dismissingProgrammaticallyRef.current = true;
+          setIsPresented(false);
         },
       }),
       [md, closeDrawer],
     );
 
-    // Called by gorhom after every dismissal — swipe OR programmatic.
-    // We only propagate it as "user closed" when the gesture initiated it.
-    const handleDismiss = useCallback(() => {
-      const fromGesture = !isPresentedRef.current || closedByGestureRef.current;
-      isPresentedRef.current = false;
-      closedByGestureRef.current = false;
-      if (fromGesture) {
-        onDismiss?.();
-      }
-    }, [onDismiss]);
-
-    const renderBackdrop = useCallback(
-      (props: BottomSheetBackdropProps) => (
-        <BottomSheetBackdrop
-          {...props}
-          disappearsOnIndex={-1}
-          appearsOnIndex={0}
-        />
-      ),
-      [],
-    );
-
-    const renderFooter = useCallback(
-      (props: BottomSheetFooterProps) => (
-        <BottomSheetFooter
-          {...props}
-          style={{
-            paddingBottom: insets.bottom + 12,
-            backgroundColor: bgColor,
-          }}
-        >
-          {footer}
-        </BottomSheetFooter>
-      ),
-      [footer],
+    const handleOpenChange = useCallback(
+      (open: boolean) => {
+        setIsPresented(open);
+        if (open) return;
+        const programmatic = dismissingProgrammaticallyRef.current;
+        dismissingProgrammaticallyRef.current = false;
+        if (!programmatic) {
+          onDismiss?.();
+        }
+      },
+      [onDismiss],
     );
 
     // md+: a side Drawer reads better than a sheet sliding up from the
@@ -140,10 +154,8 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
         <Drawer
           open={drawerOpen}
           onOpenChange={(v) => (v ? setDrawerOpen(true) : closeDrawer())}
-          side="right"
-          width={420}
         >
-          <DrawerContent className="flex-1 gap-0 p-0">
+          <Drawer.Content side="end" size="lg" className="flex-1 gap-0 p-0">
             {header}
             <ScrollView
               contentContainerStyle={{ flexGrow: 1 }}
@@ -152,37 +164,30 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
               {children}
             </ScrollView>
             {footer}
-          </DrawerContent>
+          </Drawer.Content>
         </Drawer>
       );
     }
 
     return (
-      <BottomSheetModal
-        ref={sheetRef}
-        index={0}
-        snapPoints={snapPoints}
-        onDismiss={handleDismiss}
-        enablePanDownToClose={enablePanDownToClose}
-        backdropComponent={renderBackdrop}
-        footerComponent={footer ? renderFooter : undefined}
-        handleIndicatorStyle={{
-          backgroundColor: colorScheme === "dark" ? "#52525b" : "#d4d4d8",
-        }}
-        backgroundStyle={{
-          backgroundColor: bgColor,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-        }}
+      <PanelBottomSheet
+        open={isPresented}
+        onOpenChange={handleOpenChange}
+        snapPoints={resolvedSnapPoints}
       >
-        {header}
-        <BottomSheetScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
+        <PanelBottomSheet.Content
+          detents={resolvedDetents}
+          dragHandleOnly={dragHandleOnly}
         >
-          {children}
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+          {header ? (
+            <PanelBottomSheet.Header>{header}</PanelBottomSheet.Header>
+          ) : null}
+          <PanelBottomSheet.Body>{children}</PanelBottomSheet.Body>
+          {footer ? (
+            <PanelBottomSheet.Footer>{footer}</PanelBottomSheet.Footer>
+          ) : null}
+        </PanelBottomSheet.Content>
+      </PanelBottomSheet>
     );
   },
 );

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text } from "react-native";
 import { ScreenLayoutFlashList } from "@/components/screens/screen-layout-tabs";
 import { useScreenLayout } from "@/components/screens/screen-layout";
 import {
@@ -8,6 +7,7 @@ import {
   DataSkeletonRow,
   type DataRowConfig,
 } from "@/components/ui/data";
+import { EmptyTab } from "@/components/shared/empty-tab";
 import { useVisitsStore } from "@/store/visits-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
@@ -154,15 +154,7 @@ export function VisitsTab({
           <DataSkeletonRow />
         )
       }
-      ListEmptyComponent={
-        loading ? null : (
-          <View className="items-center py-10">
-            <Text className="text-sm text-muted-foreground">
-              No visits recorded yet.
-            </Text>
-          </View>
-        )
-      }
+      ListEmptyComponent={loading ? null : <EmptyTab label="Visits" />}
       ListFooterComponent={
         <DataFooter
           meta={listOptions?.meta}

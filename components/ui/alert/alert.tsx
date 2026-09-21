@@ -1,8 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import { usePlatform } from "@/hooks/use-platform";
 import { cn } from "@/lib/utils";
 import { useAlertStore, type AlertRequest } from "./alert-store";
 import type { AlertButton, AlertStatic } from "./types";
@@ -31,7 +30,6 @@ export const Alert: AlertStatic = {
 export function AlertHost() {
   const request = useAlertStore((s) => s.request);
   const dismiss = useAlertStore((s) => s.dismiss);
-  const { isAndroid } = usePlatform();
 
   const fgColor = useThemeColor("foreground");
   const mutedColor = useThemeColor("muted-foreground");
@@ -43,7 +41,6 @@ export function AlertHost() {
     <AlertModal
       request={request}
       dismiss={dismiss}
-      isAndroid={isAndroid}
       fgColor={fgColor}
       mutedColor={mutedColor}
       destructiveColor={destructiveColor}
@@ -55,7 +52,6 @@ export function AlertHost() {
 function AlertModal({
   request,
   dismiss,
-  isAndroid,
   fgColor,
   mutedColor,
   destructiveColor,
@@ -63,7 +59,6 @@ function AlertModal({
 }: {
   request: AlertRequest;
   dismiss: () => void;
-  isAndroid: boolean;
   fgColor: string;
   mutedColor: string;
   destructiveColor: string;
@@ -94,18 +89,12 @@ function AlertModal({
     >
       <Pressable style={styles.backdrop} onPress={handleDismiss}>
         <Pressable style={styles.cardWrap} onPress={(e) => e.stopPropagation()}>
-          <View
-            className="overflow-hidden rounded-3xl border border-border border-continuous"
+          <Glass
+            interactive
+            radius={24}
+            fallbackClassName="bg-card border border-border"
             style={styles.card}
           >
-            <AdaptiveView
-              style={StyleSheet.absoluteFillObject}
-              blurIntensity={80}
-              activate={!isAndroid}
-              className="bg-card"
-              glassEffect="regular"
-              opacity={1}
-            />
             <View className="gap-1 px-5 pt-5 pb-4">
               <Text
                 className="text-base font-bold"
@@ -140,6 +129,10 @@ function AlertModal({
                   )}
                   accessibilityRole="button"
                   accessibilityLabel={button.text ?? "OK"}
+                  // An alert interrupts the user for a decision — the
+                  // confirm/destructive choice is exactly the "consequential"
+                  // press haptics are reserved for. Cancel just backs out.
+                  hapticsDisabled={button.style === "cancel"}
                 >
                   <Text
                     className={cn(
@@ -160,7 +153,7 @@ function AlertModal({
                 </HapticPressable>
               ))}
             </View>
-          </View>
+          </Glass>
         </Pressable>
       </Pressable>
     </Modal>

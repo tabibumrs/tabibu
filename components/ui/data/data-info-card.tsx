@@ -16,23 +16,13 @@ import {
 import { useDebouncedWidth } from "./use-debounced-width";
 
 /**
- * DataInfoCard — a titled section bound to *one* data object (read-only
- * counterpart's card-shaped sibling to DataRow), with optional inline
- * editing via DynamicForm and a placed, dynamically-sized action cluster.
- *
- * Card granularity: one card = one data object. A screen with several
- * related cards either (a) points two cards at the *same* object with
- * different `config`/`editConfig` (e.g. an Identity card and a Contact
- * Details card both bound to the same Person, showing different fields),
- * or (b) for a card whose content genuinely spans multiple backend
- * objects, the caller pre-flattens them into one merged view-model before
- * passing it as `data` — the same convention DataRow's own call sites
- * already use (e.g. `toPatientRowData` flattening Patient + Person). This
- * component never accepts more than one `data` object itself.
- *
- * `DataCard` (a future, separate component) will mirror DataRow's own
- * row-shaped rendering in card form — this component is not that; it's the
- * titled/editable section shape.
+ * DataInfoCard — a titled section bound to one data object (card-shaped
+ * sibling to DataRow), with optional inline editing via DynamicForm. One
+ * card = one data object; a card whose content spans multiple backend
+ * objects gets a pre-flattened merged view-model as `data` (same
+ * convention as DataRow's own `toPatientRowData`). `DataCard` (future) will
+ * mirror DataRow's row-shaped rendering — this is the titled/editable
+ * section shape instead.
  */
 
 export type DataInfoCardActionPlacement =
@@ -130,7 +120,7 @@ export function DataInfoCard<T extends object>({
       {icon ? (
         <IconSymbol name={icon as any} size={16} color={primaryColor} />
       ) : null}
-      <Text className="text-base font-semibold text-foreground">{title}</Text>
+      <Text className="text-lg font-semibold text-foreground">{title}</Text>
     </View>
   );
 

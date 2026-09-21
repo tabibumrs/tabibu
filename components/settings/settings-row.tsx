@@ -7,33 +7,18 @@ import { Switch } from "@/components/ui/switch/switch";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
 /**
- * Determines what renders on the row's trailing edge — the single source
- * of truth for that, rather than inferring it ad hoc from which props
- * happen to be set. Omit `variant` and it's inferred from props (switch >
- * label-only > link > default) for zero-diff backward compatibility with
- * every existing call site; pass it explicitly to override that guess
- * (e.g. an `href` row that should still show the "link" arrow).
+ * Trailing-edge rendering for the row. Auto-inferred from props when
+ * omitted (switch > label-only > link > default); pass explicitly to
+ * override (e.g. an `href` row that should still show the link arrow).
  *
- * - `default`: chevron.right — drilling down within this app.
- * - `link`: a top-right arrow instead of a chevron — matches iOS's own
- *   convention of distinguishing "this leaves the app" (external URL)
- *   from "this pushes another screen." Auto-inferred whenever
- *   `externalHref` is set.
- * - `switch`: a Switch control; the row itself stops being pressable,
- *   only the switch is (matches iOS Settings).
- * - `label-only`: a static trailing value (e.g. a version number), no
- *   icon — auto-inferred whenever `rightLabel` is set on a
- *   non-interactive row.
- * - `button`: no leading icon, no trailing accessory — just the label,
- *   centered (e.g. "Sign Out"). Combine with `destructive` for red text.
- *   Explicit-only, never auto-inferred.
+ * - `link`: top-right arrow instead of chevron (iOS convention for "leaves
+ *   the app"). Auto-inferred from `externalHref`.
+ * - `switch`: row itself isn't pressable, only the switch is.
+ * - `label-only`: static trailing text, no icon. Auto-inferred from `rightLabel`.
+ * - `button`: no icon/accessory, centered label. Explicit-only.
  */
 type SettingsRowVariant =
-  | "default"
-  | "link"
-  | "switch"
-  | "label-only"
-  | "button";
+  "default" | "link" | "switch" | "label-only" | "button";
 
 interface SettingsRowProps {
   /** SF Symbol name, rendered in a soft tinted badge. Omit for a row with no leading icon. */
@@ -159,7 +144,7 @@ export function SettingsRow({
         asChild
         disabled={disabled}
       >
-        <HapticPressable className="active:opacity-60">{body}</HapticPressable>
+        <HapticPressable className="active:bg-muted">{body}</HapticPressable>
       </ExternalLink>
     );
   }
@@ -168,7 +153,7 @@ export function SettingsRow({
     return (
       <HapticPressable
         onPress={() => router.push(href)}
-        className="active:opacity-60"
+        className="active:bg-muted bg-card"
         disabled={disabled}
       >
         {body}
@@ -178,7 +163,7 @@ export function SettingsRow({
 
   if (onPress) {
     return (
-      <HapticPressable onPress={onPress} className="active:opacity-60">
+      <HapticPressable onPress={onPress} className="active:bg-muted">
         {body}
       </HapticPressable>
     );

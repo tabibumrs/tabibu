@@ -21,13 +21,9 @@ import {
 } from "@/lib/auth/profile";
 import type { Profile } from "@/types/admin";
 
-/**
- * Module-level 401 handler — defined as a regular function (hoisted) so it can
- * be referenced both inside the store creator and inside the persist options
- * (onRehydrateStorage), which are evaluated before useSessionStore is assigned.
- * By the time this function is actually called (from an axios interceptor), the
- * store is fully initialised.
- */
+/** Hoisted (not a closure) so it can be referenced from both the store
+ * creator and onRehydrateStorage, both evaluated before useSessionStore is
+ * assigned. By call time (an axios interceptor), the store is ready. */
 function handleUnauthorized(): void {
   const state = useSessionStore.getState();
   if (!state.isAuthenticated) return;
@@ -59,15 +55,10 @@ function errorMessage(err: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-/**
- * Pushes a profile's CASL rules into ability-store, then loads that profile's
- * own saved rail/UI prefs (store/ui-store.ts `loadForProfile`) — each saved
- * profile keeps its own starred modules, rail position, etc., since two
- * profiles can be entirely different accounts at different hospitals. A
- * profile signing in for the first time has its rail seeded from "which
- * modules can this user view," derived straight from the backend's
- * privileges. No department concept: see lib/auth/profile.ts for why.
- */
+/** Pushes a profile's CASL rules into ability-store, then loads its saved
+ * rail/UI prefs — each profile keeps its own (they can be different
+ * accounts at different hospitals). A first-time profile has its rail
+ * seeded from which modules its privileges allow viewing. */
 async function applyProfile(profile: Profile) {
   const rules = rulesFromPrivileges(profile.privileges, profile.isSuperAdmin);
   useAbilityStore.getState().setRules(rules);
@@ -257,11 +248,9 @@ export const useSessionStore = create<SessionState>()(
       }),
       onRehydrateStorage: () => (state) => {
         void (async () => {
-          // `finally` guarantees hasHydrated always flips, even if anything
-          // above throws (a secureStore read failure, a bad applyProfile
-          // call, etc.) — without it, an exception here permanently hangs
-          // the app on the hydration-gated splash/loading screen, since
-          // nothing else ever sets hasHydrated to true.
+          // `finally` guarantees hasHydrated flips even if anything above
+          // throws — otherwise the app hangs forever on the
+          // hydration-gated splash screen.
           try {
             if (state?.activeProfileId) {
               const profile = state.profiles.find(

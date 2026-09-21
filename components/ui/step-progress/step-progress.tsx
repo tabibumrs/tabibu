@@ -83,17 +83,10 @@ function StepDot({
 
   return (
     <View className="items-center gap-1">
-      {/* Ring around the current step's dot — distinct from the dot's own
-       * completed/pending fill, so a completed-but-currently-viewed step
-       * (e.g. after tapping Back) still reads as "you are here", not just
-       * "done". `border-2 p-0.5` stays on unconditionally (only the border
-       * *color* toggles) rather than conditionally adding/removing the
-       * border — Android's border-radius clipping gets unreliable
-       * (sometimes renders square) specifically when borderWidth itself
-       * changes across renders, not just its color; keeping the box model
-       * constant turns a step change into a plain repaint instead of a
-       * re-composite. `overflow: "hidden"` is extra insurance for the same
-       * Android clip-path flakiness. */}
+      {/* Ring shows "current", separate from the dot's completed/pending
+       * fill. Border stays on unconditionally (only its color toggles) —
+       * Android's border-radius clipping goes flaky when borderWidth itself
+       * changes across renders. overflow:hidden is extra insurance. */}
       <View
         className={cn(
           "items-center justify-center rounded-full border-2 p-0.5",

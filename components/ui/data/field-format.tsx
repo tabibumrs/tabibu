@@ -7,13 +7,10 @@ import { Price } from "@/components/ui/price";
 import { StatusPill } from "@/components/ui/status-pill";
 
 /**
- * Shared field-resolution/formatting engine — the "infer from the data's
- * own shape, override per-key via config" pipeline `DataRow` (read-only
- * rows) and `DataInfoCard` (titled sections) both render through, so a
- * field looks and behaves identically whether it ends up in a row's
- * overflow Grid or a card's own body. Row-specific concerns (pinned/avatar
- * leading slots, width-capacity fitting into a horizontal strip) stay in
- * `data-row.tsx` — they don't apply to a card's Grid layout.
+ * Shared field-resolution/formatting engine that `DataRow` and
+ * `DataInfoCard` both render fields through, so a field looks and behaves
+ * identically in either. Row-only concerns (pinned/avatar slots,
+ * width-capacity fitting) stay in `data-row.tsx`.
  */
 
 export type DataRowFieldType =
@@ -32,19 +29,14 @@ export interface DataRowFieldConfig<T = unknown> {
   type?: DataRowFieldType;
   label?: string;
   hidden?: boolean;
-  /** Always renders inline, exempt from the width-capacity cut — for
-   * exactly the row's title/subtitle-style fields. Not the same as the
-   * default "persistent" behavior: a pinned field never overflows even
-   * under width pressure; a persistent field can. Row-only — a card has no
-   * width-capacity cut to be exempt from. */
+  /** Always renders inline, exempt from the width-capacity cut (the row's
+   * title/subtitle fields) — unlike default "persistent" fields, which can
+   * overflow under width pressure. Row-only. */
   pinned?: boolean;
-  /** Marks this field as the row's avatar — rendered via `Avatar` in the
-   * leading slot, before the pinned fields, instead of going through the
-   * normal pinned/persistent/additional pipeline (it never renders inline
-   * as an ordinary field, and never overflows into the accordion). The
-   * field's own value must be an `{ given?, family?, photoUrl? }` object.
-   * At most one field should be marked this way; if several are, the first
-   * one found wins. Row-only. */
+  /** Marks this field as the row's avatar, rendered via `Avatar` in the
+   * leading slot instead of the normal pinned/persistent/additional
+   * pipeline. Value must be `{ given?, family?, photoUrl? }`. At most one
+   * per row (first one found wins). Row-only. */
   avatar?: boolean;
   /** Always overflows into the Accordion, regardless of available width.
    * Row-only. */
@@ -125,11 +117,9 @@ export function resolveFields<T extends object>(
     .filter((f) => !f.hidden);
 }
 
-// RN has no cheap pre-layout text measurement, so a type-driven default
-// (a date column is always roughly the same width) handles the common case
-// for free; `config[key].width` is the escape hatch for a field whose
-// default is wrong. object/list never reach this table — they're always
-// additional/section-rendered.
+// RN has no cheap pre-layout text measurement, so widths default per type
+// (`config[key].width` overrides one field). object/list never reach this
+// table — they're always section-rendered, not width-fit.
 export const DEFAULT_FIELD_WIDTH: Record<DataRowFieldType, number> = {
   text: 120,
   date: 150,

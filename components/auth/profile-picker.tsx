@@ -1,9 +1,10 @@
-import React, { forwardRef, useImperativeHandle, useRef } from "react";
-import { View, Text, Pressable } from "react-native";
+import { forwardRef, useImperativeHandle, useRef } from "react";
+import { ScrollView, View, Text } from "react-native";
 import { useSessionStore } from "@/store/session-store";
 import type { Profile } from "@/types/admin";
 import { Avatar } from "@/components/ui/avatar";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 import {
   BottomSheet,
   type BottomSheetMethods,
@@ -20,10 +21,8 @@ export interface ProfilePickerMethods {
 
 interface ProfilePickerProps {
   /**
-   * "login": self-presents in its own BottomSheet (controlled via the
-   * forwarded ref) — hidden until present() is called. "settings": renders
-   * the list inline instead, since it's a fixed tab section there, not a
-   * sheet trigger.
+   * "login": self-presents in its own BottomSheet via the forwarded ref.
+   * "settings": renders the list inline (a fixed tab section, not a sheet).
    */
   context?: "login" | "settings";
   onAdd: () => void;
@@ -32,12 +31,9 @@ interface ProfilePickerProps {
 }
 
 /**
- * In "login" context, owns its own presentation BottomSheet. Deliberately
- * not wrapped in a second, separate BottomSheet by callers — nesting one
- * BottomSheetModal's content inside another's is exactly the kind of
- * duplicated, easy-to-get-wrong sheet management this avoids by keeping it
- * in one place. Remove confirmation is a plain Alert (components/ui/alert),
- * not a sheet — it never touches this component's own presentation state.
+ * Owns its own BottomSheet in "login" context — never nest a second
+ * BottomSheet around it. Remove confirmation is a plain Alert, independent
+ * of this component's sheet state.
  */
 export const ProfilePicker = forwardRef<
   ProfilePickerMethods,
@@ -73,11 +69,8 @@ export const ProfilePicker = forwardRef<
     toast("Profile removed");
   }
 
-  // Alert, not a second BottomSheet — deliberately doesn't touch
-  // listSheetRef, so confirming/cancelling a remove never dismisses the
-  // profile list underneath it (the two are fully independent
-  // presentation layers — AlertHost is mounted at the app root, not
-  // nested inside any BottomSheet).
+  // Alert, not a second BottomSheet — doesn't touch listSheetRef, so
+  // confirming/cancelling a remove never dismisses the profile list under it.
   function confirmRemove(profile: Profile) {
     Alert.alert(
       "Remove profile?",
@@ -99,7 +92,7 @@ export const ProfilePicker = forwardRef<
   }
 
   const list = (
-    <View className="gap-2">
+    <ScrollView className="flex-1 w-full mt-8 md:mt-12 md:px-4">
       {profiles.map((profile) => (
         <ProfileRow
           key={profile.id}
@@ -110,7 +103,7 @@ export const ProfilePicker = forwardRef<
         />
       ))}
 
-      <Pressable
+      <HapticPressable
         onPress={handleAdd}
         accessibilityRole="button"
         accessibilityLabel="Add another profile"
@@ -122,14 +115,14 @@ export const ProfilePicker = forwardRef<
         <Text className="text-sm font-semibold text-primary">
           Add another profile
         </Text>
-      </Pressable>
-    </View>
+      </HapticPressable>
+    </ScrollView>
   );
 
   if (context === "login") {
     return (
       <BottomSheet ref={listSheetRef} snapPoints={["60%"]}>
-        <View style={{ padding: 16 }}>{list}</View>
+        {list}
       </BottomSheet>
     );
   }
@@ -151,43 +144,55 @@ function ProfileRow({
   const iconMuted = useThemeColor("muted-foreground");
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={active}
-      accessibilityRole="button"
-      accessibilityLabel={`Sign in as ${profile.user.username} on ${profile.installLabel}`}
+    <View
       className={cn(
-        "flex-row items-center gap-3 rounded-xl border border-border bg-card p-3.5 border-continuous",
-        active ? "opacity-60" : "active:opacity-80",
+        "flex-row items-center gap-3 rounded-xl border border-border bg-card p-3.5 border-continuous mb-2",
+        active ? "opacity-60" : undefined,
       )}
     >
-      <Avatar
-        given={profile.person?.given_name ?? ""}
-        family={profile.person?.family_name ?? ""}
-        size={40}
-      />
-      <View className="flex-1">
-        <Text
-          className="text-sm font-semibold text-foreground"
-          numberOfLines={1}
-        >
-          {profile.person?.given_name} {profile.person?.family_name}
-        </Text>
-        <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-          {profile.installLabel}
-        </Text>
-      </View>
-      {active ? (
-        <Text className="text-xs font-medium text-primary">Active</Text>
-      ) : null}
-      <Pressable
+      {/* Row Pressable wraps the remove button, not vice versa — nesting
+          the other way renders a <button> inside a <button> on web, which
+          the browser rejects. */}
+      <HapticPressable
+        onPress={onPress}
+        disabled={active}
+        accessibilityRole="button"
+        accessibilityLabel={`Sign in as ${profile.user.username} on ${profile.installLabel}`}
+        className={cn(
+          "flex-1 flex-row items-center gap-3",
+          active ? undefined : "active:opacity-80",
+        )}
+        hapticsDisabled={active}
+      >
+        <Avatar
+          given={profile.person?.given_name ?? ""}
+          family={profile.person?.family_name ?? ""}
+          dimensions={40}
+          size="sm"
+        />
+        <View className="flex-1">
+          <Text
+            className="text-sm font-semibold text-foreground"
+            numberOfLines={1}
+          >
+            {profile.person?.given_name} {profile.person?.family_name}
+          </Text>
+          <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+            {profile.installLabel}
+          </Text>
+        </View>
+        {active ? (
+          <Text className="text-xs font-medium text-primary">Active</Text>
+        ) : null}
+      </HapticPressable>
+      <HapticPressable
         onPress={onRemove}
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Remove profile"
       >
         <IconSymbol name="trash" size={16} color={iconMuted} />
-      </Pressable>
-    </Pressable>
+      </HapticPressable>
+    </View>
   );
 }

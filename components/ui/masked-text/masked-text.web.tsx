@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import { Pressable, Text, StyleSheet, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol/icon-symbol";
 import { MASK_CORNER_RADIUS } from "./constants";
 import type { MaskedTextProps } from "./types";

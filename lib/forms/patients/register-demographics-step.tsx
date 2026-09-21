@@ -27,11 +27,9 @@ function normalizedDemographics(draft: RegistrationDraftData): DemographicsDraft
   const { birthdate } = draft.demographics;
   return {
     ...draft.demographics,
-    // A resumed draft's birthdate round-tripped through AsyncStorage/JSON
-    // as a plain "YYYY-MM-DD" string, not a real Date instance (JSON has no
-    // Date type) — both DynamicForm's DatePicker and save()'s own
-    // .toISOString() call need an actual Date, so coerce it back here
-    // rather than at each call site.
+    // A resumed draft's birthdate round-trips through AsyncStorage/JSON as
+    // a plain string, not a Date — coerce back here since both DatePicker
+    // and save()'s .toISOString() need an actual Date.
     birthdate: !birthdate
       ? undefined
       : birthdate instanceof Date

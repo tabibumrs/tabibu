@@ -8,13 +8,15 @@ import Animated from "react-native-reanimated";
 import { useSpinAnimation } from "@/components/ui/animate";
 import { parseIconName } from "./parse-name";
 
+// expo-symbols' `name` can also be a per-platform object as of SDK 57 — our
+// mapping only deals in plain SF Symbol strings, so pull just that branch out.
+type SFSymbolName = Extract<SymbolViewProps["name"], string>;
 type IconMapping = Record<
-  SymbolViewProps["name"],
+  SFSymbolName,
   ComponentProps<typeof MaterialIcons>["name"]
 >;
 type BaseIconSymbolName = keyof typeof MAPPING;
-// Any base name, optionally prefixed with a recognized animation verb — see
-// parse-name.ts's own doc comment.
+// Optionally prefixed with a recognized animation verb — see parse-name.ts.
 type IconSymbolName = BaseIconSymbolName | `spin.${BaseIconSymbolName}`;
 
 /**
@@ -23,9 +25,8 @@ type IconSymbolName = BaseIconSymbolName | `spin.${BaseIconSymbolName}`;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
-  // Outline house — lighter than house.fill, and stays a distinct shape from
-  // the 3x3 grid used by the mobile bar's overflow trigger. MaterialIcons has
-  // no outline home in this font, so Android/web falls back to the filled one.
+  // MaterialIcons has no outline home in this font, so Android/web falls
+  // back to the filled one.
   house: "home",
   "paperplane.fill": "send",
   "chevron.left.forwardslash.chevron.right": "code",
@@ -77,6 +78,9 @@ const MAPPING = {
   "xmark.circle.fill": "cancel",
   "arrow.right.circle": "arrow-forward-ios",
   "arrow.clockwise": "refresh",
+  // No exact MaterialIcons equivalent for this spinner glyph exists;
+  // "autorenew" is the closest stock icon with the same connotation.
+  "progress.indicator": "autorenew",
   checkmark: "check",
   // Drag handle
   "arrow.up.and.down.and.arrow.left.and.right": "open-with",
@@ -114,41 +118,50 @@ const MAPPING = {
   // Settings profile header
   "camera.fill": "photo-camera",
   "person.crop.circle.fill": "account-circle",
+  // PanelUI chrome (components/ui/icons) — a filled/unfilled pair for the
+  // `filled` prop below (e.g. a radio dot indicator) to switch between.
+  circle: "radio-button-unchecked",
+  "circle.fill": "circle",
+  minus: "remove",
 } as IconMapping;
 
 /**
- * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.
- * This ensures a consistent look across platforms, and optimal resource usage.
- * Icon `name`s are based on SF Symbols and require manual mapping to Material Icons.
- *
- * `name` alone drives animation — no separate trigger prop. Passing
+ * Uses native SF Symbols on iOS and Material Icons on Android/web, mapped by
+ * name. `name` alone drives animation — no separate trigger prop. Passing
  * "spin.arrow.clockwise" spins immediately and indefinitely; the caller
- * stops it by swapping the name back to the plain "arrow.clockwise" on its
- * next render (e.g. once a promise it kicked off settles). See
- * parse-name.ts and useSpinAnimation's own doc comments — this keeps every
- * consumer (ScreenActionsRow included) unaware of animation state; they
- * just pass whatever name string is currently appropriate.
+ * stops it by swapping back to the plain name on a later render. See
+ * parse-name.ts.
  */
 export function IconSymbol({
   name,
   size = 24,
   color,
   style,
+  filled = false,
+  strokeWidth: _strokeWidth,
 }: {
   name: IconSymbolName;
   size?: number;
   color: string | OpaqueColorValue;
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
+  /** Renders `"<name>.fill"` when registered in MAPPING, else falls back to
+   * the unfilled glyph — matches icon-symbol.ios.tsx's own fallback. */
+  filled?: boolean;
+  /** Accepted for parity with icon-symbol.ios.tsx; MaterialIcons glyphs
+   * aren't stroke-drawn, so there's nothing to apply it to. */
+  strokeWidth?: number;
 }) {
   const { verb, base } = parseIconName<BaseIconSymbolName>(name);
   const spinStyle = useSpinAnimation(verb === "spin");
+  const filledBase = `${base}.fill` as BaseIconSymbolName;
+  const resolvedBase = filled && MAPPING[filledBase] ? filledBase : base;
 
   const icon = (
     <MaterialIcons
       color={color}
       size={size}
-      name={MAPPING[base]}
+      name={MAPPING[resolvedBase]}
       style={style}
     />
   );

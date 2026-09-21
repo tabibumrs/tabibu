@@ -1,4 +1,5 @@
-import { useNavigation, usePreventRemove } from "@react-navigation/native";
+import { useNavigation } from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
 import { Alert } from "@/components/ui/alert";
 
 interface UseUnsavedChangesGuardOptions {

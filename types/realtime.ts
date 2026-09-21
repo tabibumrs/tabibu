@@ -11,7 +11,6 @@ export interface Envelope<T = unknown> {
   data?: T;
 }
 
-/** Wire-format twin of the backend's notify.ActionPayload. */
 export interface ActionPayload {
   actionType: string;
   module: string;
@@ -39,7 +38,6 @@ export interface UpdatePayload {
   data?: unknown;
 }
 
-/** Reserved — no backend writer publishes this shape yet. */
 export interface AuditLogPayload {
   module: string;
   action: string;

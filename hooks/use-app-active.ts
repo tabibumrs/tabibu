@@ -2,22 +2,14 @@ import { useEffect, useRef, type DependencyList } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
 /**
- * Calls onActive whenever the app returns to the foreground. Intended for
- * triggering a realtime-connection check (design.md §15) without waiting out
- * a reconnect backoff — a backgrounded app's socket is often silently
+ * Calls onActive whenever the app returns to the foreground — for a realtime
+ * reconnect check (design.md §15), since a backgrounded app's socket can be
  * dropped by the OS with no close event ever firing.
  *
- * `onActive` is always called fresh (held in a ref, updated every render) —
- * a caller never needs to memoize it to avoid a stale closure. `deps`
- * mirrors useEffect's own dependency array and controls only when the
- * underlying AppState subscription itself is torn down/recreated (default
- * `[]` — subscribe once) — pass the values `onActive` actually reads (e.g.
- * `[isAuthenticated, activeProfileId]`) if you want that documented rather
- * than implicit, though correctness doesn't depend on it since the ref
- * always calls the latest closure regardless.
+ * `onActive` is always called fresh (via ref), so it never needs memoizing.
+ * `deps` only controls when the AppState subscription itself is recreated.
  *
- * Native implementation: react-native's AppState. See use-app-active.web.ts
- * for the web override (Page Visibility API) — same exported signature.
+ * See use-app-active.web.ts for the Page Visibility API override (same signature).
  */
 export function useAppActive(onActive: () => void, deps: DependencyList = []) {
   const onActiveRef = useRef(onActive);

@@ -29,6 +29,22 @@ async function loadSettings(profileId: string): Promise<UISettings | null> {
   }
 }
 
+/** Drops a `railPosition` that doesn't match the current shape (e.g. the
+ * old `topFraction`-based one) so it stops lingering in storage — the
+ * runtime guard in action-button.tsx only stops it from being *used*. */
+function sanitizeRailPosition(
+  position: RailPosition | undefined,
+): RailPosition | undefined {
+  if (
+    position &&
+    typeof position === "object" &&
+    Number.isFinite((position as { offsetY?: unknown }).offsetY)
+  ) {
+    return position;
+  }
+  return undefined;
+}
+
 function saveSettings(profileId: string | null, settings: UISettings) {
   if (!profileId) return;
   asyncStorage
@@ -40,16 +56,10 @@ interface UIState extends UISettings {
   /** Which profile the in-memory state below belongs to. Null pre-auth. */
   activeProfileId: string | null;
 
-  /**
-   * Swaps in a profile's saved UI prefs (rail stars, pin, position) as the
-   * active in-memory state. Called by store/session-store.ts `applyProfile`
-   * on every sign-in/switch — each profile keeps its own rail customization,
-   * since two profiles can be entirely different accounts at different
-   * hospitals. `seedModules` (the profile's privilege-derived default
-   * modules) only applies the first time this profile is ever seen — once a
-   * profile has saved prefs, those are trusted as-is, even if privileges
-   * later grant new modules (the user can star those manually).
-   */
+  /** Swaps in a profile's saved UI prefs on sign-in/switch — each profile
+   * keeps its own rail customization. `seedModules` only seeds starred
+   * modules the first time a profile is seen; once saved, prefs are trusted
+   * as-is even if privileges later grant new modules. */
   loadForProfile: (
     profileId: string,
     seedModules?: ScreenModule[],
@@ -58,6 +68,11 @@ interface UIState extends UISettings {
   clearActiveProfile: () => void;
   /** Deletes a profile's saved UI prefs — called when a profile is removed. */
   forgetProfile: (profileId: string) => void;
+  /** Resets all persisted UI prefs for the active profile back to app
+   * defaults, in memory and storage immediately. User-triggered (Settings →
+   * General → "Reset Default") as a general escape hatch for stale
+   * persisted values, beyond whatever's already guarded at read sites. */
+  resetSettings: () => void;
 
   setSidebarPinned: (pinned: boolean) => void;
   toggleSidebarPinned: () => void;
@@ -90,6 +105,31 @@ interface UIState extends UISettings {
   activeFormSheet: { formId: string; context: FormContext } | null;
   openFormSheet: (formId: string, context: FormContext) => void;
   closeFormSheet: () => void;
+
+  /**
+   * Background operations in flight (pull-to-refresh, etc.) — a registry,
+   * not a boolean, since several can be active at once; the host morphs its
+   * label through whichever are active. Keyed by a caller-supplied stable
+   * id (e.g. `useId()`) so each source updates/removes only its own entry.
+   *
+   * Lives here rather than on the scroll view because a scroll view's
+   * native `RefreshControl` renders underneath the floating tab bar/header
+   * (always-painted-over siblings in app/(tabs)/_layout.tsx) — lifting the
+   * indicator out to an app-root host is the only fix; each scroll view
+   * still wires its real `RefreshControl` for the gesture, just with its
+   * own chrome hidden.
+   */
+  operations: RefreshOperation[];
+  showRefreshOperation: (id: string, label?: string) => void;
+  hideRefreshOperation: (id: string) => void;
+}
+
+export interface RefreshOperation {
+  id: string;
+  /** Shown in the host's rotating label. Defaults to "Refreshing" when
+   * omitted, so a caller that doesn't have anything more specific to say
+   * still reads as doing something rather than blank. */
+  label: string;
 }
 
 function persistCurrent(get: () => UIState) {
@@ -123,14 +163,32 @@ export const useUIStore = create<UIState>()((set, get) => ({
 
   loadForProfile: async (profileId, seedModules) => {
     const saved = await loadSettings(profileId);
-    const settings = saved ?? defaultSettings(seedModules);
+    if (!saved) {
+      const settings = defaultSettings(seedModules);
+      set({ ...settings, activeProfileId: profileId });
+      saveSettings(profileId, settings);
+      return;
+    }
+    const cleanRailPosition = sanitizeRailPosition(saved.railPosition);
+    const settings = { ...saved, railPosition: cleanRailPosition };
     set({ ...settings, activeProfileId: profileId });
-    if (!saved) saveSettings(profileId, settings);
+    // A stale/incompatible railPosition was just dropped — write the
+    // corrected settings back so this is a one-time purge per profile, not
+    // something re-filtered on every future load.
+    if (cleanRailPosition !== saved.railPosition) {
+      saveSettings(profileId, settings);
+    }
   },
   clearActiveProfile: () =>
     set({ ...defaultSettings(), activeProfileId: null }),
   forgetProfile: (profileId) => {
     asyncStorage.removeItem(STORAGE_PREFIX + profileId).catch(() => {});
+  },
+  resetSettings: () => {
+    const { activeProfileId } = get();
+    const settings = defaultSettings();
+    set({ ...settings, activeProfileId });
+    saveSettings(activeProfileId, settings);
   },
 
   setSidebarPinned: (pinned) => {
@@ -192,4 +250,12 @@ export const useUIStore = create<UIState>()((set, get) => ({
   activeFormSheet: null,
   openFormSheet: (formId, context) => set({ activeFormSheet: { formId, context } }),
   closeFormSheet: () => set({ activeFormSheet: null }),
+
+  operations: [],
+  showRefreshOperation: (id, label = "Refreshing") =>
+    set((s) => ({
+      operations: [...s.operations.filter((op) => op.id !== id), { id, label }],
+    })),
+  hideRefreshOperation: (id) =>
+    set((s) => ({ operations: s.operations.filter((op) => op.id !== id) })),
 }));

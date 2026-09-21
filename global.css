@@ -1,8 +1,12 @@
 @import "tailwindcss";
 @import "uniwind";
+@import "./theme.css";
+@source './components';
+@source './lib';
+@source './hooks';
 
 @theme {
-  --radius: 0.5rem;
+    --radius: 0.5rem;
 }
 
 /*
@@ -15,101 +19,103 @@
  * them for decoration.
  */
 @layer theme {
-  :root {
-    @variant light {
-      /* Surfaces — soft-gray page so white cards lift off it (design.md §2) */
-      --color-background: hsl(240 6% 97%);
-      --color-foreground: hsl(240 10% 3.9%);
-      --color-card: hsl(0 0% 100%);
-      --color-card-foreground: hsl(240 10% 3.9%);
-      --color-muted: hsl(240 4.8% 95.9%);
-      --color-muted-foreground: hsl(240 3.8% 46.1%);
-      --color-border: hsl(240 5.9% 90%);
-      --color-input: hsl(240 5.9% 90%);
+    :root {
+        @variant light {
+            /* Surfaces — soft-gray page so white cards lift off it (design.md §2) */
+            --color-background: hsl(240 6% 97%);
+            --color-foreground: hsl(240 10% 3.9%);
+            --color-card: hsl(0 0% 100%);
+            --color-card-foreground: hsl(240 10% 3.9%);
+            --color-muted: hsl(240 4.8% 95.9%);
+            --color-muted-foreground: hsl(240 3.8% 46.1%);
+            --color-border: hsl(240 5.9% 90%);
+            --color-input: hsl(240 5.9% 90%);
 
-      /* Brand — Violet 600 */
-      --color-primary: hsl(262 83% 58%);            /* #7C3AED */
-      --color-primary-foreground: hsl(0 0% 100%);
-      --color-primary-hover: hsl(263 70% 50%);      /* #6D28D9 */
-      --color-ring: hsl(262 83% 58%);
+            /* Brand — Violet 600 */
+            --color-primary: hsl(262 83% 58%); /* #7C3AED */
+            --color-primary-foreground: hsl(0 0% 100%);
+            --color-primary-hover: hsl(263 70% 50%); /* #6D28D9 */
+            --color-ring: hsl(262 83% 58%);
 
-      /* Soft brand — selected rows, hover bg, soft chips */
-      --color-accent: hsl(252 100% 98%);           /* #F5F3FF */
-      --color-accent-foreground: hsl(262 83% 45%);
+            /* Soft brand — selected rows, hover bg, soft chips */
+            --color-accent: hsl(252 100% 98%); /* #F5F3FF */
+            --color-accent-foreground: hsl(262 83% 45%);
 
-      /* Secondary (neutral fills) */
-      --color-secondary: hsl(240 4.8% 95.9%);
-      --color-secondary-foreground: hsl(240 5.9% 10%);
+            /* Secondary (neutral fills) */
+            --color-secondary: hsl(240 4.8% 95.9%);
+            --color-secondary-foreground: hsl(240 5.9% 10%);
 
-      /* Clinical status — see design.md §2 for enum mapping */
-      --color-success: hsl(142 71% 38%);           /* routine / completed / normal / paid */
-      --color-success-foreground: hsl(0 0% 100%);
-      --color-success-soft: hsl(142 65% 94%);
+            /* Clinical status — see design.md §2 for enum mapping */
+            --color-success: hsl(
+                142 71% 38%
+            ); /* routine / completed / normal / paid */
+            --color-success-foreground: hsl(0 0% 100%);
+            --color-success-soft: hsl(142 65% 94%);
 
-      --color-warning: hsl(33 92% 38%);            /* urgent / abnormal */
-      --color-warning-foreground: hsl(0 0% 100%);
-      --color-warning-soft: hsl(38 92% 92%);
+            --color-warning: hsl(33 92% 38%); /* urgent / abnormal */
+            --color-warning-foreground: hsl(0 0% 100%);
+            --color-warning-soft: hsl(38 92% 92%);
 
-      --color-danger: hsl(0 72% 47%);              /* emergency / critical */
-      --color-danger-foreground: hsl(0 0% 100%);
-      --color-danger-soft: hsl(0 86% 95%);
+            --color-danger: hsl(0 72% 47%); /* emergency / critical */
+            --color-danger-foreground: hsl(0 0% 100%);
+            --color-danger-soft: hsl(0 86% 95%);
 
-      --color-info: hsl(217 91% 53%);              /* in-progress / ongoing */
-      --color-info-foreground: hsl(0 0% 100%);
-      --color-info-soft: hsl(213 97% 95%);
+            --color-info: hsl(217 91% 53%); /* in-progress / ongoing */
+            --color-info-foreground: hsl(0 0% 100%);
+            --color-info-soft: hsl(213 97% 95%);
 
-      --color-neutral: hsl(240 4% 36%);            /* new / ordered / draft */
-      --color-neutral-foreground: hsl(0 0% 100%);
-      --color-neutral-soft: hsl(240 5% 94%);
+            --color-neutral: hsl(240 4% 36%); /* new / ordered / draft */
+            --color-neutral-foreground: hsl(0 0% 100%);
+            --color-neutral-soft: hsl(240 5% 94%);
 
-      /* destructive kept as an alias of danger for existing components */
-      --color-destructive: hsl(0 72% 47%);
-      --color-destructive-foreground: hsl(0 0% 100%);
+            /* destructive kept as an alias of danger for existing components */
+            --color-destructive: hsl(0 72% 47%);
+            --color-destructive-foreground: hsl(0 0% 100%);
+        }
+
+        @variant dark {
+            --color-background: hsl(0 0% 0%);
+            --color-foreground: hsl(0 0% 98%);
+            --color-card: hsl(240, 3.448%, 11.373%);
+            --color-card-foreground: hsl(0 0% 98%);
+            --color-muted: hsl(240 3.7% 15.9%);
+            --color-muted-foreground: hsl(240 5% 64.9%);
+            --color-border: hsl(240, 1.695%, 23.137%);
+            --color-input: hsl(240 3.7% 15.9%);
+
+            --color-primary: hsl(262 83% 64%);
+            --color-primary-foreground: hsl(0 0% 100%);
+            --color-primary-hover: hsl(262 83% 70%);
+            --color-ring: hsl(262 83% 64%);
+
+            --color-accent: hsl(263 40% 16%);
+            --color-accent-foreground: hsl(252 100% 90%);
+
+            --color-secondary: hsl(240 3.7% 15.9%);
+            --color-secondary-foreground: hsl(0 0% 98%);
+
+            --color-success: hsl(142 60% 45%);
+            --color-success-foreground: hsl(0 0% 100%);
+            --color-success-soft: hsl(142 40% 16%);
+
+            --color-warning: hsl(38 80% 52%);
+            --color-warning-foreground: hsl(0 0% 100%);
+            --color-warning-soft: hsl(38 50% 16%);
+
+            --color-danger: hsl(0 72% 55%);
+            --color-danger-foreground: hsl(0 0% 100%);
+            --color-danger-soft: hsl(0 50% 18%);
+
+            --color-info: hsl(217 91% 60%);
+            --color-info-foreground: hsl(0 0% 100%);
+            --color-info-soft: hsl(217 50% 18%);
+
+            --color-neutral: hsl(240 5% 65%);
+            --color-neutral-foreground: hsl(240 10% 8%);
+            --color-neutral-soft: hsl(240 4% 18%);
+
+            --color-destructive: hsl(0 72% 55%);
+            --color-destructive-foreground: hsl(0 0% 100%);
+        }
     }
-
-    @variant dark {
-      --color-background: hsl(240 10% 3.9%);
-      --color-foreground: hsl(0 0% 98%);
-      --color-card: hsl(240 10% 6%);
-      --color-card-foreground: hsl(0 0% 98%);
-      --color-muted: hsl(240 3.7% 15.9%);
-      --color-muted-foreground: hsl(240 5% 64.9%);
-      --color-border: hsl(240 3.7% 15.9%);
-      --color-input: hsl(240 3.7% 15.9%);
-
-      --color-primary: hsl(262 83% 64%);
-      --color-primary-foreground: hsl(0 0% 100%);
-      --color-primary-hover: hsl(262 83% 70%);
-      --color-ring: hsl(262 83% 64%);
-
-      --color-accent: hsl(263 40% 16%);
-      --color-accent-foreground: hsl(252 100% 90%);
-
-      --color-secondary: hsl(240 3.7% 15.9%);
-      --color-secondary-foreground: hsl(0 0% 98%);
-
-      --color-success: hsl(142 60% 45%);
-      --color-success-foreground: hsl(0 0% 100%);
-      --color-success-soft: hsl(142 40% 16%);
-
-      --color-warning: hsl(38 80% 52%);
-      --color-warning-foreground: hsl(0 0% 100%);
-      --color-warning-soft: hsl(38 50% 16%);
-
-      --color-danger: hsl(0 72% 55%);
-      --color-danger-foreground: hsl(0 0% 100%);
-      --color-danger-soft: hsl(0 50% 18%);
-
-      --color-info: hsl(217 91% 60%);
-      --color-info-foreground: hsl(0 0% 100%);
-      --color-info-soft: hsl(217 50% 18%);
-
-      --color-neutral: hsl(240 5% 65%);
-      --color-neutral-foreground: hsl(240 10% 8%);
-      --color-neutral-soft: hsl(240 4% 18%);
-
-      --color-destructive: hsl(0 72% 55%);
-      --color-destructive-foreground: hsl(0 0% 100%);
-    }
-  }
 }

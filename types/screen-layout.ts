@@ -12,22 +12,13 @@ export interface SummaryCardConfig {
   title: string;
   value: string | number;
   subtitle?: string;
-  /** Signed percentage change — positive = green, negative = red, 0 = neutral. */
   change?: number;
-  /** SF Symbol name for a small leading icon. */
   icon?: string;
 }
 
 export interface ScreenTabConfig {
   id: string;
   label: string;
-  /** Extra query params applied to the URL — and to that tab's own
-   * ctx.filterValues entry — whenever this tab becomes active. Supports
-   * more than one key, so a tab can imply several params at once. Owned by
-   * the tab's own config entry (not a separate side-map or a prop threaded
-   * through the tab's body) so "what does this tab imply" has one place to
-   * look, and so switching tabs is the single place that sets it — nothing
-   * else should be setting these same query keys by other means. */
   presetParams?: QueryParams;
 }
 
@@ -36,31 +27,16 @@ export type ActionVariant = "default" | "destructive";
 export interface ScreenActionConfig {
   /** Accessibility label + popover-menu row text. Never rendered as visible top-bar text — actions are icon-only. */
   label: string;
-  /**
-   * `activeTab` is ScreenLayoutContextValue.activeTab, passed through when
-   * the action is rendered from a context that has one — e.g. a "Refresh"
-   * action wanting to refresh only the tab currently in view rather than
-   * every tab. Optional and often unused: not every action cares, and
-   * tabless screens (or invocations from an ellipsis-menu row) have no
-   * meaningful value to give ("" is ScreenLayoutContextValue's own
-   * documented "no tabs" sentinel).
-   */
+  /** `activeTab` is passed through when available (e.g. so "Refresh" only
+   * refreshes the visible tab); "" is the documented "no tabs" sentinel. */
   onPress: (activeTab?: string) => void;
-  /**
-   * SF Symbol name. Falls back to the module's `quickAction.sfSymbol` ONLY
-   * for the first action in the array — later actions with no explicit icon
-   * fall back to a generic glyph.
-   */
+  /** SF Symbol name. Only the first action falls back to the module's
+   * `quickAction.sfSymbol`; later actions without one get a generic glyph. */
   icon?: string;
-  /**
-   * Eligible for inline visible rendering as a text link (e.g. "Resume
-   * encounter", or a future "Install") on md+, instead of always collapsing
-   * into the ellipsis. Any number of actions can be primary — which ones
-   * actually render inline depends on available width (greedy fit sorted by
-   * `order`, see DataActions), same "declare intent, let capacity math
-   * decide what fits" shape as DataRow's persistent fields. Non-primary
-   * actions always go straight to the ellipsis, regardless of space.
-   */
+  /** Eligible for inline rendering as a text link on md+ instead of always
+   * collapsing to the ellipsis — actual fit is decided by available width
+   * (greedy, sorted by `order`), not guaranteed. Non-primary always goes to
+   * the ellipsis. */
   primary?: boolean;
   /** Sort order among primary actions for the width-fit pass, and among
    * overflowed actions inside the ellipsis — lower first, default 999. */
@@ -77,16 +53,10 @@ export interface ScreenActionConfig {
 export interface ScreenSearchConfig {
   placeholder?: string;
   onSearch?: (q: string) => void;
-  /**
-   * When true, search gets its own always-visible icon in the actions pill
-   * (and reserves space for it on md+) — for screens whose main purpose is
-   * search. When false/omitted (default), search instead becomes an
-   * ordinary entry in `actions`, sharing the same overflow-to-ellipsis
-   * treatment as the screen's other actions — appropriate when search is
-   * just one of several equally useful actions, not the screen's primary
-   * purpose (e.g. the patients list). Either way, pressing it triggers the
-   * same search-input row take-over.
-   */
+  /** True: search gets its own always-visible icon (screen's main purpose
+   * is search). False/omitted: search is an ordinary `actions` entry
+   * subject to the same overflow rules (e.g. patients list). Either way,
+   * pressing it triggers the same search-input takeover. */
   takeover?: boolean;
 }
 
@@ -100,14 +70,10 @@ export interface ScreenFilterConfig {
   sortFields?: SortOption[];
   /** Explicit override — skips inference from options/sortFields entirely when present. */
   fields?: FieldConfig[];
-  /**
-   * Per-field overrides merged onto an inferred field (keyed by
-   * FilterOption.field), for cases inference alone can't handle — e.g. an
-   * id-typed filter (department_id, visit_type_id) that should render as a
-   * Select of pre-fetched reference options rather than a raw number input
-   * the user would have to guess an id for. Ignored when `fields` is set
-   * (that already skips inference entirely).
-   */
+  /** Per-field overrides merged onto an inferred field (keyed by
+   * FilterOption.field) — e.g. rendering an id-typed filter as a Select of
+   * reference options instead of a raw number input. Ignored when `fields`
+   * is set. */
   fieldOverrides?: FieldOverrides;
 }
 
@@ -122,33 +88,22 @@ export interface ScreenLayoutConfig {
   headerBlur?: number;
   /** Top-bar actions — rendered icon-only, collapsing to an ellipsis menu when there isn't room. */
   actions?: ScreenActionConfig[];
-  /**
-   * Caps how many `actions` render inline in the top-bar pill, independent
-   * of available width — ScreenActionsRow's width-fit pass would otherwise
-   * keep consuming space (at the tab strip's expense) for every eligible
-   * action that fits. Whatever's beyond this count always collapses into
-   * the overflow ellipsis, same as an action that doesn't fit or one marked
-   * `primary: false`. Actions already excluded via `hidden` don't count
-   * against this cap. @default undefined — no cap, width alone decides.
-   */
+  /** Caps inline actions regardless of available width — otherwise the
+   * width-fit pass keeps consuming space at the tab strip's expense.
+   * `hidden` actions don't count against the cap. @default undefined (no cap) */
   maxVisibleActions?: number;
   /** Declares a search affordance in the top bar's action area — animates an input into view on press. */
   search?: ScreenSearchConfig;
-  /**
-   * Optional sticky content rendered between the top bar and the collapsible
-   * cards area (e.g. a patient bio strip on the chart screen). Not animated —
-   * stays visible even when the hero collapses.
-   */
+  /** Sticky content between the top bar and collapsible cards area (e.g.
+   * patient bio strip). Not animated — stays visible when the hero collapses. */
   headerExtra?: ReactNode;
   /** Explicit height of headerExtra to ensure the expanded hero container does not clip it. */
   headerExtraHeight?: number;
   summaryCards?: SummaryCardConfig[];
   tabs?: ScreenTabConfig[];
-  /** Filter/sort schema, keyed by tab id — "" for a screen with no tabs
-   * (the same implicit key ScreenLayoutContextValue.activeTab already uses
-   * when there are no tabs). Presence of this field (even with an empty
-   * per-tab entry) always mounts the filter BottomSheet; button visibility
-   * is separately gated on the active tab's entry having actual content. */
+  /** Filter/sort schema keyed by tab id ("" when no tabs). Presence alone
+   * (even an empty entry) mounts the filter BottomSheet; button visibility
+   * is separately gated on that tab's entry having actual content. */
   filters?: Record<string, ScreenFilterConfig>;
   /** When true, the top bar renders a blur-pill back button instead of the title. */
   showBack?: boolean;

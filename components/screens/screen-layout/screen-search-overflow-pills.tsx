@@ -1,7 +1,7 @@
-import { Text, StyleSheet, Platform, ScrollView } from "react-native";
+import { Text, ScrollView } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -54,27 +54,26 @@ export function ScreenSearchOverflowPills({
         }}
       >
         {actions.map((a, i) => (
-          <HapticPressable
+          <Glass
             key={i}
-            onPress={() => a.onPress()}
-            className="flex-row items-center gap-1.5 rounded-full border border-border overflow-hidden relative px-4"
+            interactive
+            radius={20}
+            fallbackClassName="bg-card border border-border"
+            className="px-4"
             style={{ height: 40 }}
           >
-            <AdaptiveView
-              style={StyleSheet.absoluteFillObject}
-              blurIntensity={80}
-              activate={Platform.OS !== "android"}
-              className="bg-card"
-              glassEffect="regular"
-              opacity={1}
-            />
-            <IconSymbol
-              name={resolveIcon(a, module, i) as any}
-              size={14}
-              color={iconColor}
-            />
-            <Text className="text-sm font-medium text-foreground">{a.label}</Text>
-          </HapticPressable>
+            <HapticPressable
+              onPress={() => a.onPress()}
+              style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              <IconSymbol
+                name={resolveIcon(a, module, i) as any}
+                size={14}
+                color={iconColor}
+              />
+              <Text className="text-sm font-medium text-foreground">{a.label}</Text>
+            </HapticPressable>
+          </Glass>
         ))}
       </ScrollView>
     </Animated.View>

@@ -1,21 +1,21 @@
 import type { ScreenModule } from "@/lib/modules";
 
-/** Persisted position of the draggable chart-action rail. */
+/** Persisted position of the draggable chart-action rail. Bound to the
+ * right edge — no `side`, see `ActionButtonFloatBounds`'s own doc comment
+ * for why. */
 export interface RailPosition {
-  /** Which screen edge the rail is docked to. */
-  side: "left" | "right";
-  /** Top-left corner Y as a fraction of screen height (0–1), so it adapts to any screen size. */
-  topFraction: number;
+  /** Vertical offset from rest, in points (0 = rest, more negative = up).
+   * Matches `ActionButtonFloatBounds`'s minTranslateY/maxTranslateY
+   * coordinate system deliberately, so restoring is a plain clamp — not a
+   * window-height fraction, which would drift on arbitrary heights. */
+  offsetY: number;
 }
 
 export interface UISettings {
   sidebarPinned: boolean;
-  /**
-   * Modules pinned to the rail by the user, in display order. Seeded from the
-   * active profile's CASL privileges on sign-in (store/session-store.ts
-   * `applyProfile`) — see lib/auth/profile.ts for why there's no department
-   * concept driving this anymore.
-   */
+  /** Modules pinned to the rail, in display order. Seeded from the active
+   * profile's CASL privileges on sign-in (session-store.ts `applyProfile`);
+   * see lib/auth/profile.ts for why department no longer drives this. */
   starred: ScreenModule[];
   /** Where the user parked the floating chart-action rail. */
   railPosition?: RailPosition;

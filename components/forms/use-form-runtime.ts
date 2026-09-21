@@ -7,22 +7,17 @@ import { formScreenPath } from "@/lib/forms/runtime";
 import type { FormContext, FormDefinition, FormDraft } from "@/types/forms";
 
 /**
- * The step-orchestration machine every form host renders through — draft
- * persistence, validate-then-save-then-advance, back/dismiss, and the
- * forward/back animation direction. Written once here so the routed host
- * (components/forms/form-host.tsx) and the global sheet host
- * (components/forms/global-form-sheet-host.tsx) share identical behavior
- * instead of maintaining two copies.
+ * Step-orchestration machine (draft persistence, validate-save-advance,
+ * back/dismiss, animation direction) shared by form-host.tsx and
+ * global-form-sheet-host.tsx so both hosts behave identically.
  */
 export function useFormRuntime<TDraft extends FormDraft>(
   definition: FormDefinition<TDraft>,
   context: FormContext,
   onDismiss: () => void,
-  // false for the sheet host — usePreventRemove (inside
-  // useUnsavedChangesGuard) guards a *route's* removal; GlobalFormSheetHost
-  // isn't a routed screen, so the guard has nothing to attach to there.
-  // The draft itself still persists via useDraft either way — this only
-  // affects whether a confirm-before-dismiss prompt appears.
+  // false for the sheet host — usePreventRemove guards a route's removal,
+  // and GlobalFormSheetHost isn't a routed screen. Draft persistence is
+  // unaffected either way; this only gates the confirm-before-dismiss prompt.
   guardUnsavedChanges = true,
 ) {
   const instanceId = buildInstanceId(definition.id, context);
@@ -44,12 +39,9 @@ export function useFormRuntime<TDraft extends FormDraft>(
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Mutated during render, not via useEffect — Reanimated's `entering`
-  // animation fires once at mount, so an effect-derived direction would
-  // compute after the step's Animated.View already started animating with
-  // a stale value, visibly wrong on every transition rather than one
-  // frame late. Degenerates trivially for a 1-step form (no transition
-  // ever happens since draft.step never changes).
+  // Mutated during render, not via useEffect — an effect-derived direction
+  // would compute after Reanimated's `entering` animation already started
+  // with a stale value, visibly wrong rather than one frame late.
   const prevStepRef = useRef(draft.step);
 
   type Direction = "forward" | "back";
@@ -57,16 +49,11 @@ export function useFormRuntime<TDraft extends FormDraft>(
     draft.step >= prevStepRef.current ? "forward" : "back";
   prevStepRef.current = draft.step;
 
-  // The form's very first rendered step mounts while the surrounding
-  // max-w-4xl/self-center layout may not have settled yet (most visible on
-  // wide/iPad layouts) — Reanimated's `entering` animation measures its
-  // slide distance against whatever layout exists at that exact moment, so
-  // racing it can leave the card settled off-center permanently (nothing
-  // re-triggers the animation once it's "done"). The native modal's own
-  // transition already covers the form's initial appearance, so skip the
-  // extra internal slide-in for step 0 only — real step-to-step
-  // transitions (Part of FormStepBody's `entering`) happen well after the
-  // layout has been stable, so they're unaffected.
+  // Step 0 skips its internal slide-in — the surrounding layout may not
+  // have settled yet on first mount, and racing Reanimated's `entering`
+  // against it can leave the card off-center permanently. The modal's own
+  // transition already covers the form's initial appearance; later
+  // step-to-step transitions are unaffected since layout is stable by then.
   const isInitialRenderRef = useRef(true);
   const animateEnter = !isInitialRenderRef.current;
   isInitialRenderRef.current = false;

@@ -1,4 +1,5 @@
 import type { ViewStyle } from "react-native";
+import type { AnimatedStyle } from "react-native-reanimated";
 import { useParallaxScrollView } from "@/components/ui/parallax-scroll-view/context";
 import { ScreenHeaderGradient } from "./screen-header-gradient";
 import { ScreenHeaderRow } from "./screen-header-row";
@@ -8,7 +9,7 @@ interface ScreenHeaderProps {
   config: ScreenLayoutConfig;
   cardsAreaHeight: number;
   onSearchChange?: (q: string) => void;
-  style?: ViewStyle;
+  style?: AnimatedStyle<ViewStyle>;
 }
 
 export function ScreenHeader({

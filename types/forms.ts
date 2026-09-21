@@ -15,11 +15,9 @@ export interface FormDraft {
   savedStep: number;
 }
 
-/** Carries the draft on *both* branches — unlike a plain Result<T>, a
- * failed step can still have partially succeeded (see
- * saveAdditionalInfo's own "continue past partial failures, persist
- * whatever succeeded" pattern) and the host needs that partial draft to
- * persist it either way. */
+/** Carries the draft on *both* branches — unlike a plain Result<T> — since
+ * a failed step can still have partially succeeded, and the host needs
+ * that partial draft persisted either way. */
 export type StepResult<TDraft> =
   | { ok: true; draft: TDraft }
   | { ok: false; draft: TDraft; error: string };
@@ -39,14 +37,10 @@ export interface FormStep<TDraft extends FormDraft> {
   /** Synchronous required/format checks, no hooks. Returns an error
    * message, or null if valid. */
   validate?: (draft: TDraft) => string | null;
-  /**
-   * This step's backend call(s). `setDraft` lets a multi-call step persist
-   * intermediate progress before a later call in the same step fails
-   * (mirrors saveVisitAndQueue's own multiple setDraft calls) — the
-   * *returned* draft is what the host persists unconditionally afterward.
-   * Must never write `draft.step`/`draft.savedStep` itself — that stays a
-   * host-only concern.
-   */
+  /** This step's backend call(s). `setDraft` lets a multi-call step persist
+   * intermediate progress if a later call fails (see saveVisitAndQueue);
+   * the *returned* draft is what the host persists. Must never set
+   * `draft.step`/`savedStep` — host-only. */
   save: (
     draft: TDraft,
     setDraft: (next: TDraft) => void,
@@ -60,20 +54,17 @@ export interface FormDefinition<TDraft extends FormDraft = FormDraft> {
   label: string;
   /** "screen" (default) navigates to /new-form as a modal. "sheet" never
    * routes — triggered via ui-store's activeFormSheet, rendered by
-   * GlobalFormSheetHost through components/ui/bottom-sheet/'s own
-   * mobile-sheet/desktop-drawer split. More modes added later as needed. */
+   * GlobalFormSheetHost's mobile-sheet/desktop-drawer split. */
   presentation?: "screen" | "sheet";
   /** A function of context, not a static value — a form seeded from a
    * route param (e.g. an existing patientId) needs this; patients.register
    * always opens with `{}` and ignores it. */
   initialDraft: (context: FormContext) => TDraft;
   steps: FormStep<TDraft>[];
-  /** Called once the last step's save() succeeds, with the *locally
-   * captured* final draft (never by re-reading hook state after
-   * discard(), which resets it back to initialDraft). Optional — omitted
-   * means "just dismiss" (router.back()), the right default for a simple
-   * single-step form; a multi-step form typically provides its own (e.g.
-   * router.replace to wherever finishing should land). */
+  /** Called with the *locally captured* final draft (never by re-reading
+   * hook state after discard(), which resets to initialDraft). Omitted
+   * means "just dismiss" (router.back()) — the default for a single-step
+   * form. */
   onComplete?: (draft: TDraft, context: FormContext) => void;
   /** e.g. "Outpatient Encounter" — header subtitle. */
   describeContext?: (context: FormContext) => string;

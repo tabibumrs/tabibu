@@ -10,7 +10,10 @@ import {
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
-import { BottomSheet, type BottomSheetMethods } from "@/components/ui/bottom-sheet";
+import {
+  BottomSheet,
+  type BottomSheetMethods,
+} from "@/components/ui/bottom-sheet";
 import { ProfilePicker } from "@/components/auth/profile-picker";
 import { useSessionStore } from "@/store/session-store";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -49,19 +52,12 @@ export default function SettingsScreenHome() {
 
   return (
     <SettingsScreen config={CONFIG}>
-      {/* Profile name — tap to switch profiles. Deliberately not a bordered
-       * settings-row card: floats directly under the header avatar, name +
-       * chevron inline on one centered line, matching WhatsApp's own "You"
-       * tab styling rather than a typical list row. */}
       <HapticPressable
         onPress={() => pickerSheetRef.current?.present()}
         className="mb-7 items-center gap-1 py-2 active:opacity-70"
       >
         <View className="flex-row items-center gap-1">
-          <Text
-            className="text-xl font-bold text-foreground"
-            numberOfLines={1}
-          >
+          <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
             {fullName}
           </Text>
           <IconSymbol name="chevron.down" size={18} color={mutedFgColor} />
@@ -102,13 +98,11 @@ export default function SettingsScreenHome() {
       </SettingsSection>
 
       <BottomSheet ref={pickerSheetRef} snapPoints={["60%"]}>
-        <View style={{ padding: 16 }}>
-          <ProfilePicker
-            context="settings"
-            onAdd={handleAdd}
-            onNeedsReauth={handleNeedsReauth}
-          />
-        </View>
+        <ProfilePicker
+          context="settings"
+          onAdd={handleAdd}
+          onNeedsReauth={handleNeedsReauth}
+        />
       </BottomSheet>
     </SettingsScreen>
   );

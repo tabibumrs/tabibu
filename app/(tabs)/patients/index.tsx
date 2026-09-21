@@ -33,15 +33,10 @@ import { ageFromBirthdate, listName } from "@/lib/format";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 
 export default function PatientsScreen() {
-  // Lifted out of the store: store/patients-store.ts's fetchPatients only
-  // writes the global listOptions field for an unfiltered request — a
-  // visit-type tab's request always carries its own preset visit_type_id,
-  // so it would never populate it, and a shared link landing directly on a
-  // visit-type tab might mean the "all-patients" tab's body never even
-  // mounts. Populated instead by whichever tab's Patients() resolves first
-  // (see onListOptions below) — the .filters/.sort_fields catalog is
-  // identical regardless of which params a given request carried, so it
-  // doesn't matter which tab reports it.
+  // fetchPatients only writes the store's listOptions for an unfiltered
+  // request, so it's populated here by whichever tab's Patients() resolves
+  // first instead (see onListOptions below) — needed since a shared link
+  // can land directly on a visit-type tab.
   const [listOptions, setListOptions] = useState<ListOptions | null>(
     () => usePatientsStore.getState().listOptions, // opportunistic seed
   );
@@ -83,7 +78,11 @@ export default function PatientsScreen() {
           value: String(d.id),
         })),
       },
-      include_voided: { order: 999 },
+      include_voided: {
+        order: 999,
+        type: "boolean" as const,
+        defaultValue: false,
+      },
     }),
     [identifierTypes, visitTypes, departments],
   );
@@ -119,14 +118,9 @@ export default function PatientsScreen() {
     return map;
   }, [sharedFilters, filterOverrides, activeVisitTypes]);
 
-  // Each mounted Patients() instance registers its own `handleRefresh` here
-  // (see registerRefresh below) — the tab view mounts every tab's body
-  // eagerly (not just the active one, per tabElements' own comment), so
-  // "Refresh" presses every registered tab's own refresh rather than
-  // needing to know which one is currently active from outside the
-  // ScreenLayout provider (config is built above that provider's scope).
-  // Promise-returning (not just void) is what lets this screen know when to
-  // stop the icon spinning below — see refreshIcon's own comment.
+  // Each mounted Patients() registers its own handleRefresh here so the
+  // header's "Refresh" action can fan out to every tab without needing to
+  // know the active tab from outside the ScreenLayout provider.
   const refreshFns = useRef<Record<string, () => Promise<void>>>({});
   const registerRefresh = useCallback(
     (tabId: string, fn: () => Promise<void>) => {
@@ -135,11 +129,9 @@ export default function PatientsScreen() {
     [],
   );
 
-  // ScreenActionsRow/IconSlot own no animation state themselves — they just
-  // render whatever icon name this screen hands them. Swapping the name to
-  // "spin.arrow.clockwise" while the refresh is in flight (and back once it
-  // settles) is what makes IconSymbol spin it, entirely on its own — see
-  // IconSymbol's own doc comment.
+  // Swapping the icon name to "spin.arrow.clockwise" while a refresh is in
+  // flight is what makes IconSymbol animate it (see its own doc comment) —
+  // ScreenActionsRow/IconSlot own no animation state themselves.
   const [refreshIcon, setRefreshIcon] = useState<
     "arrow.clockwise" | "spin.arrow.clockwise"
   >("arrow.clockwise");
@@ -182,17 +174,10 @@ export default function PatientsScreen() {
     [activeVisitTypes, filtersByTab, refreshIcon],
   );
 
-  // Memoized (keyed only on activeVisitTypes, not on config/listOptions) so
-  // these elements — and each visit-type tab's presetParams object — stay
-  // referentially stable across a PatientsScreen re-render caused by
-  // something unrelated (e.g. a Patients() instance reporting its
-  // listOptions back up via setListOptions below). Without this, every
-  // Patients() instance would receive a brand-new presetParams object on
-  // every such render, making its own fetch-triggering effect think its
-  // filters changed and refetch — cascading into every tab refetching every
-  // time any one tab's fetch resolves. A single flat array (not a static
-  // child + a mapped array as siblings) also matches
-  // ScreenLayoutTabsProps.children's ReactElement[] type.
+  // Memoized on activeVisitTypes only so these elements (and each tab's
+  // presetParams) stay referentially stable across unrelated re-renders —
+  // otherwise every tab's fetch effect would see a "changed" filter and
+  // refetch, cascading across tabs.
   const tabElements = useMemo(
     () => [
       <ScreenTabs.Tab key="all-patients" name="all-patients">
@@ -223,14 +208,10 @@ export default function PatientsScreen() {
 
 // ── Patients tab ─────────────────────────────────────────────────────────────
 
-/**
- * Flat view-model DataRow renders from — Patient + its nested Person
- * flattened into one object, the same shape-adaptation every DataRow call
- * site does (see components/ui/data/data-row.tsx's own migration-proof
- * doc comment). `avatar`/`name`/`subtitle` are computed here rather than
- * left for DataRow to derive, matching how `pinned`/`avatar` fields always
- * expect an already-assembled value.
- */
+/** Flat view-model DataRow renders from — Patient + its nested Person
+ * flattened into one object (see data-row.tsx's doc comment); avatar/name/
+ * subtitle are pre-computed here since DataRow expects them already
+ * assembled. */
 interface PatientRowData {
   id: string;
   avatar: { given?: string; family?: string; photoUrl?: string };
@@ -287,21 +268,15 @@ const PER_PAGE = 20;
 
 interface PatientsProps {
   tabId: string;
-  /** Fixed baseline params implied by this tab (e.g. a visit-type tab's own
-   * visit_type_id) — passed directly rather than relying on it having
-   * already been seeded into ctx.filterValues[tabId], since the tab view
-   * mounts every tab's body eagerly (not just the active one), so a
-   * visit-type tab's own Patients() can fire its first fetch before the
-   * user has ever actually switched to it. */
+  /** Fixed baseline params for this tab, passed directly rather than via
+   * ctx.filterValues[tabId] — every tab mounts eagerly, so a visit-type tab
+   * can fetch before it's ever selected. */
   presetParams?: QueryParams;
-  /** Reports this tab's own fetched catalog up to PatientsScreen, which
-   * builds the shared config.filters from whichever tab's fetch resolves
-   * first — see the comment on PatientsScreen's own listOptions state. */
+  /** Reports this tab's fetched catalog up to PatientsScreen, which builds
+   * config.filters from whichever tab resolves first. */
   onListOptions: (options: ListOptions) => void;
-  /** Registers this tab's own `handleRefresh` with PatientsScreen, which the
-   * header's "Refresh" action (no pull-to-refresh gesture on web) fans out
-   * to every mounted tab — see the comment on PatientsScreen's own
-   * refreshFns ref. */
+  /** Registers this tab's handleRefresh with PatientsScreen so the header's
+   * "Refresh" action can fan out to every mounted tab. */
   onRegisterRefresh?: (tabId: string, refresh: () => Promise<void>) => void;
 }
 
@@ -312,48 +287,44 @@ function Patients({
   onRegisterRefresh,
 }: PatientsProps) {
   const ctx = useScreenLayout();
+  // Pulled out before the memo below since a computed member expression
+  // can't go in a dependency array — without this the memo only re-ran when
+  // ctx.filterValues changed identity, not when tabId did.
+  const tabFilterValues = ctx.filterValues[tabId];
   // Preset is the base; whatever's been applied via the filter sheet (or
   // committed search) for this tab is layered on top.
   const appliedFilters = useMemo(
-    () => ({ ...presetParams, ...ctx.filterValues[tabId] }),
-    [presetParams, ctx.filterValues[tabId]],
+    () => ({ ...presetParams, ...tabFilterValues }),
+    [presetParams, tabFilterValues],
   );
   const fetchPatients = usePatientsStore((s) => s.fetchPatients);
   const { md } = useBreakpoint();
 
-  // Every tab (unfiltered or filtered) reads its own slot of
-  // store/patients-store.ts's keyed `lists` cache, keyed by this tab's own
-  // filter identity — collapsing page/per_page/sort/include variations
-  // into the same slot (see coreParamsKey's own doc comment). This makes
-  // every tab realtime-live via the store's "patients.updates" handler,
-  // not just the unfiltered one, and lets switching back to a
-  // already-fetched tab render instantly from cache.
+  // Keys into the store's cache by filter identity (see coreParamsKey's doc
+  // comment), collapsing page/sort/include variations into one slot — keeps
+  // every tab realtime-live via the store's update handler and lets
+  // switching tabs render instantly from cache.
   const listKey = coreParamsKey(appliedFilters);
   const entry = usePatientsStore((s) => s.lists[listKey]);
   const patients = entry?.data ?? EMPTY_PATIENTS;
   const listOptions = entry?.options ?? null;
 
-  // Opportunistic seed: if this tab's own key already has data cached from
-  // earlier this session, skip the loading flash and show it immediately
-  // (the reactive read above already renders it) while still refetching
-  // below to confirm it's current.
+  // Opportunistic seed: skip the loading flash if this tab's key is already
+  // cached from earlier this session, while still refetching below to
+  // confirm it's current.
   const [loading, setLoading] = useState(
     () => !usePatientsStore.getState().lists[listKey],
   );
   const [refreshing, setRefreshing] = useState(false);
 
-  // Bulk-resolved via ?include=active_visit (pkg/listquery's generic
-  // include mechanism) — one query for the whole page, not one per row.
-  // Page-scoped and independent of the isUnfiltered/store split above:
-  // included data is inherently per-fetch, never written into the shared
-  // patients store.
+  // Bulk-resolved via ?include=active_visit — one query for the page, not
+  // one per row — and kept page-scoped/local rather than written into the
+  // shared patients store.
   const [activeVisits, setActiveVisits] = useState<Record<string, Visit>>({});
 
-  // `showLoading` defaults on so every direct caller (mount, DataFooter's
-  // onPageChange/onPerPageChange) gets skeleton-swap feedback — pull-to
-  // refresh opts out since it already has its own `refreshing` spinner and
-  // toggling `loading` too would flicker the list to skeleton rows
-  // underneath it.
+  // `showLoading` defaults on so mount/pagination get skeleton feedback;
+  // pull-to-refresh opts out since it has its own spinner and toggling
+  // `loading` too would flicker skeleton rows underneath it.
   async function load(page = 1, per_page = PER_PAGE, showLoading = true) {
     if (showLoading) setLoading(true);
     return await fetchPatients({
@@ -370,8 +341,7 @@ function Patients({
           onListOptions(res.data.options);
           setActiveVisits(
             (res.data.included?.active_visit as
-              | Record<string, Visit>
-              | undefined) ?? {},
+              Record<string, Visit> | undefined) ?? {},
           );
         }
       })
@@ -380,15 +350,15 @@ function Patients({
       });
   }
 
-  // Fires on mount and whenever this tab's own applied filters actually
-  // change (reference-stable otherwise — see tabElements' own comment in
-  // PatientsScreen) — not on every render, and not just because some other
-  // tab became active. Defaults to page 1, so a filter change also resets
-  // pagination. Once loaded, switching away and back shows the same cached
-  // data with no refetch; pull-to-refresh (below) is what deliberately
-  // re-fetches without a filter change.
+  // Fires on mount and when this tab's applied filters actually change
+  // (reference-stable otherwise, see tabElements above), resetting to page
+  // 1 — pull-to-refresh (below) is the deliberate re-fetch path that
+  // doesn't go through this.
   useEffect(() => {
-    load();
+    // Deferred via microtask because load's first line synchronously calls
+    // setLoading inside this effect — moves it outside the effect's own
+    // synchronous body without any observable delay.
+    queueMicrotask(load);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPatients, appliedFilters, onListOptions]);
 
@@ -400,18 +370,15 @@ function Patients({
   }
 
   // Re-registers on every render so PatientsScreen always holds this tab's
-  // latest closure (captures the current appliedFilters/listOptions) — a
-  // ref assignment is cheap enough that there's no need to gate this behind
-  // a dependency array.
+  // latest closure — a ref assignment is cheap enough to skip a dependency
+  // array.
   useEffect(() => {
     onRegisterRefresh?.(tabId, handleRefresh);
   });
 
-  // While loading, a fixed-length array of `null`s drives the same
-  // ScreenLayoutFlashList/renderItem — swapping in DataSkeletonRow for
-  // DataRow per item — instead of swapping out the whole list region for a
-  // differently-shaped tree, which would drop FlashList's own padding/
-  // background chrome for that render.
+  // While loading, an array of nulls drives the same list/renderItem
+  // (swapping in DataSkeletonRow) instead of swapping out the whole list
+  // region, which would drop FlashList's own padding/background chrome.
   const listData: (Patient | null)[] = loading
     ? Array.from({ length: md ? 10 : 8 }, () => null)
     : patients;

@@ -1,0 +1,424 @@
+{
+  "version": 2,
+  "files": {
+    "components/ui/tooltip.tsx": {
+      "item": "tooltip",
+      "digest": "sha256:75c36f849f16e023166ebc2417c5c55b27fba125174ca8c8bb43b24ee8fa2d5b"
+    },
+    "components/ui/portal.tsx": {
+      "item": "portal",
+      "digest": "sha256:3f77c536fdc107ee1e2993f849b53440b051170378c9467d73b41f9ff6ec1614"
+    },
+    "components/ui/focus-restoration-store.ts": {
+      "item": "focus-restoration-store",
+      "digest": "sha256:cd47b2ec6b440f1073e831912037677aaca12330f33a8aea335d67a46980a7a9"
+    },
+    "components/ui/modal-isolation-store.ts": {
+      "item": "modal-isolation-store",
+      "digest": "sha256:346301f0da15175f23a8918834d0c6e9bbdb096e3c130fa92bc9640dc3500c70"
+    },
+    "components/ui/text.tsx": {
+      "item": "text",
+      "digest": "sha256:7d2ac97b2f276c5ff03f524b21cde8616cfe9217a0a0c49d39eeba620bf462de"
+    },
+    "hooks/use-direction.ts": {
+      "item": "use-direction",
+      "digest": "sha256:9202d8550abaed8720af42d0320acf51e227fbf23f649b5636fd26475b849867"
+    },
+    "components/ui/label.tsx": {
+      "item": "label",
+      "digest": "sha256:cc3ffbca72ea9a42087d0caa47c8d5d502924975a3ff8b44ab1cf1c5adb27dfb"
+    },
+    "components/ui/spinner.tsx": {
+      "item": "spinner",
+      "digest": "sha256:bb64b6e48da6dc9b0f92c356562bd561a974afa966bf06120594a508d92d3436"
+    },
+    "components/ui/menu.tsx": {
+      "item": "menu",
+      "digest": "sha256:5676c7238aa8a324e20e6e188935a0fe80e6edee5987ae3bb0ae63933ce8756d"
+    },
+    "lib/haptics.ts": {
+      "item": "haptics",
+      "digest": "sha256:aad3c62bb6b9039ef5db86da4f161e415f3f459e25b192a192ae325997733e41"
+    },
+    "components/ui/icons.tsx": {
+      "item": "icons",
+      "digest": "sha256:e383acec2fe3d33f10e22ab04ac6519615652c68ee157050c1f4dc1a8209331f"
+    },
+    "components/ui/popover.tsx": {
+      "item": "popover",
+      "digest": "sha256:c45aed1673dec3d5d2b1d81c58b5d659493976f8e8cd732610c027b7552bf5cb"
+    },
+    "components/ui/bottom-sheet.tsx": {
+      "item": "bottom-sheet",
+      "digest": "sha256:cba1c3434f6277c6524ee019731cc04be88b687fded991fa307c95cad164189a"
+    },
+    "lib/native.ts": {
+      "item": "native",
+      "digest": "sha256:44407dea4ffaececbb542fb459022cd6abccf222c671246f98c70b0ad91d6e2e"
+    },
+    "lib/native-host.tsx": {
+      "item": "native",
+      "digest": "sha256:c03292c099c4cf992798e6cde2b0628731f8e6f30f88a992b8f2b3c8e47a210e"
+    },
+    "hooks/use-theme.ts": {
+      "item": "use-theme",
+      "digest": "sha256:1e0fe0e82d80fbb51c93bf6735d2676cf5f125a7f8f1210756e0aec5e8ec743f"
+    },
+    "components/ui/scrim.tsx": {
+      "item": "scrim",
+      "digest": "sha256:76e113e0f699505d878ec6ac1c2384ca6dfaea2f0235f9050b52cce045c4fad6"
+    },
+    "hooks/use-back-handler.ts": {
+      "item": "use-back-handler",
+      "digest": "sha256:7c45197c64beb13d8ab1f386758e07e2d83bdb6d02e5d83e27153afbdfa686e1"
+    },
+    "components/ui/collapsible.tsx": {
+      "item": "collapsible",
+      "digest": "sha256:b648544521653275e3cfc49616e7bff203ff0eafae50c6fe5d7fe0c5db47f2dd"
+    },
+    "components/ui/collapse.tsx": {
+      "item": "collapse",
+      "digest": "sha256:9c4e764b836d376c920cfa62f215b37b751bd54c05cbf38689ae74626cc89f75"
+    },
+    "components/ui/checkbox.tsx": {
+      "item": "checkbox",
+      "digest": "sha256:15411bcf4c803f251ba17b33ca8444802ed8ea44babb2b5cd2502dbce937b1d3"
+    },
+    "components/ui/textarea.tsx": {
+      "item": "textarea",
+      "digest": "sha256:8677ae779a73f37ba1af3800137eaabfe91f02bb21de0d708d5c26fdf3f153e4"
+    },
+    "components/ui/textarea-disabled.ts": {
+      "item": "textarea",
+      "digest": "sha256:54a90304c91247e5c574efe58d9480b4cb5f9fadadb7575c61c3f101b2703c16"
+    },
+    "components/ui/keyboard-avoider.tsx": {
+      "item": "keyboard-avoider",
+      "digest": "sha256:cb4d5ced10468236a3d8a3b0fe991a701a55d89e26c9ebd3dfa4dff5618c52f8"
+    },
+    "hooks/use-keyboard-avoidance.ts": {
+      "item": "use-keyboard-avoidance",
+      "digest": "sha256:4b7346aad45e028a73ac3859cfff4e30c5f53b629636aca4af072f56c05565fc"
+    },
+    "components/ui/toggle-button.tsx": {
+      "item": "toggle-button",
+      "digest": "sha256:7cc1e973926dd3e24cffdbf78d7bb08d75fd4a44da0bf0b41aefefdd4bbb51c4"
+    },
+    "components/ui/animated-pressable.tsx": {
+      "item": "animated-pressable",
+      "digest": "sha256:1b36a4a54b2b7e58ebb087370f867b8f8641d7e620045d97e931abad6356d150"
+    },
+    "components/ui/radio-group.tsx": {
+      "item": "radio-group",
+      "digest": "sha256:b83faffbc4686be9da413cf285f33f7aeb3fc527577565f7ebe5f6da4bfdef76"
+    },
+    "components/ui/radio-group-value.ts": {
+      "item": "radio-group",
+      "digest": "sha256:46228fa2d15d5d045b20a9a6e4fdc35f7abdc2f1c53392be2bdceff252c01da7"
+    },
+    "components/ui/number-input.tsx": {
+      "item": "number-input",
+      "digest": "sha256:86f8363540b46d79545b7f6afa5ff896fa429d93b5817b7f9120d282ed1f0d12"
+    },
+    "components/ui/number-input-math.ts": {
+      "item": "number-input",
+      "digest": "sha256:9eba47d22899c8b06304dc5bda5e00fd95895a59376262e2b50d7d58de1dfa1f"
+    },
+    "components/ui/otp-input.tsx": {
+      "item": "otp-input",
+      "digest": "sha256:54b575f5bfab94fe3008a25d5ee00aa9b11dfc1995d8f0384878e29e0ba50514"
+    },
+    "components/ui/otp-input-state.ts": {
+      "item": "otp-input",
+      "digest": "sha256:39dde8f165926f051dcd638f3ee2dac325c57df58be6466510de6967291d3f11"
+    },
+    "components/ui/pagination.tsx": {
+      "item": "pagination",
+      "digest": "sha256:d5a7d4c5788bb80cab46f86a21cceef8e90d2020c725ad857f89f5249f7a1a59"
+    },
+    "components/ui/drawer.tsx": {
+      "item": "drawer",
+      "digest": "sha256:7b093e7297f6dd7378e764f7367088ee67d154b2c7da301e709745c7d66bd205"
+    },
+    "components/ui/field.tsx": {
+      "item": "field",
+      "digest": "sha256:8ec8d83ff28ae0c5a0cb5cb874d7b8d361bd6bc82cd259b0a4142a3306320b7d"
+    },
+    "components/ui/separator.tsx": {
+      "item": "separator",
+      "digest": "sha256:073b3af3adad8ddf382bf533f269dcd23bdf3d1ad1ef1075d31c200aacd0477d"
+    },
+    "components/ui/input.tsx": {
+      "item": "input",
+      "digest": "sha256:87172d5ff72dedb6377023178a561d8715fd53006af282f9c95c4a6aeb86b16f"
+    },
+    "components/ui/input-content-padding.ts": {
+      "item": "input",
+      "digest": "sha256:3b948993b1bd50d9dfe012ce17aaa3a062fee261ce04b183a27a7bbdf5d985cf"
+    },
+    "components/ui/select.tsx": {
+      "item": "select",
+      "digest": "sha256:8bea565a9c030da68557e962a7c24a5e5ad96b30c902fe31dd7f9ea087d12707"
+    },
+    "components/ui/native-select-contract.ts": {
+      "item": "select",
+      "digest": "sha256:c04f9fb7c2a3595fe5e5eb2471cd09c9e2d3ffa86eb70dbf4326ea9185f8e9c9"
+    },
+    "components/ui/input-group.tsx": {
+      "item": "input-group",
+      "digest": "sha256:fc204a1987a4fe1759c272981920cc6bc71bf8d149e5992a665cdd3bf79f95eb"
+    },
+    "components/ui/input-group-measurements.ts": {
+      "item": "input-group",
+      "digest": "sha256:4cb3a9b85ad33fe1f42e6b1a3236fd1bc1a78aac321c78cb15ad2daf03a58389"
+    },
+    "components/ui/tag-input.tsx": {
+      "item": "tag-input",
+      "digest": "sha256:1dda31ba859ceb67ef4b842ce5ad6eadff369edced9c0f2c24c09aa372eb74d4"
+    },
+    "components/ui/tag-input-state.ts": {
+      "item": "tag-input",
+      "digest": "sha256:27fbfd2380f5e0f4db08173f915e336916e7dcf028f71a324fba830bf524829e"
+    },
+    "components/ui/chip.tsx": {
+      "item": "chip",
+      "digest": "sha256:e2dc7dee54f0f3cd91f69d356d819405ec8c18ed23908769affbff99ec285ca0"
+    },
+    "components/ui/calendar.tsx": {
+      "item": "calendar",
+      "digest": "sha256:75792ce7861dec98490973c423aeaef9f87fa6ed676cbce3709eb30347fd43da"
+    },
+    "lib/date.ts": {
+      "item": "date",
+      "digest": "sha256:f61a21bf7c712781f4e7e5fc9239b1e3cff04399c9fef7ea083b0e5d5a8b14f5"
+    },
+    "components/ui/avatar-group.ts": {
+      "item": "avatar",
+      "digest": "sha256:9cab4776348235db66b883cc0696ed93b2230e1bd21ed74bdf8ef39d1f5059ed"
+    },
+    "components/ui/avatar-source.ts": {
+      "item": "avatar",
+      "digest": "sha256:c40e0901a74d1f31baa29e6d9b180016d43fe95eeb92c542eaf1f4e7d73b1dcd"
+    },
+    "components/ui/avatar.tsx": {
+      "item": "avatar",
+      "digest": "sha256:a6dd1d6185b5ee78103e539560bed98eb5d2633fdbc93e4bde2013e2884698ea"
+    },
+    "components/ui/fab.tsx": {
+      "item": "fab",
+      "digest": "sha256:e7eead53bd8d460989ef39c36a123901a422da8d0a23120269f0e4fe2c63c3e6"
+    },
+    "components/ui/glass.tsx": {
+      "item": "glass",
+      "digest": "sha256:e58481382de7885fd09d853b5850ac3e88feb283a548ae31a6ab016b92410c2a"
+    },
+    "components/ui/text-animation.tsx": {
+      "item": "text-animation",
+      "digest": "sha256:d7a36bc1126c71e93b889c9e1532904fef41cf10cc8561ac429c3c253873566e"
+    }
+  },
+  "roots": {
+    "tooltip": [
+      "tooltip",
+      "cn",
+      "portal",
+      "focus-restoration-store",
+      "modal-isolation-store",
+      "text",
+      "use-direction"
+    ],
+    "label": [
+      "label",
+      "text",
+      "use-direction"
+    ],
+    "spinner": [
+      "spinner"
+    ],
+    "menu": [
+      "menu",
+      "cn",
+      "haptics",
+      "icons",
+      "use-direction",
+      "popover",
+      "bottom-sheet",
+      "native",
+      "use-theme",
+      "portal",
+      "focus-restoration-store",
+      "modal-isolation-store",
+      "scrim",
+      "text",
+      "use-back-handler"
+    ],
+    "collapsible": [
+      "collapsible",
+      "collapse",
+      "cn",
+      "icons",
+      "use-direction",
+      "text"
+    ],
+    "checkbox": [
+      "checkbox",
+      "icons",
+      "use-direction",
+      "text"
+    ],
+    "textarea": [
+      "textarea",
+      "keyboard-avoider",
+      "text",
+      "use-direction",
+      "use-keyboard-avoidance",
+      "label"
+    ],
+    "toggle-button": [
+      "toggle-button",
+      "animated-pressable",
+      "cn",
+      "haptics",
+      "icons",
+      "use-direction",
+      "text"
+    ],
+    "radio-group": [
+      "radio-group",
+      "cn",
+      "text",
+      "use-direction"
+    ],
+    "number-input": [
+      "number-input",
+      "animated-pressable",
+      "haptics",
+      "icons",
+      "use-direction",
+      "label",
+      "text"
+    ],
+    "otp-input": [
+      "otp-input",
+      "text",
+      "use-direction"
+    ],
+    "pagination": [
+      "pagination",
+      "animated-pressable",
+      "cn",
+      "haptics",
+      "icons",
+      "use-direction",
+      "text"
+    ],
+    "drawer": [
+      "drawer",
+      "cn",
+      "icons",
+      "use-direction",
+      "portal",
+      "focus-restoration-store",
+      "modal-isolation-store",
+      "scrim",
+      "text",
+      "use-back-handler"
+    ],
+    "field": [
+      "field",
+      "label",
+      "text",
+      "use-direction",
+      "separator",
+      "cn"
+    ],
+    "input": [
+      "input",
+      "icons",
+      "use-direction",
+      "keyboard-avoider",
+      "text",
+      "use-keyboard-avoidance",
+      "label"
+    ],
+    "select": [
+      "select",
+      "bottom-sheet",
+      "cn",
+      "haptics",
+      "icons",
+      "use-direction",
+      "native",
+      "use-theme",
+      "portal",
+      "focus-restoration-store",
+      "modal-isolation-store",
+      "scrim",
+      "text",
+      "use-back-handler",
+      "input-group",
+      "input",
+      "keyboard-avoider",
+      "use-keyboard-avoidance",
+      "label"
+    ],
+    "tag-input": [
+      "tag-input",
+      "chip",
+      "animated-pressable",
+      "cn",
+      "haptics",
+      "icons",
+      "use-direction",
+      "text",
+      "label"
+    ],
+    "calendar": [
+      "calendar",
+      "cn",
+      "date",
+      "icons",
+      "use-direction",
+      "popover",
+      "bottom-sheet",
+      "haptics",
+      "native",
+      "use-theme",
+      "portal",
+      "focus-restoration-store",
+      "modal-isolation-store",
+      "scrim",
+      "text",
+      "use-back-handler"
+    ],
+    "avatar": [
+      "avatar",
+      "cn",
+      "text",
+      "use-direction"
+    ],
+    "fab": [
+      "fab",
+      "animated-pressable",
+      "cn",
+      "glass",
+      "scrim",
+      "use-theme",
+      "haptics",
+      "icons",
+      "use-direction",
+      "native",
+      "text",
+      "use-back-handler"
+    ],
+    "text-animation": [
+      "text-animation",
+      "cn",
+      "text",
+      "use-direction"
+    ]
+  },
+  "legacyFiles": [],
+  "registry": "https://panelui.dev/r"
+}

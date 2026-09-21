@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
-import { toast } from "@/components/ui/toast";
 import { normalizeBackendUrl } from "@/lib/auth/profile";
 import { getSessionClient } from "@/lib/api/session-client";
 import { health } from "@/lib/api/auth";
@@ -23,22 +22,24 @@ export function BackendUrlStep({
 }: BackendUrlStepProps) {
   const [url, setUrl] = useState(initialUrl ?? "");
   const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const iconPrimary = useThemeColor("primary");
   const iconMuted = useThemeColor("muted-foreground");
 
   async function connect() {
     const normalized = normalizeBackendUrl(url);
     if (!normalized) {
-      toast.error("Enter a valid server URL (e.g. https://clinic.tabibu.app).");
+      setError("Enter a valid server URL (e.g. https://clinic.tabibu.app).");
       return;
     }
 
+    setError(null);
     setChecking(true);
     const reachable = await health(getSessionClient(normalized, {}));
     setChecking(false);
 
     if (!reachable) {
-      toast.error("Can't reach that server. Check the URL and try again.");
+      setError("Can't reach that server. Check the URL and try again.");
       return;
     }
 
@@ -76,9 +77,12 @@ export function BackendUrlStep({
 
       <View className="gap-2">
         <Input
-          leadingIcon={<IconSymbol name="link" size={18} color={iconMuted} />}
+          startContent={<IconSymbol name="link" size={18} color={iconMuted} />}
           value={url}
-          onChangeText={setUrl}
+          onChangeText={(text) => {
+            setUrl(text);
+            if (error) setError(null);
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -86,10 +90,13 @@ export function BackendUrlStep({
           variant="card"
           returnKeyType="go"
           onSubmitEditing={connect}
+          accessibilityLabel="Server URL"
+          isRequired
+          errorMessage={error ?? undefined}
         />
       </View>
 
-      <Button onPress={connect} loading={checking} className="w-full" size="md">
+      <Button onPress={connect} loading={checking} className="w-full" size="md" haptic>
         Connect
       </Button>
     </View>

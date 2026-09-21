@@ -8,11 +8,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass, GlassContainer } from "@/components/ui/glass";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { Grid } from "@/components/ui/grid";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { useUIStore } from "@/store/ui-store";
+import { cn } from "@/lib/utils";
 import { MODULE_REGISTRY, type ScreenModule } from "@/lib/modules";
 import {
   useExpandPill,
@@ -24,7 +25,6 @@ import {
 } from "@/components/ui/linear-tab";
 import {
   ICON_SIZE,
-  IsAndroid,
   IsIOS,
   MOBILE_PILL_H,
   PILL_MARGIN,
@@ -101,7 +101,6 @@ export function MobileBar() {
       [SIDEBAR_RADIUS, SIDEBAR_RADIUS_EXPANDED],
     ),
   }));
-
   // Search stays reachable while the menu is open — opening it just collapses
   // the menu, so the two never compete for the same screen space.
   useEffect(() => {
@@ -121,142 +120,152 @@ export function MobileBar() {
           },
         ]}
       >
-        <GestureDetector gesture={panGesture}>
-          <Animated.View
-            style={[s.mobilePill, pillAnimStyle]}
-            className="border border-border"
-          >
-            <AdaptiveView
-              style={StyleSheet.absoluteFillObject}
-              blurIntensity={80}
-              activate={!IsAndroid}
-              className="bg-card"
-              glassEffect="regular"
-              opacity={1}
-            />
-
-            {/* Overflow menu — fills the space the pill grows into, above the
-                collapsed row which stays pinned to the bottom. */}
-            {hasOverflow && (
-              <View
-                style={[
-                  StyleSheet.absoluteFillObject,
-                  { bottom: MOBILE_PILL_H },
-                ]}
+        {/* Shares one Liquid Glass surface between the pill and the search
+            button so they blend as one floating group instead of each
+            sampling the background independently. */}
+        <GlassContainer
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "flex-end",
+            gap: 8,
+          }}
+        >
+          <GestureDetector gesture={panGesture}>
+            <Animated.View style={[s.mobilePill, pillAnimStyle]}>
+              <Glass
+                interactive
+                radius={expanded ? SIDEBAR_RADIUS_EXPANDED : SIDEBAR_RADIUS}
+                fallbackClassName="bg-card border border-border"
+                className="flex-1"
+                style={StyleSheet.absoluteFill}
               >
-                <Grid
-                  data={overflowItems}
-                  columns={GRID_COLUMNS}
-                  gap={GRID_GAP}
-                  keyExtractor={(item) => item.id}
-                  scrollEnabled={false}
-                  style={linearTabStyles.expandedMenu}
-                  renderItem={({ item, index }) => (
-                    <ExpandedMenuItems
-                      item={item}
-                      index={index}
-                      totalItems={overflowItems.length}
-                      animationProgress={progress}
-                      isSelected={isActive(item.id as ScreenModule)}
-                      onPress={() => {
-                        navigate(item.id as ScreenModule);
-                        setExpanded(false);
-                      }}
-                      activeColor={primaryColor}
-                      inactiveColor={c.inactive}
-                    />
-                  )}
-                />
-              </View>
-            )}
-
-            <View style={[s.mobileTabRow, s.mobileTabRowBottom]}>
-              {/* Stays visible and interactive while the menu is open — the
-                  user may well have opened it looking for something that turns
-                  out to be right here, so tapping one navigates and collapses
-                  rather than being dead space behind the panel. */}
-              <View style={s.mobileIconsGroup}>
-                {visibleModules.map((id) => (
-                  <HapticPressable
-                    key={id}
-                    onPress={() => {
-                      navigate(id);
-                      setExpanded(false);
-                    }}
-                    style={[s.tabButton, s.mobileTabFlex]}
-                    accessibilityRole="button"
-                    accessibilityLabel={MODULE_REGISTRY[id].label}
-                    accessibilityState={{ selected: isActive(id) }}
+                {/* Overflow menu — fills the space the pill grows into, above
+                    the collapsed row which stays pinned to the bottom. */}
+                {hasOverflow && (
+                  <View
+                    style={[StyleSheet.absoluteFill, { bottom: MOBILE_PILL_H }]}
                   >
-                    <IconSymbol
-                      name={MODULE_REGISTRY[id].sfSymbol as any}
-                      size={ICON_SIZE}
-                      color={isActive(id) ? primaryColor : c.inactive}
+                    <Grid
+                      data={overflowItems}
+                      columns={GRID_COLUMNS}
+                      gap={GRID_GAP}
+                      keyExtractor={(item) => item.id}
+                      scrollEnabled={false}
+                      style={linearTabStyles.expandedMenu}
+                      renderItem={({ item, index }) => (
+                        <ExpandedMenuItems
+                          item={item}
+                          index={index}
+                          totalItems={overflowItems.length}
+                          animationProgress={progress}
+                          isSelected={isActive(item.id as ScreenModule)}
+                          onPress={() => {
+                            navigate(item.id as ScreenModule);
+                            setExpanded(false);
+                          }}
+                          activeColor={primaryColor}
+                          inactiveColor={c.inactive}
+                        />
+                      )}
                     />
-                  </HapticPressable>
-                ))}
-              </View>
+                  </View>
+                )}
 
-              {/* Settings keeps the trailing slot until there's overflow, at
-                  which point the trigger takes it and Settings moves into the
-                  expanded menu. */}
-              {hasOverflow ? (
-                <HapticPressable
-                  onPress={toggleOverflow}
-                  style={[s.tabButton, s.mobileTabFlex]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    expanded ? "Hide more modules" : "Show more modules"
-                  }
-                  accessibilityState={{ expanded }}
-                >
-                  <IconSymbol
-                    name={expanded ? "xmark" : "circle.grid.3x3.fill"}
-                    size={ICON_SIZE}
-                    color={expanded ? primaryColor : c.inactive}
-                  />
-                </HapticPressable>
-              ) : accessible.includes("settings") ? (
-                <HapticPressable
-                  onPress={() => navigate("settings")}
-                  style={[s.tabButton, s.mobileTabFlex]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Settings"
-                  accessibilityState={{ selected: isActive("settings") }}
-                >
-                  <IconSymbol
-                    name={MODULE_REGISTRY.settings.sfSymbol as any}
-                    size={ICON_SIZE}
-                    color={isActive("settings") ? primaryColor : c.inactive}
-                  />
-                </HapticPressable>
-              ) : null}
-            </View>
-          </Animated.View>
-        </GestureDetector>
+                <View style={[s.mobileTabRow, s.mobileTabRowBottom]}>
+                  {/* Stays visible and interactive while the menu is open — the
+                    user may well have opened it looking for something that turns
+                    out to be right here, so tapping one navigates and collapses
+                    rather than being dead space behind the panel. */}
+                  <View style={s.mobileIconsGroup}>
+                    {visibleModules.map((id) => (
+                      <HapticPressable
+                        key={id}
+                        onPress={() => {
+                          navigate(id);
+                          setExpanded(false);
+                        }}
+                        style={[s.tabButton, s.mobileTabFlex]}
+                        accessibilityRole="button"
+                        accessibilityLabel={MODULE_REGISTRY[id].label}
+                        accessibilityState={{ selected: isActive(id) }}
+                        className={cn(
+                          "rounded-full",
+                          isActive(id) && "bg-accent",
+                        )}
+                      >
+                        <IconSymbol
+                          name={MODULE_REGISTRY[id].sfSymbol as any}
+                          size={ICON_SIZE}
+                          color={isActive(id) ? primaryColor : c.inactive}
+                        />
+                      </HapticPressable>
+                    ))}
+                  </View>
 
-        {/* Search button — sits to the right of the tab pill. Stays fully
-            available while the overflow menu is open; opening search collapses
-            the menu instead (see the effect above). */}
-        <View style={s.searchButton} className="border border-border">
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            activate={!IsAndroid}
-            className="bg-card"
-            glassEffect="regular"
-            opacity={1}
-          />
-          <HapticPressable
-            onPress={() => setSearchOpen(true)}
-            style={StyleSheet.absoluteFillObject}
-            accessibilityRole="button"
-            accessibilityLabel="Search"
-            className="items-center justify-center"
+                  {/* Settings keeps the trailing slot until there's overflow,
+                      at which point the trigger takes it and Settings moves
+                      into the expanded menu. */}
+                  {hasOverflow ? (
+                    <HapticPressable
+                      onPress={toggleOverflow}
+                      style={[s.tabButton, s.mobileTabFlex]}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        expanded ? "Hide more modules" : "Show more modules"
+                      }
+                      accessibilityState={{ expanded }}
+                    >
+                      <IconSymbol
+                        name={expanded ? "xmark" : "circle.grid.3x3.fill"}
+                        size={ICON_SIZE}
+                        color={expanded ? primaryColor : c.inactive}
+                      />
+                    </HapticPressable>
+                  ) : accessible.includes("settings") ? (
+                    <HapticPressable
+                      onPress={() => navigate("settings")}
+                      style={[s.tabButton, s.mobileTabFlex]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Settings"
+                      accessibilityState={{ selected: isActive("settings") }}
+                    >
+                      <IconSymbol
+                        name={MODULE_REGISTRY.settings.sfSymbol as any}
+                        size={ICON_SIZE}
+                        color={isActive("settings") ? primaryColor : c.inactive}
+                      />
+                    </HapticPressable>
+                  ) : null}
+                </View>
+              </Glass>
+            </Animated.View>
+          </GestureDetector>
+
+          {/* Search button — sits to the right of the tab pill. Stays fully
+              available while the overflow menu is open; opening search collapses
+              the menu instead (see the effect above). */}
+          <Glass
+            interactive
+            radius={SIDEBAR_RADIUS}
+            fallbackClassName="bg-card border border-border"
+            style={s.searchButton}
           >
-            <IconSymbol name="magnifyingglass" size={22} color={c.labelMuted} />
-          </HapticPressable>
-        </View>
+            <HapticPressable
+              onPress={() => setSearchOpen(true)}
+              style={{ flex: 1 }}
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              className="items-center justify-center"
+            >
+              <IconSymbol
+                name="magnifyingglass"
+                size={22}
+                color={c.labelMuted}
+              />
+            </HapticPressable>
+          </Glass>
+        </GlassContainer>
       </View>
     </View>
   );

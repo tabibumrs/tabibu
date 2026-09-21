@@ -5,7 +5,12 @@ import { usePatientsStore } from "@/store/patients-store";
 import { useVisitsStore } from "@/store/visits-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { diff, enumOptions, stripBlank } from "@/lib/forms";
-import { DataFlashList, DataInfoCard, DataRow } from "@/components/ui/data";
+import {
+  DataFlashList,
+  DataInfoCard,
+  DataRow,
+  DataSkeletonRow,
+} from "@/components/ui/data";
 import type { DataRowConfig } from "@/components/ui/data";
 import type { FieldOverrides } from "@/components/ui/dynamic-form";
 import type { Patient, UpdatePatientRequest } from "@/types/patients";
@@ -342,7 +347,10 @@ export function SummaryTab({
           data={patient}
         >
           {loadingVisits ? (
-            <Text className="text-sm text-muted-foreground">Loading…</Text>
+            <View className="gap-2">
+              <DataSkeletonRow fields={2} />
+              <DataSkeletonRow fields={2} />
+            </View>
           ) : visits.length === 0 ? (
             <Text className="text-sm text-muted-foreground">
               No visits recorded yet.
@@ -370,7 +378,10 @@ export function SummaryTab({
           data={patient}
         >
           {loadingEncounters ? (
-            <Text className="text-sm text-muted-foreground">Loading…</Text>
+            <View className="gap-2">
+              <DataSkeletonRow fields={2} />
+              <DataSkeletonRow fields={2} />
+            </View>
           ) : encounters.length === 0 ? (
             <Text className="text-sm text-muted-foreground">
               No encounters recorded yet.

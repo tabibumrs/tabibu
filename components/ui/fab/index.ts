@@ -1,2 +1,12 @@
-export { FAB } from "./fab";
-export type { FABProps } from "./fab";
+export type {
+  FabPlacement,
+  FabMenuAppearance,
+  FabMenuIconPlacement,
+  FabSize,
+  FabVariant,
+  FabProps,
+  FabGroupLayout,
+  FabGroupProps,
+  FabActionProps,
+} from "./fab";
+export { Fab } from "./fab";

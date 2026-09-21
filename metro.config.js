@@ -36,4 +36,9 @@ module.exports = withUniwindConfig(config, {
   // (optional) path where we gonna auto-generate typings
   // defaults to project's root
   dtsFile: "./types/uniwind-types.d.ts",
+  // theme.css ships Moon and Grass as named light/dark pairs alongside the
+  // default light/dark — see theme.css's "Named themes" comment. Uniwind
+  // throws "it was not registered" from setTheme() without this, and
+  // ThemeName (types/uniwind-types.d.ts) won't include them either.
+  extraThemes: ["moon", "moon-dark", "grass", "grass-dark"],
 });

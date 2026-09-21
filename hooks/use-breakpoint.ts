@@ -13,14 +13,11 @@ export type Breakpoint = keyof typeof BREAKPOINTS;
 export type BreakpointOrBase = "xs" | Breakpoint;
 
 /**
- * Returns the current active breakpoint and helpers for responsive logic
- * in StyleSheet-based components. For className-based components, use
- * Uniwind responsive prefixes (sm:, md:, lg:, xl:, 2xl:) instead.
+ * Current active breakpoint and helpers for responsive logic in
+ * StyleSheet-based components. For className-based components, use Uniwind's
+ * responsive prefixes (sm:, md:, lg:...) instead.
  *
- * @example
- * const { isMd, select } = useBreakpoint();
- * const columns = select({ xs: 1, md: 2, lg: 3 });
- * const layout = isMd ? 'row' : 'column';
+ * @example const columns = select({ xs: 1, md: 2, lg: 3 });
  */
 export function useBreakpoint() {
   const { width } = useWindowDimensions();
@@ -41,11 +38,8 @@ export function useBreakpoint() {
   const is = (bp: Breakpoint) => width >= BREAKPOINTS[bp];
 
   /**
-   * Returns the value for the largest matching breakpoint, falling back to
-   * smaller ones — mirrors how Tailwind cascades responsive classes.
-   *
-   * @example
-   * select({ xs: 'none', md: 'flex', lg: 'grid' }) // returns 'grid' on lg+
+   * Value for the largest matching breakpoint, falling back to smaller ones —
+   * mirrors how Tailwind cascades responsive classes.
    */
   function select<T>(
     values: Partial<Record<BreakpointOrBase, T>>,

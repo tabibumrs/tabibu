@@ -5,7 +5,7 @@ import {
   hasIncompleteListItem,
   validateFields,
 } from "@/components/ui/dynamic-form";
-import { FieldLabel } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { useReferenceStore } from "@/store/reference-store";
 import type { FormStep } from "@/types/forms";
 import type {
@@ -60,7 +60,7 @@ function Fields({
   return (
     <View className="gap-6">
       <View className="gap-2">
-        <FieldLabel>Home address</FieldLabel>
+        <Field.Label>Home address</Field.Label>
         <DynamicForm<AddressDraft>
           model={draft.address}
           config={addressConfig}
@@ -70,7 +70,7 @@ function Fields({
 
       {attributeTypes.length > 0 ? (
         <View className="gap-2">
-          <FieldLabel>Additional details</FieldLabel>
+          <Field.Label>Additional details</Field.Label>
           <DynamicForm<AttributesFieldModel>
             key={active.map((t) => t.id).join(",")}
             model={attributesModel}

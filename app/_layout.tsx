@@ -1,15 +1,11 @@
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
-} from "@react-navigation/native";
-import { Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
+import { FullWindowOverlay } from "react-native-screens";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useSyncActiveModule } from "@/hooks/use-sync-active-module";
 import { useAppActive } from "@/hooks/use-app-active";
@@ -19,9 +15,14 @@ import { useReferenceStore } from "@/store/reference-store";
 import { useNotificationsStore } from "@/store/notifications-store";
 import { ACCENT_VARS } from "@/lib/theme";
 import { PortalHost } from "@rn-primitives/portal";
+import {
+  PortalProvider,
+  PortalHost as PanelPortalHost,
+} from "@/components/ui/portal";
 import { Toaster } from "@/components/ui/toast";
 import { AlertHost } from "@/components/ui/alert";
 import { GlobalFormSheetHost } from "@/components/forms/global-form-sheet-host";
+import { RefreshIndicatorHost } from "@/components/ui/morphing-activity-indicator";
 import "@/lib/forms/index";
 import { Uniwind } from "uniwind";
 import {
@@ -72,30 +73,20 @@ export default function RootLayout() {
     }
   }, [hasHydrated]);
 
-  // Preloads the enum catalog + visit types once a profile is actually
-  // signed in. Gated on hasHydrated, not just isAuthenticated: isAuthenticated
-  // is part of the persisted session state and comes back true synchronously
-  // on rehydration, before activeToken is actually restored (that happens
-  // asynchronously in session-store's onRehydrateStorage, after a
-  // secureStore read + a getAccount network round-trip) — firing on
-  // isAuthenticated alone races that and can send these requests with no
-  // token yet (401s on a slow cold boot). hasHydrated only flips true in
-  // that same onRehydrateStorage's `finally`, once activeToken is guaranteed
-  // set, so it's the correct signal, not a fixed-delay guess. Re-fires on
-  // every profile switch, not just once ever: different profiles can be on
-  // different backend URLs with different privilege sets.
+  // Gated on hasHydrated, not just isAuthenticated: isAuthenticated comes
+  // back true synchronously on rehydration, before activeToken is actually
+  // restored — firing on it alone races that and can 401 on a slow cold
+  // boot. Re-fires per profile switch since profiles can have different
+  // backend URLs/privileges.
   useEffect(() => {
     if (hasHydrated && isAuthenticated && activeProfileId) {
       void useReferenceStore.getState().fetchAll();
     }
   }, [hasHydrated, isAuthenticated, activeProfileId]);
 
-  // Opens the realtime WebSocket connection once a profile is actually
-  // signed in — same hasHydrated/isAuthenticated/activeProfileId gating as
-  // the reference-store preload above, for the same reason (activeToken
-  // must be guaranteed restored before buildRealtimeUrl() reads it).
-  // Disconnects on sign-out/profile-switch so a stale profile's socket
-  // doesn't linger; connect() is itself a no-op if already connected.
+  // Same hasHydrated gating as above (buildRealtimeUrl() needs activeToken
+  // restored). Disconnects on sign-out/profile-switch so a stale profile's
+  // socket doesn't linger.
   useEffect(() => {
     if (hasHydrated && isAuthenticated && activeProfileId) {
       useNotificationsStore.getState().connect();
@@ -103,14 +94,9 @@ export default function RootLayout() {
     }
   }, [hasHydrated, isAuthenticated, activeProfileId]);
 
-  // Re-checks the connection whenever the app returns to the foreground —
-  // see useAppActive's own doc comment (a backgrounded app's socket is
-  // often silently dropped with no close event ever firing). Guarded on
-  // isAuthenticated/activeProfileId here too: checkConnection() ultimately
-  // calls buildRealtimeUrl(), which throws if there's no active profile.
-  // Deps declare what this callback actually reads, matching useEffect's
-  // own convention (useAppActive always calls the latest closure via a ref
-  // regardless, but this keeps the dependency explicit rather than implicit).
+  // Re-checks the connection on foreground return (see useAppActive's doc
+  // comment — a backgrounded socket often drops silently). Guarded here too
+  // since checkConnection() -> buildRealtimeUrl() throws with no active profile.
   useAppActive(() => {
     if (isAuthenticated && activeProfileId) {
       useNotificationsStore.getState().checkConnection();
@@ -124,7 +110,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <BottomSheetModalProvider>
+        <PortalProvider>
           <ThemeProvider
             value={activeScheme === "dark" ? DarkTheme : DefaultTheme}
           >
@@ -157,12 +143,26 @@ export default function RootLayout() {
               />
             </Stack>
             <StatusBar style="auto" />
+            <RefreshIndicatorHost />
             <Toaster />
             <GlobalFormSheetHost />
             <AlertHost />
           </ThemeProvider>
           <PortalHost />
-        </BottomSheetModalProvider>
+          {/*
+              iOS modals present in a separate native UIViewController layer,
+              above React's own z-order — so PanelPortalHost (Popover/Menu/
+              Select content) needs FullWindowOverlay to render above them,
+              same as @gorhom/bottom-sheet. Android has no such layer.
+            */}
+          {Platform.OS === "ios" ? (
+            <FullWindowOverlay>
+              <PanelPortalHost />
+            </FullWindowOverlay>
+          ) : (
+            <PanelPortalHost />
+          )}
+        </PortalProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -1,12 +1,9 @@
 /**
- * Notifications store — persistent notification channel preferences, plus
- * the realtime WebSocket connection (design.md §15). The realtime channel is
- * owned here because the backend route it talks to (/v1/notifications/realtime/ws)
- * is itself registered by the notifications module — one store per backend
- * module, same boundary on both sides.
- *
- * The realtime piece is data-handling only: connect, parse envelopes, hold/
- * expose them via subscribeToUpdates. No screen rendering is wired to it yet.
+ * Notifications store — persisted channel prefs, plus the realtime
+ * WebSocket connection (design.md §15), owned here because the backend
+ * route it talks to is registered by the notifications module (one store
+ * per backend module). Data-handling only — connect/parse/expose via
+ * subscribeToUpdates; no screen renders from it yet.
  */
 import { create } from "zustand";
 import { asyncStorage } from "@/lib/async-storage";
@@ -55,13 +52,10 @@ function buildRealtimeUrl(): string {
 
 type UpdateListener = (update: UpdatePayload) => void;
 
-/**
- * Per-module pub/sub for `update` envelopes, kept outside the reactive
- * zustand state (callbacks aren't serializable/comparable state). This is
- * the extensibility point: a domain store (patients-store, orders-store, …)
- * subscribes TO this store in later work — notifications-store never
- * imports a domain store itself, keeping the module boundary one-directional.
- */
+/** Per-module pub/sub for `update` envelopes, kept outside zustand state
+ * (callbacks aren't serializable). Domain stores subscribe TO this store;
+ * this store never imports a domain store, keeping the boundary
+ * one-directional. */
 const updateListeners = new Map<string, Set<UpdateListener>>();
 
 function subscribeToUpdates(module: string, cb: UpdateListener): () => void {
@@ -159,10 +153,9 @@ export const useNotificationsStore = create<NotificationsState>()((
   const client = new RealtimeClient({
     buildUrl: buildRealtimeUrl,
     onMessage: handleMessage,
-    // No UI currently surfaces `status` anywhere, and the connect/reconnect
-    // lifecycle is otherwise invisible (silent unless something goes wrong
-    // loudly) — log transitions so "is the socket actually connecting" is
-    // answerable without instrumenting call sites individually.
+    // Nothing else surfaces `status`, and the reconnect lifecycle is
+    // otherwise silent — recorded here so connection issues are debuggable
+    // without instrumenting call sites individually.
     onStatusChange: (status) => {
       set({ status });
     },
@@ -176,7 +169,6 @@ export const useNotificationsStore = create<NotificationsState>()((
       set({ prefs: next });
       save(next);
     },
-
     status: "disconnected",
     notifications: [],
     connect: () => client.connect(),

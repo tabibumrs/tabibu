@@ -202,7 +202,7 @@ on operational screens; reserve `summaryCards` for admin/analytics.
 
 ## 6. Components (build on what exists)
 
-> **Mandatory lookup order before writing any new component — see §10.**
+> **Mandatory lookup order before writing any new component — see §11.**
 
 | Component                     | Path                                                                        | Notes                                                                                                                                                                                                                        |
 | ----------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -213,6 +213,7 @@ on operational screens; reserve `summaryCards` for admin/analytics.
 | **Accordion**                 | [accordion](components/ui/accordion/accordion.tsx)                          | Expandable rows. `trigger` prop accepts `ReactNode`. If the trigger needs expand state, make it a component and call `useAccordionItem()` (re-exported from the same file) inside it. Never build a manual toggle accordion. |
 | Grid                          | [grid](components/ui/grid/grid.tsx)                                         | Responsive auto-columns                                                                                                                                                                                                      |
 | AdaptiveView                  | [adaptive-view](components/ui/adaptive-view/adaptive-view.tsx)              | Glass/blur surface                                                                                                                                                                                                           |
+| AdaptiveGlassGroup             | [adaptive-glass-group](components/ui/adaptive-view/adaptive-glass-group.tsx) | Wraps 2+ **tightly adjacent** `AdaptiveView`s (no dead space between/around them — see mobile tab bar) in one `GlassContainer` so iOS 26 Liquid Glass blends them as one surface. No-ops elsewhere. Never size it larger than its interactive children — it doesn't pass touches through empty space, and blocked touch on the sidebar's rail+search when tried there.                                                     |
 | **StatusPill**                | [status-pill](components/ui/status-pill/status-pill.tsx)                    | Feed any schema enum → token + dot + label. `size="sm"` for dense rows. Use everywhere.                                                                                                                                      |
 | **FilterPills**               | [filter-pills](components/ui/filter-pills/filter-pills.tsx)                 | The All/Active/New… list filter row                                                                                                                                                                                          |
 | **AppLauncher ("Apps")**      | [app-launcher](components/ui/app-launcher/app-launcher.tsx)                 | Hero top-right; add/remove modules from the sidebar (stars)                                                                                                                                                                  |
@@ -509,10 +510,18 @@ response.
   folder with `index.ts` re-export (match existing `components/ui/*`).
 - **Styling:** Uniwind `className` for layout/color; `StyleSheet`/Reanimated only
   for measured/animated values. Use `cn()` from [lib/utils.ts](lib/utils.ts).
+- **Haptics:** interactive controls render on `HapticPressable`
+  (`components/ui/haptic-pressable`), not a raw `Pressable` — but the haptic
+  itself stays off (`hapticsDisabled` defaults `true`) unless the press leads
+  to a consequential/major change: sign-in or a form's final submit
+  (`Button`'s own `haptic` prop), a destructive confirm (`Alert`'s
+  non-`cancel` buttons), switching the active profile. Navigation, opening a
+  menu/sheet, and reversible preference picks stay silent — a haptic on every
+  tap cheapens the ones that should mean something.
 - **Animations:** all Reanimated usage **must** import from
-  `@/components/ui/animate` — see §9. Never hardcode durations or spring configs
+  `@/components/ui/animate` — see §10. Never hardcode durations or spring configs
   inline.
-- **New components:** follow the mandatory lookup order in §10 before writing
+- **New components:** follow the mandatory lookup order in §11 before writing
   anything new.
 
 ---

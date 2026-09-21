@@ -1,269 +1,80 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  View,
-  Text,
-  type LayoutChangeEvent,
-  type ViewStyle,
   Platform,
+  type LayoutChangeEvent,
   useWindowDimensions,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   clamp,
-  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
-  type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { FAB } from "@/components/ui/fab";
-import type { FABProps } from "@/components/ui/fab";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Fab, type FabProps } from "@/components/ui/fab";
 import { springs } from "@/components/ui/animate";
-import { cn } from "@/lib/utils";
-
-const STAGGER_MS = 60;
-const FADE_MS = 150;
-const GAP = 10; // matches gap-2.5
-const IsWeb = Platform.OS === "web";
-
-export type ActionSide = "up" | "down" | "left" | "right";
 
 export interface ActionButtonItem {
+  /** Android, web, and the `menu`/`dial` layout fallback. */
   icon: React.ReactNode;
+  /** SF Symbol name for `Fab.Action` on iOS `layout="native"` — reuse the
+   * same string already used for `icon`'s `IconSymbol name`. */
+  systemImage?: string;
   label: string;
   onPress: () => void;
-  variant?: FABProps["variant"];
+  variant?: "default" | "destructive";
 }
 
-export type ActionLabelPosition = "left" | "right";
-
 /**
- * Float-mode drag boundaries — a callback shape (not plain numbers) because
- * the allowed range depends on the trigger's own just-measured size, the
- * same way the original hand-rolled version in patient-workspace.tsx
- * derived `minTx`/`minTy`/`maxTy` from `railW.value`/`railH.value`.
- * `anchorRight`/`anchorBottom` are the CSS anchor for the rest position
- * (translateX/Y = 0) — the app-shell-specific numbers (sidebar width,
- * tab-bar height, safe-area insets) all live in the caller's own bound
- * functions, not in this generic primitive. Rightmost translateX is always
- * 0 (can't drag past the rest position) — only the leftmost bound is
- * caller-supplied.
+ * Float-mode drag boundaries. Min/max are callbacks (not numbers) because
+ * the allowed range depends on the trigger's just-measured size.
+ * `anchorRight`/`anchorBottom` mark the rest position (translate = 0); the
+ * trigger always bounces back to the right edge on release — a left dock
+ * was tried and dropped after dial-layout/positioning bugs.
  */
 export interface ActionButtonFloatBounds {
   anchorRight: number;
   anchorBottom: number;
-  minTranslateX: (size: { width: number; height: number }) => number;
   minTranslateY: (size: { width: number; height: number }) => number;
   maxTranslateY: (size: { width: number; height: number }) => number;
+  /** Bump whenever an input to the bound functions changes (screen height,
+   * insets, ...) — the functions are new closures every render and can't be
+   * diffed, so effects key off this instead to know when to re-clamp. */
+  boundsKey?: string | number;
 }
 
 export interface ActionButtonProps {
   items: ActionButtonItem[];
   icon?: React.ReactNode;
-  size?: NonNullable<FABProps["size"]>;
-  side?: ActionSide;
-  labelPosition?: ActionLabelPosition;
+  size?: FabProps["size"];
   className?: string;
   onLayout?: (e: LayoutChangeEvent) => void;
-  /** Wraps the trigger in a draggable, edge-snapping floating pill — the
-   * generic mechanics `patient-workspace.tsx`'s rail used to hand-roll with
-   * its own `Gesture.Pan()`. @default false — every existing (non-floating)
-   * call site is unaffected. */
+  /** Wraps the trigger in a draggable pill bound to the right edge.
+   * @default false — non-floating call sites are unaffected. */
   float?: boolean;
   /** Float mode only — required when `float` is true. */
   floatBounds?: ActionButtonFloatBounds;
-  /** Float mode only — initial dock side + vertical position (0-1 fraction
-   * of window height). Read once on mount/first measure — this component
-   * doesn't persist position itself, see `onPositionChange`. */
-  initialPosition?: { side: "left" | "right"; topFraction: number };
-  /** Float mode only — fires after a drag settles (on release, and after a
-   * window-resize re-clamp). Caller owns persistence (e.g. a Zustand
-   * store), keeping this a portable components/ui/ primitive with no
-   * app-state coupling. */
-  onPositionChange?: (side: "left" | "right", topFraction: number) => void;
+  /** Float mode only — initial `translateY` offset from rest (0 =
+   * `anchorBottom`), same coordinate system as `floatBounds`. Read once on
+   * mount and clamped; this component doesn't persist position itself. */
+  initialPosition?: { offsetY: number };
+  /** Float mode only — fires after a vertical drag settles or a resize
+   * re-clamp; never for horizontal (always bounces back, never persisted).
+   * Caller owns persistence, keeping this component state-agnostic. */
+  onPositionChange?: (offsetY: number) => void;
 }
 
-// Pixel height/width of each FAB size variant.
-const FAB_SIZE_PX: Record<NonNullable<FABProps["size"]>, number> = {
-  sm: 48,
-  md: 56,
-  lg: 64,
-  extended: 56,
-};
-
-// Items are absolutely positioned so they float outside the root View's
-// layout bounds. This keeps the root View trigger-sized, which prevents the
-// GestureDetector hit area from covering the invisible items space.
-function itemsContainerStyle(
-  side: ActionSide,
-  triggerPx: number,
-  labelPosition: ActionLabelPosition,
-): ViewStyle {
-  const shared = { position: "absolute" as const, gap: GAP };
-  switch (side) {
-    case "up":
-      return {
-        ...shared,
-        bottom: triggerPx + GAP,
-        ...(labelPosition === "left"
-          ? { right: 0, alignItems: "flex-end" as const }
-          : { left: 0, alignItems: "flex-start" as const }),
-        flexDirection: "column-reverse",
-      };
-    case "down":
-      return {
-        ...shared,
-        top: triggerPx + GAP,
-        ...(labelPosition === "left"
-          ? { right: 0, alignItems: "flex-end" as const }
-          : { left: 0, alignItems: "flex-start" as const }),
-        flexDirection: "column",
-      };
-    case "left":
-      return {
-        ...shared,
-        right: triggerPx + GAP,
-        top: 0,
-        flexDirection: "row-reverse",
-        alignItems: "center",
-      };
-    case "right":
-      return {
-        ...shared,
-        left: triggerPx + GAP,
-        top: 0,
-        flexDirection: "row",
-        alignItems: "center",
-      };
-  }
-}
-
-// How far each item is nudged toward the trigger when closed.
-const CLOSED_OFFSET: Record<ActionSide, number> = {
-  up: 12,
-  down: -12,
-  left: 12,
-  right: -12,
-};
-
-const ITEM_CLASS: Record<ActionSide, string> = {
-  up: "flex-row items-center gap-3",
-  down: "flex-row items-center gap-3",
-  left: "flex-col items-center gap-1",
-  right: "flex-col items-center gap-1",
-};
-
-interface ActionItemProps {
-  item: ActionButtonItem;
-  index: number;
-  totalItems: number;
-  side: ActionSide;
-  labelPosition: ActionLabelPosition;
-  progress: SharedValue<number>;
-  onPress: () => void;
-}
-
-function ActionItemLabel({
-  label,
-  compact,
-}: {
-  label: string;
-  compact?: boolean;
-}) {
-  return (
-    <View
-      className={cn(
-        "flex rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm border-continuous",
-        IsWeb && "flex flex-1 w-max",
-      )}
-      style={{ maxHeight: 32 }}
-    >
-      <Text
-        className={cn(
-          "font-medium text-foreground",
-          compact ? "text-xs text-center" : "text-sm",
-        )}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-function ActionItem({
-  item,
-  index,
-  totalItems,
-  side,
-  labelPosition,
-  progress,
-  onPress,
-}: ActionItemProps) {
-  const totalMs = (totalItems - 1) * STAGGER_MS + FADE_MS;
-  const s = (index * STAGGER_MS) / totalMs;
-  const e = Math.min((index * STAGGER_MS + FADE_MS) / totalMs, 1);
-  const offset = CLOSED_OFFSET[side];
-  const isVertical = side === "up" || side === "down";
-
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [s, e], [0, 1], "clamp"),
-    transform: isVertical
-      ? [
-          {
-            translateY: interpolate(
-              progress.value,
-              [0, 1],
-              [offset, 0],
-              "clamp",
-            ),
-          },
-        ]
-      : [
-          {
-            translateX: interpolate(
-              progress.value,
-              [0, 1],
-              [offset, 0],
-              "clamp",
-            ),
-          },
-        ],
-  }));
-
-  const labelBeforeIcon = isVertical && labelPosition === "left";
-
-  return (
-    <Animated.View style={style} className={ITEM_CLASS[side]}>
-      {labelBeforeIcon ? (
-        <ActionItemLabel label={item.label} compact={!isVertical} />
-      ) : null}
-      <FAB
-        size="sm"
-        position="none"
-        variant={item.variant ?? "default"}
-        icon={item.icon}
-        onPress={onPress}
-      />
-      {!labelBeforeIcon ? (
-        <ActionItemLabel label={item.label} compact={!isVertical} />
-      ) : null}
-    </Animated.View>
-  );
-}
-
-/** Float-mode drag/clamp/snap-to-edge mechanics — a hook so the trigger
- * markup below stays identical regardless of `float`. */
+/** Float-mode drag/clamp mechanics — a hook so the trigger markup below
+ * stays identical regardless of `float`. Vertical position is draggable and
+ * persisted; horizontal position is draggable for feel but always bounces
+ * back to the right edge on release and is never persisted. */
 function useFloatDrag(
   bounds: ActionButtonFloatBounds | undefined,
-  initialPosition: { side: "left" | "right"; topFraction: number } | undefined,
-  onPositionChange:
-    | ((side: "left" | "right", topFraction: number) => void)
-    | undefined,
+  initialPosition: { offsetY: number } | undefined,
+  onPositionChange: ((offsetY: number) => void) | undefined,
 ) {
-  const { height: windowH } = useWindowDimensions();
+  const { width: windowW } = useWindowDimensions();
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const startX = useSharedValue(0);
@@ -271,22 +82,24 @@ function useFloatDrag(
   const boxW = useSharedValue(0);
   const boxH = useSharedValue(0);
   const [measured, setMeasured] = useState(false);
-  const [side, setSide] = useState<"left" | "right">(
-    initialPosition?.side ?? "right",
-  );
+  // Once dragged, `initialPosition` is stale — later bounds changes must
+  // only re-clamp where the user left it, not restore the mount position.
+  const hasDraggedRef = useRef(false);
 
   const persist = useCallback(
-    (nextSide: "left" | "right", topFraction: number) => {
-      setSide(nextSide);
-      onPositionChange?.(nextSide, topFraction);
+    (offsetY: number) => {
+      hasDraggedRef.current = true;
+      onPositionChange?.(offsetY);
     },
     [onPositionChange],
   );
 
   const onBoxLayout = useCallback(
     (e: LayoutChangeEvent) => {
-      boxW.value = e.nativeEvent.layout.width;
-      boxH.value = e.nativeEvent.layout.height;
+      const { width, height } = e.nativeEvent.layout;
+      if (width <= 0 || height <= 0) return;
+      boxW.value = width;
+      boxH.value = height;
       if (!measured) setMeasured(true);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -302,80 +115,65 @@ function useFloatDrag(
       "worklet";
       if (!bounds) return;
       const size = { width: boxW.value, height: boxH.value };
-      tx.value = clamp(
-        startX.value + e.translationX,
-        bounds.minTranslateX(size),
-        0,
-      );
+      const minTx = -(windowW - boxW.value - bounds.anchorRight);
+      tx.value = clamp(startX.value + e.translationX, minTx, 0);
       ty.value = clamp(
         startY.value + e.translationY,
         bounds.minTranslateY(size),
         bounds.maxTranslateY(size),
       );
     })
+    // eslint-disable-next-line react-hooks/refs
     .onEnd(() => {
       "worklet";
       if (!bounds) return;
-      const size = { width: boxW.value, height: boxH.value };
-      const minTx = bounds.minTranslateX(size);
-      // Dock to whichever horizontal edge the pill's center is closest to.
-      const centerFromRight = bounds.anchorRight + boxW.value / 2 - tx.value;
-      const snapLeft = centerFromRight > bounds.anchorRight + boxW.value;
-      tx.value = withSpring(snapLeft ? minTx : 0, springs.snappy);
-
-      const topFraction =
-        (windowH - bounds.anchorBottom - boxH.value + ty.value) / windowH;
-      scheduleOnRN(persist, snapLeft ? "left" : "right", topFraction);
+      tx.value = withSpring(0, springs.bouncy);
+      // The raw offset, exactly as `ty` already holds it — no formula to
+      // invert on restore, just a clamp (see the effect below).
+      scheduleOnRN(persist, ty.value);
     });
 
-  // Restore the persisted position once the trigger has been measured.
   useEffect(() => {
-    if (!measured || !bounds) return;
+    if (!measured || !bounds || hasDraggedRef.current) return;
     const size = { width: boxW.value, height: boxH.value };
-    const minTx = bounds.minTranslateX(size);
     const minTy = bounds.minTranslateY(size);
     const maxTy = bounds.maxTranslateY(size);
-    if (!initialPosition) {
+    // Guards against a value persisted under an older prop shape (e.g. the
+    // `topFraction` this replaced) reading back as `undefined`: clamping
+    // that produces NaN, which renders the trigger off-screen permanently.
+    if (!initialPosition || !Number.isFinite(initialPosition.offsetY)) {
       ty.value = maxTy;
-      setSide("right");
       return;
     }
-    tx.value = initialPosition.side === "left" ? minTx : 0;
-    setSide(initialPosition.side);
-    const targetY =
-      initialPosition.topFraction * windowH -
-      (windowH - bounds.anchorBottom - boxH.value);
-    ty.value = clamp(targetY, minTy, maxTy);
-    // Run only once the size is known; later resizes are handled below.
+    // Same coordinate system as `ty` — a clamp, not a reconstruction, so
+    // this doesn't depend on window/size matching what they were when saved.
+    ty.value = clamp(initialPosition.offsetY, minTy, maxTy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measured]);
+  }, [measured, bounds?.boundsKey]);
 
-  // Keep the trigger on-screen and edge-docked after rotation/resize.
+  // Keeps the trigger on-screen after rotation/resize — real inputs to the
+  // bound functions are already folded into `boundsKey`, so that's enough
+  // to re-run this.
   useEffect(() => {
     if (!measured || !bounds) return;
     const size = { width: boxW.value, height: boxH.value };
-    const minTx = bounds.minTranslateX(size);
     const minTy = bounds.minTranslateY(size);
     const maxTy = bounds.maxTranslateY(size);
-    const snapLeft = side === "left";
-    tx.value = withSpring(snapLeft ? minTx : 0, springs.snappy);
     ty.value = clamp(ty.value, minTy, maxTy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowH, bounds?.anchorBottom, bounds?.anchorRight]);
+  }, [bounds?.boundsKey]);
 
   const style = useAnimatedStyle(() => ({
     transform: [{ translateX: tx.value }, { translateY: ty.value }],
   }));
 
-  return { panGesture, onBoxLayout, style, side };
+  return { panGesture, onBoxLayout, style };
 }
 
 export function ActionButton({
   items,
   icon,
   size = "md",
-  side = "down",
-  labelPosition = "left",
   className,
   onLayout,
   float = false,
@@ -383,85 +181,38 @@ export function ActionButton({
   initialPosition,
   onPositionChange,
 }: ActionButtonProps) {
-  const [open, setOpen] = useState(false);
-  const progress = useSharedValue(0);
-  const totalMs = (items.length - 1) * STAGGER_MS + FADE_MS;
-
   const {
     panGesture,
     onBoxLayout,
     style: floatStyle,
-    side: floatSide,
   } = useFloatDrag(floatBounds, initialPosition, onPositionChange);
 
-  function toggle() {
-    const next = !open;
-    setOpen(next);
-    // Bespoke duration (not an animate.tsx preset) is intentional here —
-    // ActionItem's own stagger math below interpolates against this same
-    // totalMs, which scales with item count, so a fixed preset duration
-    // would desync the stagger from how long the toggle itself takes.
-    progress.value = withTiming(next ? 1 : 0, { duration: totalMs });
-  }
+  const floatActive = float && !!floatBounds;
 
   const trigger = (
-    // overflow:visible lets absolutely-positioned items render outside this
-    // view's bounds. collapsable:false keeps the native view alive for RNGH.
-    // The root stays trigger-sized, so GestureDetector's hit area never
-    // covers the invisible items space.
-    <View
-      onLayout={(e) => {
+    <Fab.Group
+      icon={icon}
+      size={size}
+      layout={Platform.OS === "ios" ? "native" : "dial"}
+      accessibilityLabel="Open actions"
+      className={className}
+      anchored={!floatActive}
+      onLayout={(e: LayoutChangeEvent) => {
         onLayout?.(e);
         if (float) onBoxLayout(e);
       }}
-      collapsable={false}
-      style={{ overflow: "visible" }}
-      className={className}
     >
-      <FAB
-        size={size}
-        position="none"
-        variant={open ? "destructive" : "default"}
-        icon={
-          open ? (
-            <IconSymbol name="xmark" size={20} color="#ffffff" />
-          ) : (
-            (icon ?? (
-              <IconSymbol name="line.3.horizontal" size={20} color="#ffffff" />
-            ))
-          )
-        }
-        onPress={toggle}
-        accessibilityLabel={open ? "Close actions" : "Open actions"}
-      />
-
-      <View
-        style={itemsContainerStyle(
-          side,
-          FAB_SIZE_PX[size],
-          float ? (floatSide === "left" ? "right" : "left") : labelPosition,
-        )}
-        pointerEvents={open ? "box-none" : "none"}
-      >
-        {items.map((item, i) => (
-          <ActionItem
-            key={i}
-            item={item}
-            index={i}
-            totalItems={items.length}
-            side={side}
-            labelPosition={
-              float ? (floatSide === "left" ? "right" : "left") : labelPosition
-            }
-            progress={progress}
-            onPress={() => {
-              toggle();
-              item.onPress();
-            }}
-          />
-        ))}
-      </View>
-    </View>
+      {items.map((item, i) => (
+        <Fab.Action
+          key={i}
+          icon={item.icon}
+          systemImage={item.systemImage}
+          label={item.label}
+          destructive={item.variant === "destructive"}
+          onPress={item.onPress}
+        />
+      ))}
+    </Fab.Group>
   );
 
   if (!float || !floatBounds) return trigger;
@@ -474,6 +225,7 @@ export function ActionButton({
           position: "absolute",
           right: floatBounds.anchorRight,
           bottom: floatBounds.anchorBottom,
+          alignItems: "flex-start",
         },
         floatStyle,
       ]}

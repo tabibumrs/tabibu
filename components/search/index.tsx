@@ -3,13 +3,12 @@ import {
   CommandMenu,
   type CommandItem,
 } from "@/components/ui/command-menu/command-menu";
-import { MODULE_IDS, MODULE_REGISTRY, type ScreenModule } from "@/lib/modules";
-import { MODULE_SUBJECT } from "@/lib/ability";
+import { MODULE_REGISTRY, type ScreenModule } from "@/lib/modules";
+import { useVisibleModules } from "@/hooks/use-visible-modules";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { View, Text } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
-import { useAbilityStore } from "@/store/ability-store";
 import { useRouter } from "expo-router";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -78,18 +77,16 @@ interface SearchModalProps {
 export function SearchModal({ open, onOpenChange }: SearchModalProps) {
   const { select } = useBreakpoint();
   const router = useRouter();
-  const ability = useAbilityStore((s) => s.ability);
+  const visibleModules = useVisibleModules();
 
   const items = useMemo<CommandItem[]>(
     () =>
-      MODULE_IDS.filter((id) => ability.can("view", MODULE_SUBJECT[id])).map(
-        (id) => ({
-          value: id,
-          label: MODULE_REGISTRY[id].label,
-          group: MODULE_REGISTRY[id].group,
-        }),
-      ),
-    [ability],
+      visibleModules.map((id) => ({
+        value: id,
+        label: MODULE_REGISTRY[id].label,
+        group: MODULE_REGISTRY[id].group,
+      })),
+    [visibleModules],
   );
 
   const onSelect = (value: string) => {

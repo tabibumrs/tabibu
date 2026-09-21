@@ -6,9 +6,8 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from "react-native-reanimated";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
 import { useExpandPill } from "@/components/ui/linear-tab";
-import { usePlatform } from "@/hooks/use-platform";
 
 const COLLAPSED_HEIGHT = 40;
 const COLLAPSED_RADIUS = 20;
@@ -31,15 +30,12 @@ export interface FloatingPillProps {
 }
 
 /**
- * Generic "pill that grows in place into a panel" primitive — the same
- * flick-to-expand mechanics components/ui/floating-tab-bar/mobile-bar.tsx
- * uses for its own overflow menu, extracted so any caller (e.g.
- * components/forms/draft-inbox/) can drive its own collapsed/expanded
- * content through render props instead of duplicating the gesture and
- * height-interpolation wiring. Collapsed and expanded content are mutually
- * exclusive (only one is ever mounted at a time) rather than stacked —
- * `renderExpanded` gets an explicit `close`, so a blanket tap-to-toggle
- * surface never swallows taps on the expanded content's own controls.
+ * Generic "pill that grows in place into a panel" primitive, extracted from
+ * floating-tab-bar's overflow menu so other callers can drive their own
+ * collapsed/expanded content via render props instead of duplicating the
+ * gesture/height-interpolation wiring. Collapsed and expanded content are
+ * mutually exclusive (never stacked) — `renderExpanded` gets an explicit
+ * `close` so a blanket toggle surface doesn't swallow taps on its controls.
  */
 export function FloatingPill({
   renderCollapsed,
@@ -51,7 +47,6 @@ export function FloatingPill({
 }: FloatingPillProps) {
   const { progress, expanded, setExpanded, toggle, panGesture } =
     useExpandPill();
-  const { isAndroid } = usePlatform();
   const collapsedWidth = useSharedValue(FALLBACK_COLLAPSED_WIDTH);
 
   const pillStyle = useAnimatedStyle(() => ({
@@ -71,15 +66,10 @@ export function FloatingPill({
       [COLLAPSED_RADIUS, EXPANDED_RADIUS],
     ),
   }));
-
   const close = () => setExpanded(false);
 
   return (
     <>
-      {/* Off-flow and invisible — exists only so its onLayout can report
-       * renderCollapsed's true intrinsic width. The visible pill below
-       * can't self-measure since its own width is the animated value this
-       * feeds (see collapsedWidth above). */}
       <View
         style={styles.measurer}
         pointerEvents="none"
@@ -92,20 +82,22 @@ export function FloatingPill({
       <GestureDetector gesture={panGesture}>
         <Animated.View
           style={[styles.pill, pillStyle, style]}
-          className="border border-border"
           accessibilityLabel={accessibilityLabel}
         >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            activate={!isAndroid}
-            className="bg-card"
-            glassEffect="regular"
-            opacity={1}
-          />
-          <View style={styles.content}>
-            {expanded ? renderExpanded({ close }) : renderCollapsed({ toggle })}
-          </View>
+          {/* Glass wraps the content (not a backdrop fill) so the platform's
+              native GlassView tracks drags/taps landing on it — same
+              pattern as fab.tsx. */}
+          <Glass
+            interactive
+            radius={expanded ? EXPANDED_RADIUS : COLLAPSED_RADIUS}
+            fallbackClassName="bg-card border border-border"
+            className="flex-1"
+            style={StyleSheet.absoluteFill}
+          >
+            <View style={styles.content}>
+              {expanded ? renderExpanded({ close }) : renderCollapsed({ toggle })}
+            </View>
+          </Glass>
         </Animated.View>
       </GestureDetector>
     </>
@@ -114,11 +106,9 @@ export function FloatingPill({
 
 const styles = StyleSheet.create({
   pill: { overflow: "hidden" },
-  // justifyContent centers content vertically so renderCollapsed's own
-  // node doesn't need flex: 1 for that — on web, a flex: 1 (flex-basis: 0%)
-  // child inside an auto-width ancestor (the measurer below, or this pill
-  // pre-measurement) can get sized down to near-zero and wrap its text,
-  // which Yoga on native never does. Content just sizes to itself instead.
+  // justifyContent centers vertically instead of flex: 1, since a flex:1
+  // child in an auto-width ancestor can get sized to near-zero on web
+  // (wrapping its text) — a bug Yoga on native doesn't have.
   content: { flex: 1, justifyContent: "center" },
   measurer: { position: "absolute", opacity: 0, left: 0, top: 0 },
 });

@@ -4,18 +4,14 @@ import { ToastCard } from "./toast-card";
 import { createToastAPI, type CustomToastFn } from "./toast-shared";
 import type { ToastCardProps } from "./types";
 
-/** sonner's own `toast.custom` is a render-prop — `(id) => ReactElement` —
- * so the id it hands back is authoritative; we still pass our own
- * generated id through `data.id` (see toast-shared.ts) so a same-id
- * re-invocation (`.promise()`/`.progress()` updates) targets the right
- * existing toast rather than creating a new one. */
+/** sonner's `toast.custom` is a render-prop — `(id) => ReactElement` — so
+ * its own id is authoritative; we still pass our generated id through
+ * `data.id` (see toast-shared.ts) so a same-id re-invocation
+ * (`.promise()`/`.progress()`) targets the right existing toast. */
 const custom: CustomToastFn = (props: ToastCardProps) =>
-  // The *library's* own auto-dismiss timer is disabled for content toasts
-  // (Infinity) — ToastCardContent runs its own setTimeout-based
-  // auto-dismiss instead, reading `props.duration` below (passed to the
-  // *element*, untouched) as the caller's real intended duration. Only
-  // `data.duration` (what sonner itself acts on) is forced to Infinity —
-  // matching toast.tsx's identical native-side handling.
+  // The library's own auto-dismiss timer is disabled (Infinity) for
+  // content toasts; ToastCardContent runs its own instead, reading the
+  // untouched `props.duration` below — matching toast.tsx's native side.
   sonnerToast.custom(() => <ToastCard {...props} />, {
     id: props.id,
     duration: props.content ? Infinity : props.duration,

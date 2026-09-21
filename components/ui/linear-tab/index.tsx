@@ -6,20 +6,13 @@ import { duration, easing } from "@/components/ui/animate";
 import { FLICK_VELOCITY } from "@/components/ui/linear-tab/constants";
 
 /**
- * Drives a pill that expands upward into a taller vertical menu — the
- * animation state and the flick gesture, without owning any JSX, so the
- * consumer keeps full control of its own layout/positioning (see
- * floating-tab-bar's `s.mobileRow`/`s.mobilePill`).
+ * Drives a pill that expands into a vertical menu — animation state and the
+ * flick gesture only, no JSX, so the consumer owns its own layout.
+ * `progress` (0/1) is the single value every animated style derives from.
  *
- * `progress` (0 = collapsed, 1 = expanded) is the single value every
- * animated style derives from: the pill's height/radius, the collapsed row's
- * fade-out, and each expanded row's staggered entrance.
- *
- * Selection is deliberately NOT part of the gesture — each expanded row has
- * its own `onPress`. A drag-to-highlight-then-release-to-select variant is
- * easy to add but hard to make safe (it fires navigation on gesture end,
- * including the very flick that opened the menu), and it buys little for the
- * handful of rows this is used for.
+ * Selection is deliberately not part of the gesture (each row has its own
+ * `onPress`) — drag-to-select is easy to add but unsafe: it would fire
+ * navigation on gesture end, including the flick that opened the menu.
  */
 export function useExpandPill() {
   const progress = useSharedValue(0);

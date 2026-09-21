@@ -1,118 +1,324 @@
-import React, { useState, useCallback } from "react";
-import { View, TextInput, Pressable, Text, useColorScheme } from "react-native";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils";
+/**
+ * NumberInput — a value stepped by two buttons or typed by hand, reconciled
+ * through a single clamped, step-snapped number. Typing is allowed to be
+ * briefly invalid (empty, `-`, trailing `.`) and commits on blur, falling
+ * back to the last good value if unreadable. Holding an end button repeats
+ * (delay then interval), reading the live value from a ref so it never
+ * strides off a stale number.
+ *
+ * ```tsx
+ * <NumberInput defaultValue={1} min={0} max={10} />
+ * ```
+ *
+ * Runs controlled (`value` + `onValueChange`) or uncontrolled (`defaultValue`).
+ */
+import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
+import { TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { tv, type VariantProps } from 'tailwind-variants';
+import { useCSSVariable } from 'uniwind';
+import { MinusIcon, PlusIcon } from '@/components/ui/icons';
+import { AnimatedPressable } from '@/components/ui/animated-pressable';
+import { Text } from '@/components/ui/text';
+import { selectionTick } from '@/lib/haptics';
+import { Label } from '@/components/ui/label';
+import { normalize, precisionOf } from './number-input-math';
 
-const numberVariants = cva("flex-row items-center rounded-md border", {
+/** Wait before a held button starts repeating — a tap must not trip it. */
+const REPEAT_DELAY = 400;
+/** Interval between repeats once holding — fast enough to cover ground. */
+const REPEAT_INTERVAL = 80;
+
+const numberInputVariants = tv({
+  slots: {
+    container: 'w-full gap-1.5',
+    control: 'w-full flex-row items-center overflow-hidden rounded-lg border',
+    button: 'h-full items-center justify-center',
+    // The field takes the full height so the digits centre against the same
+    // box the two glyphs do, rather than against their own line's height.
+    field: 'h-full flex-1 text-center font-medium text-foreground',
+    description: 'text-sm text-muted-foreground',
+    error: 'text-sm text-destructive',
+  },
   variants: {
     variant: {
-      default: "border-input bg-background",
-      ghost: "border-transparent bg-transparent",
+      // Matches Input: outline draws its own edge on the page; filled sits
+      // inside a card, where a second border reads as a seam.
+      outline: { control: 'border-input bg-background' },
+      filled: { control: 'border-transparent bg-muted' },
     },
     size: {
-      sm: "min-h-9 px-2",
-      md: "min-h-12 px-3",
-      lg: "min-h-14 px-4",
+      sm: { control: 'h-10', button: 'w-10' },
+      md: { control: 'h-12', button: 'w-12' },
+      lg: { control: 'h-14', button: 'w-14' },
+    },
+    invalid: {
+      true: { control: 'border-destructive' },
+    },
+    disabled: {
+      true: { container: 'opacity-[0.64]' },
     },
   },
-  defaultVariants: { variant: "default", size: "md" },
+  defaultVariants: {
+    variant: 'outline',
+    size: 'md',
+  },
 });
+
+/** Icon size per control size — the glyph scales with its target. */
+const ICON_SIZE: Record<'sm' | 'md' | 'lg', number> = { sm: 16, md: 18, lg: 20 };
+
+/**
+ * Zeroes default padding and Android's font padding so geometry alone
+ * centres the digits on the same axis as the − and +. Tabular figures keep
+ * advance widths equal so the number doesn't shuffle sideways as it steps.
+ */
+const FIELD_BASE: TextStyle = {
+  paddingVertical: 0,
+  paddingHorizontal: 0,
+  includeFontPadding: false,
+  textAlignVertical: 'center',
+  fontVariant: ['tabular-nums'],
+};
+
+/**
+ * Font size set here, not via a text class — a class's line height adds
+ * leading above the digits, sitting them visibly below the − and +.
+ */
+const FIELD_STYLE: Record<'sm' | 'md' | 'lg', TextStyle> = {
+  sm: { ...FIELD_BASE, fontSize: 14 },
+  md: { ...FIELD_BASE, fontSize: 16 },
+  lg: { ...FIELD_BASE, fontSize: 16 },
+};
+
+type NumberInputVariantProps = VariantProps<typeof numberInputVariants>;
 
 export interface NumberInputProps
-  extends
-    Omit<
-      React.ComponentPropsWithoutRef<typeof TextInput>,
-      "value" | "onChangeText"
-    >,
-    VariantProps<typeof numberVariants> {
+  extends Omit<NumberInputVariantProps, 'invalid' | 'disabled'>,
+    Pick<TextInputProps, 'onFocus' | 'onBlur' | 'placeholder' | 'returnKeyType'> {
   className?: string;
+  containerClassName?: string;
+  /** Controlled value. Leave unset and pass `defaultValue` to run uncontrolled. */
   value?: number;
-  onValueChange?: (value: number) => void;
+  /** Starting value when uncontrolled. Defaults to `min`, or 0. */
+  defaultValue?: number;
+  /** Lower bound. The decrement button disables here. */
   min?: number;
+  /** Upper bound. The increment button disables here. */
   max?: number;
+  /** Nudge per press, and the granularity the value snaps to. */
   step?: number;
+  /** Fires whenever the committed value changes. */
+  onValueChange?: (value: number) => void;
+  /**
+   * Format the displayed number — units, currency, grouping. The field shows
+   * this string; typing still reads a bare number back. Defaults to the value
+   * rounded to `step`'s precision.
+   */
+  formatValue?: (value: number) => string;
+  /** Let the middle field be typed into. When false it is display-only. */
+  editable?: boolean;
+  disabled?: boolean;
+  /** A label above the control. Doubles as the accessibility label. */
+  label?: string;
+  /** Helper text below the control. Hidden while an error shows. */
+  description?: string;
+  /** Error message. When set, the control renders in its invalid state. */
+  errorMessage?: string;
+  /** Marks the field required — an asterisk on the label, and the a11y state. */
+  isRequired?: boolean;
+  /**
+   * Tick the haptic engine on each step. Needs the optional `expo-haptics`,
+   * and is silent without it.
+   */
+  haptics?: boolean;
 }
 
-export const NumberInput = React.forwardRef<
-  React.ElementRef<typeof TextInput>,
-  NumberInputProps
->(function NumberInput(
-  {
-    variant,
-    size,
-    className,
-    value: controlledValue,
-    onValueChange,
-    min = 0,
-    max = 999999,
-    step = 1,
-    ...props
-  },
-  ref,
-) {
-  const [internal, setInternal] = useState(controlledValue ?? min);
-  const value = controlledValue ?? internal;
-  const dark = useColorScheme() === "dark";
-  const caret = dark ? "#fafafa" : "#18181b";
-
-  const update = useCallback(
-    (next: number) => {
-      const clamped = Math.min(max, Math.max(min, next));
-      setInternal(clamped);
-      onValueChange?.(clamped);
+/**
+ * A number stepped by buttons or typed by hand, reconciled to one clamped,
+ * step-snapped value. See the file header for why it keeps both affordances.
+ */
+export const NumberInput = forwardRef<TextInput, NumberInputProps>(
+  (
+    {
+      className,
+      containerClassName,
+      value: controlledValue,
+      defaultValue,
+      min = -Infinity,
+      max = Infinity,
+      step = 1,
+      onValueChange,
+      formatValue,
+      editable = true,
+      variant = 'outline',
+      size = 'md',
+      disabled,
+      label,
+      description,
+      errorMessage,
+      isRequired,
+      haptics,
+      placeholder,
+      onFocus,
+      onBlur,
+      returnKeyType,
     },
-    [min, max, onValueChange],
-  );
+    ref
+  ) => {
+    const isControlled = controlledValue !== undefined;
+    const initial = normalize(
+      controlledValue ?? defaultValue ?? (isFinite(min) ? min : 0),
+      min,
+      max,
+      step
+    );
+    const [uncontrolled, setUncontrolled] = useState(initial);
+    const value = isControlled ? normalize(controlledValue!, min, max, step) : uncontrolled;
 
-  return (
-    <View className={cn(numberVariants({ variant, size }), className)}>
-      <Pressable
-        onPress={() => update(value - step)}
-        disabled={value <= min}
-        accessible={true}
-        accessibilityRole="button"
-        accessibilityLabel="Decrease"
-        className="min-h-10 min-w-10 items-center justify-center"
-      >
-        <Text
-          className={cn(
-            "text-lg font-bold",
-            value <= min ? "text-muted" : "text-foreground",
-          )}
-        >
-          −
-        </Text>
-      </Pressable>
-      <TextInput
-        ref={ref}
-        className="flex-1 text-foreground text-base p-0"
-        textAlign="center"
-        keyboardType="number-pad"
-        keyboardAppearance={dark ? "dark" : "light"}
-        selectionColor={caret}
-        cursorColor={caret}
-        value={String(value)}
-        onChangeText={(t) => update(Number(t) || min)}
-        accessibilityLabel="Number value"
-        {...props}
-      />
-      <Pressable
-        onPress={() => update(value + step)}
-        disabled={value >= max}
-        accessible={true}
-        accessibilityRole="button"
-        accessibilityLabel="Increase"
-        className="min-h-10 min-w-10 items-center justify-center"
-      >
-        <Text
-          className={cn(
-            "text-lg font-bold",
-            value >= max ? "text-muted" : "text-foreground",
-          )}
-        >
-          +
-        </Text>
-      </Pressable>
-    </View>
-  );
-});
+    // The repeat timers read the live value through a ref, so a held button
+    // keeps counting from where it is rather than from the value it closed over.
+    const valueRef = useRef(value);
+    valueRef.current = value;
+
+    const invalid = !!errorMessage;
+    const foreground = useCSSVariable('--color-foreground');
+    const iconColor = typeof foreground === 'string' ? foreground : undefined;
+    const slots = numberInputVariants({ variant, size, invalid, disabled: !!disabled });
+
+    const format = useCallback(
+      (v: number) => (formatValue ? formatValue(v) : String(v)),
+      [formatValue]
+    );
+
+    // `text` is what the field shows while focused; it is allowed to be
+    // half-typed. Away from focus it always mirrors the committed value.
+    const [text, setText] = useState(() => format(value));
+    const [focused, setFocused] = useState(false);
+    useEffect(() => {
+      if (!focused) setText(format(value));
+    }, [value, focused, format]);
+
+    const commit = useCallback(
+      (next: number, tick: boolean) => {
+        const clamped = normalize(next, min, max, step);
+        if (tick && haptics) selectionTick();
+        if (!isControlled) setUncontrolled(clamped);
+        if (clamped !== value) onValueChange?.(clamped);
+      },
+      [min, max, step, haptics, isControlled, value, onValueChange]
+    );
+
+    // --- hold-to-repeat -----------------------------------------------------
+    const delayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    const stopRepeat = useCallback(() => {
+      if (delayRef.current) clearTimeout(delayRef.current);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      delayRef.current = null;
+      intervalRef.current = null;
+    }, []);
+
+    useEffect(() => stopRepeat, [stopRepeat]);
+
+    const startRepeat = useCallback(
+      (direction: 1 | -1) => {
+        const nudge = () => commit(valueRef.current + direction * step, true);
+        nudge();
+        delayRef.current = setTimeout(() => {
+          intervalRef.current = setInterval(nudge, REPEAT_INTERVAL);
+        }, REPEAT_DELAY);
+      },
+      [commit, step]
+    );
+
+    const atMin = value <= min;
+    const atMax = value >= max;
+
+    const handleEndEditing = useCallback(() => {
+      const parsed = parseFloat(text);
+      // An empty or unreadable field falls back to the last good value rather
+      // than snapping to a surprising 0.
+      commit(Number.isNaN(parsed) ? value : parsed, false);
+      setFocused(false);
+      setText(format(Number.isNaN(parsed) ? value : normalize(parsed, min, max, step)));
+    }, [text, value, commit, format, min, max, step]);
+
+    return (
+      <View className={slots.container({ className: containerClassName })}>
+        {label ? (
+          <Label isRequired={isRequired} isInvalid={invalid} isDisabled={!!disabled}>
+            {label}
+          </Label>
+        ) : null}
+        <View className={slots.control({ className })}>
+          <AnimatedPressable
+            className={slots.button()}
+            disabled={disabled || atMin}
+            pressOpacity={0.6}
+            onPressIn={() => {
+              if (!disabled && !atMin) startRepeat(-1);
+            }}
+            onPressOut={stopRepeat}
+            accessibilityRole="button"
+            accessibilityLabel={`Decrease ${label ?? 'value'}`}
+            accessibilityState={{ disabled: disabled || atMin }}
+            style={atMin ? { opacity: 0.4 } : undefined}
+          >
+            {/* Same weight as the +, or the two ends read as different glyphs. */}
+            <MinusIcon size={ICON_SIZE[size]} color={iconColor} strokeWidth={2} />
+          </AnimatedPressable>
+
+          <TextInput
+            ref={ref}
+            editable={editable && !disabled}
+            value={text}
+            keyboardType={precisionOf(step) > 0 ? 'decimal-pad' : 'number-pad'}
+            placeholder={placeholder}
+            returnKeyType={returnKeyType}
+            selectTextOnFocus
+            onChangeText={setText}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              handleEndEditing();
+              onBlur?.(e);
+            }}
+            onSubmitEditing={handleEndEditing}
+            accessibilityLabel={label}
+            accessibilityState={{ disabled: !!disabled }}
+            aria-required={isRequired}
+            aria-invalid={invalid}
+            className={slots.field()}
+            style={FIELD_STYLE[size]}
+          />
+
+          <AnimatedPressable
+            className={slots.button()}
+            disabled={disabled || atMax}
+            pressOpacity={0.6}
+            onPressIn={() => {
+              if (!disabled && !atMax) startRepeat(1);
+            }}
+            onPressOut={stopRepeat}
+            accessibilityRole="button"
+            accessibilityLabel={`Increase ${label ?? 'value'}`}
+            accessibilityState={{ disabled: disabled || atMax }}
+            style={atMax ? { opacity: 0.4 } : undefined}
+          >
+            <PlusIcon size={ICON_SIZE[size]} color={iconColor} />
+          </AnimatedPressable>
+        </View>
+        {errorMessage ? (
+          <Text className={slots.error()}>{errorMessage}</Text>
+        ) : description ? (
+          <Text className={slots.description()}>{description}</Text>
+        ) : null}
+      </View>
+    );
+  }
+);
+
+NumberInput.displayName = 'NumberInput';

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Text,
-  StyleSheet,
   Pressable,
   NativeSyntheticEvent,
   TextLayoutEventData,
@@ -154,15 +153,11 @@ const LineMask: React.FC<{
 
   const pCount = Math.min(Math.round(maskWidth * PARTICLES_PER_PIXEL), 400);
 
-  // TODO: replace bgColorRGB with your finalized surface/card background color
-  // in both dark and light variants once the design is settled.
-  const bgColorRGB = isDark
-    ? [0.109, 0.109, 0.109] // dark mode background
-    : [0.94, 0.94, 0.94]; // light mode background — update to match your design
-
-  const particleColorRGB = isDark
-    ? [0.85, 0.85, 0.85] // light particles on dark bg
-    : [0.08, 0.08, 0.08]; // dark particles on light bg
+  // Raw float triples, not theme tokens — the Skia shader's bgColorRGB/
+  // particleColorRGB uniforms above take normalized RGB floats directly, not
+  // a themed color string useThemeColor would return.
+  const bgColorRGB = isDark ? [0.109, 0.109, 0.109] : [0.94, 0.94, 0.94];
+  const particleColorRGB = isDark ? [0.85, 0.85, 0.85] : [0.08, 0.08, 0.08];
 
   const uniforms = useDerivedValue(() => ({
     time: time.value,

@@ -34,14 +34,11 @@ export interface VisitStepDraft {
 }
 
 /**
- * Each of these carries its own backend-assigned id directly (not as a
- * parallel sibling field elsewhere in the draft) — the id belongs with the
- * data it identifies. `id`-ish fields are hidden from DynamicForm via
- * config since they're bookkeeping, not user input. Each also carries a
- * `saved` snapshot of the last body actually persisted (`null` until the
- * first save) — diffed against the current form on every re-save so a
- * re-visit after Back only sends fields that actually changed, and a
- * no-op re-save skips the network call entirely.
+ * Carries its own backend-assigned id directly (id belongs with the data it
+ * identifies), hidden from DynamicForm via config since it's bookkeeping.
+ * `saved` is the last persisted body (`null` until first save), diffed on
+ * every re-save so a Back-then-revisit only sends changed fields, and a
+ * no-op re-save skips the network call.
  */
 export interface AddressDraft extends CreateAddressRequest {
   id: number | null;
@@ -58,13 +55,11 @@ export interface NextOfKinDraft
   /** Overrides NextOfKinRequest's own `Sex | undefined` — DynamicForm
    * model-mode fields stay fully-populated (`""`, not `undefined`). */
   sex: Sex | "";
-  /** The kin's own Person fields (given_name/family_name/sex/primary_phone
-   * — the exact `PUT /persons/:id` body shape) are a separate backend call
-   * from the Relationship's own fields (`is_emergency_contact`/
-   * `relationship_type_id`, both via
-   * `PUT /persons/:id/next-of-kin/:relationshipId`) — tracked as two
-   * independent snapshots so each diffs and saves on its own, one failing
-   * doesn't block the other. */
+  /** Person fields (`PUT /persons/:id`) and Relationship fields
+   * (`is_emergency_contact`/`relationship_type_id`, via
+   * `PUT /persons/:id/next-of-kin/:relationshipId`) are separate backend
+   * calls — tracked as two independent snapshots so each diffs/saves on
+   * its own and one failing doesn't block the other. */
   savedPerson: UpdatePersonRequest | null;
   savedRelationship: {
     is_emergency_contact: boolean;
@@ -111,13 +106,11 @@ export interface RegistrationDraftData extends FormDraft {
   patient: Patient | null;
   createdVisit: Visit | null;
   createdQueueEntry: PatientQueueEntry | null;
-  /** Wire-shaped snapshots of the last body actually sent for each of the
-   * visit step's two backend calls — same diff-before-PUT pattern as the
-   * other steps, just split two ways since one step's Next press can touch
-   * two different entities. `null` until each entity's first save. No
-   * encounter is created here — registration isn't itself a clinical
-   * encounter; an encounter is only created later, at the point a real one
-   * (e.g. vitals collection) actually happens. */
+  /** Snapshots of the last body sent for the visit step's two backend
+   * calls — same diff-before-PUT pattern as other steps, split two ways
+   * since one Next press touches two entities. No encounter is created
+   * here — that only happens later, at a real clinical event (e.g. vitals
+   * collection). */
   visitSaved: Omit<CreateVisitRequest, "patient_id"> | null;
   queueSaved: Omit<CreateQueueEntryRequest, "visit_id" | "service"> | null;
 }

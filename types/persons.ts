@@ -1,12 +1,8 @@
 import type { Sex } from "@/types/enums";
 
-/**
- * Mirrors the backend's `modules/persons/models.Person` struct exactly
- * (`Backend/tabibu-server/modules/persons/models/models.go`). Nearly every
- * field there is `json:"...,omitempty"` — so those keys are frequently
- * *absent* from the response JSON, not empty strings; marked optional here
- * to match, not left required like an earlier draft of this type did.
- */
+/** Mirrors the backend's `modules/persons/models.Person` struct exactly.
+ * Most fields are `omitempty`, so they're frequently absent (not empty
+ * strings) — marked optional here to match. */
 export interface Person {
   id: string;
   sex: Sex;
@@ -14,7 +10,6 @@ export interface Person {
   dead: boolean;
   created_at: string;
   voided: boolean;
-
   salutation?: string;
   given_name?: string;
   middle_name?: string;
@@ -56,10 +51,8 @@ export interface CreateAddressRequest {
 }
 
 /** PUT /persons/:id/address/:addressId body — mirrors `updateAddressRequest`
- * (PATCH-style: nil fields left unchanged server-side). Same field set as
- * `CreateAddressRequest`, so expressed as `Partial<>` rather than a
- * hand-duplicated list — same precedent as `types/patients.ts`'s
- * `UpdatePatientRequest`. */
+ * (PATCH-style). Same field set as `CreateAddressRequest`, hence `Partial<>`
+ * rather than a hand-duplicated list. */
 export type UpdateAddressRequest = Partial<CreateAddressRequest>;
 
 /** GET /persons/:id/address response shape — mirrors `models.PersonAddress`. */
@@ -83,16 +76,11 @@ export interface PersonAddress {
   longitude?: number;
 }
 
-/** POST /persons/:id/next-of-kin body — mirrors `models.NextOfKinRequest`
- * exactly. Creates both the kin's own Person row and a Relationship in one
- * call. `primary_phone` is named to match `Person.primary_phone` and
- * `UpdatePersonRequest`'s own field exactly, not `phone` — the same concept
- * keeps the same name everywhere a Person's phone number appears.
- * `relationship_type_id` is optional — omitted, the backend resolves it to
- * the seeded "Next of Kin" type. `sex` is also optional — omitted, the
- * backend defaults to `"unknown"`; supplying it also sharpens the
- * backend's `MatchOrCreatePerson` dedup match beyond every kin otherwise
- * matching on sex=unknown alone. */
+/** POST /persons/:id/next-of-kin body — mirrors `models.NextOfKinRequest`;
+ * creates both the kin's own Person row and a Relationship in one call.
+ * `relationship_type_id` omitted defaults to the seeded "Next of Kin" type;
+ * `sex` omitted defaults to "unknown" (supplying it sharpens dedup
+ * matching in `MatchOrCreatePerson`). */
 export interface NextOfKinRequest {
   given_name: string;
   family_name: string;
@@ -129,21 +117,17 @@ export interface NextOfKinResult {
 }
 
 /** PUT /persons/:id/next-of-kin/:relationshipId body — mirrors
- * `updateRelationshipRequest`. `is_emergency_contact` and
- * `relationship_type_id` are editable this way; the kin's own name/phone
- * are edited via `UpdatePersonRequest` (`PUT /persons/:id`, using the
- * kin's own person id — `NextOfKinResult.person.id`), not a second route
- * for the same data. */
+ * `updateRelationshipRequest`. Only relationship fields are editable here;
+ * the kin's own name/phone go through `UpdatePersonRequest` via
+ * `NextOfKinResult.person.id`. */
 export type UpdateRelationshipRequest = Partial<
   Pick<NextOfKinRequest, "is_emergency_contact" | "relationship_type_id">
 >;
 
-/** PUT /persons/:id body — mirrors `updatePersonRequest`
- * (`modules/persons/handlers/handlers.go`). PATCH-style, narrower than
- * `types/patients.ts`'s `UpdatePatientRequest` (no `middle_name`/
- * `birthdate`/`birthdate_estimated`/`alt_phone` — only the patients route
- * covers those). Used to edit a person who isn't a patient, e.g. a
- * next-of-kin's own row. */
+/** PUT /persons/:id body — mirrors `updatePersonRequest`. PATCH-style,
+ * narrower than `UpdatePatientRequest` (no middle_name/birthdate/
+ * birthdate_estimated/alt_phone — patients-only). For editing a
+ * non-patient person, e.g. a next-of-kin's own row. */
 export interface UpdatePersonRequest {
   given_name?: string;
   family_name?: string;
@@ -160,11 +144,12 @@ export interface CreateAttributeRequest {
   value: string;
 }
 
-/** PUT /persons/:id/attributes/:attributeId body — mirrors
- * `updateAttributeRequest`. Only `value` is editable; `attribute_type` is
- * fixed at creation — changing which attribute a value belongs to isn't a
- * real "edit", it's a different attribute. */
-export type UpdateAttributeRequest = Partial<Pick<CreateAttributeRequest, "value">>;
+/** PUT /persons/:id/attributes/:attributeId body — only `value` is
+ * editable; `attribute_type` is fixed at creation (changing it would be a
+ * different attribute, not an edit). */
+export type UpdateAttributeRequest = Partial<
+  Pick<CreateAttributeRequest, "value">
+>;
 
 /** GET /persons/:id/attributes response shape — mirrors `models.PersonAttribute`. */
 export interface PersonAttribute {
@@ -175,12 +160,10 @@ export interface PersonAttribute {
   voided: boolean;
 }
 
-/** The catalog of capturable person attributes (e.g. preferred_language,
- * occupation) — mirrors `models.PersonAttributeType`. Fetched via
- * GET /persons/attribute-types, cached in store/reference-store.ts, so a
- * registration/patient-journey form can render attribute-capture fields
- * dynamically (ordered by sort_weight) instead of hardcoding a fixed list —
- * each hospital can declare its own set via POST /persons/attribute-types. */
+/** Catalog of capturable person attributes (e.g. preferred_language) —
+ * mirrors `models.PersonAttributeType`, cached in reference-store.ts. Lets
+ * forms render attribute fields dynamically (by sort_weight) since each
+ * hospital can declare its own set via POST /persons/attribute-types. */
 export interface PersonAttributeType {
   id: number;
   name: string;

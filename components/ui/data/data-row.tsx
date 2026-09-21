@@ -1,10 +1,17 @@
 import React, { useMemo, type ReactNode } from "react";
-import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { usePlatform } from "@/hooks/use-platform";
+import { useThemeColor } from "@/hooks/use-theme-color";
 import { formatLabel } from "@/lib/forms";
 import { cn } from "@/lib/utils";
-import { Accordion, AccordionItem } from "@/components/ui/accordion";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Avatar } from "@/components/ui/avatar";
 import { Grid } from "@/components/ui/grid";
 import { DataActions, fitPrimaryActions, type DataAction } from "./actions";
@@ -40,23 +47,15 @@ interface AvatarFieldValue {
 
 /**
  * DataRow — config-driven, read-only row renderer (read-only counterpart to
- * components/ui/dynamic-form/dynamic-form.tsx's "infer from the data's own
- * shape, override per-key via config" engine). Renders a fixed set of
- * `pinned` fields (title/subtitle-style, always inline), as many
- * `persistent` fields as the row's measured width allows, and folds
- * everything else — explicitly `additional` fields, nested objects/arrays,
- * and persistent fields that didn't fit — into a single expandable
- * Accordion section, laid out via Grid.
+ * dynamic-form.tsx's infer-from-data/override-via-config engine). Renders
+ * `pinned` fields inline, as many `persistent` fields as row width allows,
+ * and folds the rest (`additional` fields, nested objects/lists, overflowed
+ * persistent fields) into an expandable Collapsible section.
  *
- * FlashList/virtualized-list consumers MUST give the element returned from
- * `renderItem` a stable `key` tied to the row's own id, e.g.
- * `renderItem={({ item }) => <DataRow key={item.id} id={item.id} data={item} .../>}`.
- * Accordion (components/ui/accordion) owns its expand state as internal
- * `useState` seeded once on mount, with no controlled `value` prop — without
- * a changed `key`, a cell recycled by FlashList across different data items
- * keeps the previous item's expand state, and a row can appear
- * "already expanded" purely from scroll position. This is a consumption
- * requirement DataRow cannot enforce on its own.
+ * FlashList consumers MUST give `renderItem`'s element a stable `key` tied
+ * to the row's id — Collapsible's expand state is internal `useState` with
+ * no controlled `open` prop, so a key-less row recycled across items keeps
+ * the previous item's expanded/collapsed state.
  */
 
 export interface DataRowProps<T extends object = Record<string, unknown>> {
@@ -68,7 +67,7 @@ export interface DataRowProps<T extends object = Record<string, unknown>> {
    * given/family name) so DataRow stays usable for non-person rows. */
   leading?: (data: T) => ReactNode;
   /** Whole-row tap-through (e.g. navigate to a detail screen). Scoped to
-   * the pinned title/subtitle block only — AccordionItem's own trigger
+   * the pinned title/subtitle block only — Collapsible.Trigger's own
    * Pressable already owns the rest of the row's tap surface (chevron,
    * persistent fields, background). */
   onPress?: (data: T) => void;
@@ -81,11 +80,10 @@ export interface DataRowProps<T extends object = Record<string, unknown>> {
 const FIELD_GAP = 16;
 const ROW_GAP = 12;
 
-/** Nested object/list entries are auto-inferred only — no per-nested-key
- * config (no `nestedConfig`) in this version. A field needing a tappable
- * link or a custom formatter should be modeled as a flat top-level field
- * instead (the same flattening the migration-proof example already does),
- * not nested inside an object/list section. */
+/** Nested object/list entries are auto-inferred only (no `nestedConfig` in
+ * this version) — a field needing a tappable link or custom formatter must
+ * be modeled as a flat top-level field instead, by pre-flattening the data
+ * before it reaches DataRow. */
 function NestedCell({ label, value }: { label: string; value: unknown }) {
   const resolved: ResolvedDataRowField<unknown> = {
     key: label,
@@ -283,7 +281,6 @@ export function DataRow<T extends object = Record<string, unknown>>({
   actions,
   leading,
   onPress,
-  id,
   className,
 }: DataRowProps<T>): React.ReactElement {
   const { md } = useBreakpoint();
@@ -358,11 +355,9 @@ export function DataRow<T extends object = Record<string, unknown>>({
         fittedFields: fitted,
         overflowedFields: [...alwaysAdditional, ...widthOverflow].sort(byOrder),
       };
-      // `config` is a caller-provided object literal in every observed call
-      // site (no stable reference) — depending on `data`/`md`/
-      // `fieldsAvailableWidth` alone (the values that actually change between
-      // meaningful renders) avoids re-running this classification every render
-      // for no reason.
+      // `config` is always a fresh object literal at call sites, so it's
+      // omitted from deps — only `data`/`md`/`fieldsAvailableWidth` actually
+      // change between renders that matter.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data, md, fieldsAvailableWidth]);
 
@@ -392,7 +387,8 @@ export function DataRow<T extends object = Record<string, unknown>>({
               given={v.given}
               family={v.family}
               photoUrl={v.photoUrl}
-              size={42}
+              dimensions={42}
+              size="sm"
             />
           );
         })()
@@ -414,24 +410,29 @@ export function DataRow<T extends object = Record<string, unknown>>({
   );
 
   if (!hasOverflow) {
-    // Nothing to expand — render the header directly, no Accordion at all
-    // (an AccordionItem with an empty body would still show a chevron that
-    // does nothing, which is worse than no chevron).
-    return <View className={cn(className, !md && "px-4")}>{header}</View>;
+    // Nothing to expand — render the header directly, no Collapsible at all
+    // (a trigger with an empty body would still show a chevron that does
+    // nothing, which is worse than no chevron).
+    return (
+      <View className={cn("min-h-14", !md && "px-4", className)}>{header}</View>
+    );
   }
 
   const borderOffset = md ? 32 : 12;
+  const showIcon = isWeb && md;
+  const iconLeft = actionsList.length > 0;
+  const indicator = showIcon ? <Collapsible.Indicator /> : null;
+
   return (
     <View className={cn(className, !md && "px-4")}>
-      <Accordion type="single">
-        <AccordionItem
-          value={id ?? "row"}
-          trigger={header}
-          showBottomBorder={true}
-          iconPosition={actionsList.length > 0 ? "left" : "right"}
-          showIcon={isWeb && md}
-          offSetDirection={avatarField ? "right" : undefined}
-          borderOffset={avatarField ? 42 + borderOffset : undefined}
+      <Collapsible>
+        <Collapsible.Trigger className="min-h-12">
+          {iconLeft ? indicator : null}
+          {header}
+          {!iconLeft ? indicator : null}
+        </Collapsible.Trigger>
+        <Collapsible.Content
+          className={cn(md && (avatarField ? "pl-[6%]" : "pl-[2.5%]"))}
         >
           {overflowedScalars.length > 0 ? (
             <Grid
@@ -450,8 +451,40 @@ export function DataRow<T extends object = Record<string, unknown>>({
           {overflowedLists.map((f) => (
             <ListSection key={f.key} field={f} />
           ))}
-        </AccordionItem>
-      </Accordion>
+        </Collapsible.Content>
+        <RowBottomBorder
+          offSetDirection={avatarField ? "right" : undefined}
+          borderOffset={avatarField ? 42 + borderOffset : undefined}
+        />
+      </Collapsible>
     </View>
+  );
+}
+
+/** Bottom hairline for an expandable row (RowHeader draws its own for the
+ * non-expandable case). A plain className border-b can't inset one edge
+ * independently (e.g. clear a leading avatar), hence an explicit View. */
+function RowBottomBorder({
+  offSetDirection,
+  borderOffset,
+}: {
+  offSetDirection?: "left" | "right";
+  borderOffset?: number;
+}) {
+  const borderColor = useThemeColor("border");
+  const offsetStyle =
+    offSetDirection && borderOffset
+      ? offSetDirection === "right"
+        ? { marginLeft: borderOffset }
+        : { marginRight: borderOffset }
+      : null;
+
+  return (
+    <View
+      style={[
+        { height: StyleSheet.hairlineWidth, backgroundColor: borderColor },
+        offsetStyle,
+      ]}
+    />
   );
 }

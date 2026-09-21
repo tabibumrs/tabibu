@@ -1,5 +1,6 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { View } from "react-native";
+import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
 import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { ScreenHeader } from "./screen-header";
@@ -38,7 +39,7 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedOption, setSelectedOption] = useState("");
   const [isSearchExpanded, setSearchExpanded] = useState(false);
-  const [isFilterExpanded, setFilterExpanded] = useState(false);
+  const filterSheetRef = useRef<BottomSheetMethods>(null);
   const [filterValues, setFilterValuesState] = useState<
     Record<string, QueryParams>
   >({});
@@ -86,8 +87,7 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
     setSelectedOption,
     isSearchExpanded,
     setSearchExpanded,
-    isFilterExpanded,
-    setFilterExpanded,
+    filterSheetRef,
     filterValues,
     setFilterValues,
   };

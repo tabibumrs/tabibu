@@ -12,7 +12,7 @@ import {
 import { PILL_MARGIN } from "@/components/ui/floating-tab-bar";
 import { cn } from "@/lib/utils";
 import type { ScreenTabConfig } from "@/types/screen-layout";
-import { TAB_STRIP_H, MD_MAX_WIDTH, SCROLL_MARGIN } from "./constants";
+import { MD_MAX_WIDTH, SCROLL_MARGIN } from "./constants";
 
 interface ScreenTabStripProps {
   tabs: ScreenTabConfig[];
@@ -77,9 +77,8 @@ export function ScreenTabStrip({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="always"
-      className="self-center overflow-hidden grow-0"
+      className="self-center overflow-hidden grow-0 rounded-full h-8"
       style={{
-        height: TAB_STRIP_H,
         maxWidth,
         marginHorizontal: wide ? 0 : 4,
       }}

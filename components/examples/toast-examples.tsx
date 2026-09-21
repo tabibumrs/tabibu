@@ -16,19 +16,23 @@ import type { ActionButtonItem } from "@/components/ui/action-button";
  */
 export function useToastExampleActions(): ActionButtonItem[] {
   const iconColor = useThemeColor("primary-foreground");
-  const icon = (name: string) => (
-    <IconSymbol name={name as any} size={20} color={iconColor} />
-  );
+  // Both `icon` (Android/menu-fallback/web) and `systemImage` (Fab.Action's
+  // native-layout row on iOS) come from the same SF Symbol name, so build
+  // both fields together rather than repeating the literal at each entry.
+  const iconFields = (name: string) => ({
+    icon: <IconSymbol name={name as any} size={20} color={iconColor} />,
+    systemImage: name,
+  });
 
   return [
     {
-      icon: icon("bell.fill"),
+      ...iconFields("bell.fill"),
       label: "Toast: Default",
       onPress: () =>
         toast("Reminder", { description: "This is a default toast." }),
     },
     {
-      icon: icon("checkmark.circle.fill"),
+      ...iconFields("checkmark.circle.fill"),
       label: "Toast: Success",
       onPress: () =>
         toast.success("Saved", {
@@ -37,7 +41,7 @@ export function useToastExampleActions(): ActionButtonItem[] {
         }),
     },
     {
-      icon: icon("xmark.circle.fill"),
+      ...iconFields("xmark.circle.fill"),
       label: "Toast: Error + action",
       onPress: () =>
         toast.error("Upload failed", {
@@ -47,7 +51,7 @@ export function useToastExampleActions(): ActionButtonItem[] {
         }),
     },
     {
-      icon: icon("exclamationmark.triangle.fill"),
+      ...iconFields("exclamationmark.triangle.fill"),
       label: "Toast: Warning (whole-card press)",
       onPress: () =>
         toast.warning("Unsaved changes", {
@@ -60,7 +64,7 @@ export function useToastExampleActions(): ActionButtonItem[] {
         }),
     },
     {
-      icon: icon("person.fill"),
+      ...iconFields("person.fill"),
       label: "Toast: Image",
       onPress: () =>
         toast("New message", {
@@ -69,7 +73,7 @@ export function useToastExampleActions(): ActionButtonItem[] {
         }),
     },
     {
-      icon: icon("doc.text"),
+      ...iconFields("doc.text"),
       label: "Toast: Content (lazy fetch)",
       onPress: () =>
         toast("Order #4821", {
@@ -86,7 +90,7 @@ export function useToastExampleActions(): ActionButtonItem[] {
         }),
     },
     {
-      icon: icon("arrow.clockwise"),
+      ...iconFields("arrow.clockwise"),
       label: "Toast: Promise",
       onPress: () =>
         toast.promise(fakeDelay(2000), {
@@ -96,7 +100,7 @@ export function useToastExampleActions(): ActionButtonItem[] {
         }),
     },
     {
-      icon: icon("shippingbox.fill"),
+      ...iconFields("shippingbox.fill"),
       label: "Toast: Progress (upload)",
       onPress: () => runFakeUploadExample(),
     },

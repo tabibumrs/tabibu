@@ -1,12 +1,12 @@
 import React, { useMemo } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Grid } from "@/components/ui/grid";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { useAbilityStore } from "@/store/ability-store";
-import { MODULE_SUBJECT } from "@/lib/ability";
-import { MODULE_IDS, MODULES, type ScreenModule } from "@/lib/modules";
+import { useVisibleModules } from "@/hooks/use-visible-modules";
+import { MODULES, type ScreenModule } from "@/lib/modules";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
 /**
@@ -24,18 +24,14 @@ interface QuickActionGridProps {
 
 export function QuickActionGrid({ onAction }: QuickActionGridProps) {
   const router = useRouter();
-  const ability = useAbilityStore((s) => s.ability);
+  const visibleModules = useVisibleModules();
   const { select } = useBreakpoint();
   const columns = select({ xs: 2, sm: 3, lg: 4 }) ?? 2;
   const primaryColor = useThemeColor("primary");
 
   const actions = useMemo(
-    () =>
-      MODULE_IDS.filter(
-        (id) =>
-          MODULES[id].quickAction && ability.can("view", MODULE_SUBJECT[id]),
-      ),
-    [ability],
+    () => visibleModules.filter((id) => MODULES[id].quickAction),
+    [visibleModules],
   );
 
   const handlePress = (id: ScreenModule) => {
@@ -58,7 +54,7 @@ export function QuickActionGrid({ onAction }: QuickActionGridProps) {
         renderItem={({ item: id }) => {
           const a = MODULES[id].quickAction!;
           return (
-            <Pressable
+            <HapticPressable
               onPress={() => handlePress(id)}
               accessibilityRole="button"
               accessibilityLabel={a.label}
@@ -78,7 +74,7 @@ export function QuickActionGrid({ onAction }: QuickActionGridProps) {
               <Text className="mt-0.5 text-xs text-muted-foreground">
                 {MODULES[id].label}
               </Text>
-            </Pressable>
+            </HapticPressable>
           );
         }}
       />

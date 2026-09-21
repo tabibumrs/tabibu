@@ -1,6 +1,5 @@
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
 import { entering, exiting } from "@/components/ui/animate";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +10,7 @@ import {
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { StepProgress } from "@/components/ui/step-progress";
+import { useThemeColor } from "@/hooks/use-theme-color";
 import type { FormContext, FormDefinition, FormDraft } from "@/types/forms";
 
 /**
@@ -42,6 +42,7 @@ export function FormHeader<TDraft extends FormDraft>({
 }: FormHeaderProps<TDraft>) {
   const subtitle = definition.describeContext?.(context);
   const isMultiStep = definition.steps.length > 1;
+  const iconMuted = useThemeColor("muted-foreground");
   return (
     <View className="overflow-hidden">
       <View className="gap-3 px-4 py-3">
@@ -53,7 +54,7 @@ export function FormHeader<TDraft extends FormDraft>({
             accessibilityLabel="Close"
             className="h-9 w-9 items-center justify-center rounded-full border-continuous border border-border bg-card"
           >
-            <IconSymbol name="xmark" size={16} color="#71717a" />
+            <IconSymbol name="xmark" size={16} color={iconMuted} />
           </HapticPressable>
           <View className="flex-1">
             <Text className="text-base font-bold text-foreground">
@@ -109,6 +110,7 @@ export function FormFooter({
   saving,
   isLast,
 }: FormFooterProps) {
+  const primaryForeground = useThemeColor("primary-foreground");
   return (
     <View className="overflow-hidden">
       <View className="flex-row items-center justify-between gap-3 px-4 py-3">
@@ -128,9 +130,10 @@ export function FormFooter({
           loading={saving}
           className="h-10 min-h-0 rounded-full px-6"
           textClassName="text-sm"
+          haptic={isLast}
           icon={
             isLast ? (
-              <IconSymbol name="checkmark" size={15} color="#ffffff" />
+              <IconSymbol name="checkmark" size={15} color={primaryForeground} />
             ) : undefined
           }
         >

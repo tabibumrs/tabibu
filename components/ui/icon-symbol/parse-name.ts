@@ -1,23 +1,16 @@
-/**
- * Animation verbs an icon name can be prefixed with (e.g.
- * "spin.arrow.clockwise") to opt into an animated presentation — the verb
- * is a capability declared on the name itself, gated at runtime by
- * IconSymbol's own `spinning` trigger prop. Extend this list (and the
- * corresponding case in each IconSymbol platform file) as more verbs are
- * needed — e.g. a future "pulse" for an opacity breathe effect.
- */
+/** Animation verbs an icon name can be prefixed with (e.g.
+ * "spin.arrow.clockwise") to opt into an animated presentation. Extend this
+ * list (and the matching case in each IconSymbol platform file) for more
+ * verbs, e.g. a future "pulse". */
 export type IconVerb = "spin";
 
 const VERBS: readonly IconVerb[] = ["spin"];
 
-/**
- * Splits a verb-prefixed icon name into its verb and the real icon name to
- * resolve/render — e.g. "spin.arrow.clockwise" -> { verb: "spin", base:
- * "arrow.clockwise" }. Names with no recognized verb prefix (the vast
- * majority — SF Symbol names themselves are dot-separated, e.g.
- * "arrow.right.circle", but none begin with a recognized verb) pass through
- * unchanged with `verb: null`.
- */
+/** Splits a verb-prefixed name into verb + base, e.g.
+ * "spin.arrow.clockwise" -> { verb: "spin", base: "arrow.clockwise" }.
+ * Names with no recognized verb prefix pass through unchanged with
+ * `verb: null` (SF Symbol names are dot-separated too, but none collide
+ * with a verb). */
 export function parseIconName<T extends string>(
   name: string,
 ): { verb: IconVerb | null; base: T } {

@@ -266,7 +266,7 @@ function OverviewTab({ ext }: { ext: Extension }) {
 
 function ConfigTab({ ext }: { ext: Extension }) {
   const updateConfig = useExtensionsStore((s) => s.updateConfig);
-  const [draft, setDraft] = useState<Record<string, string>>(ext.config ?? {});
+  const [draft] = useState<Record<string, string>>(ext.config ?? {});
   const [saving, setSaving] = useState(false);
   const entries = Object.entries(draft);
 

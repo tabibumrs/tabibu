@@ -1,7 +1,10 @@
 import React, { useState } from "react";
-import { View, Text, Pressable, Modal } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
+import { ModalPortal } from "@/components/ui/portal";
+import { useBackHandler } from "@/hooks/use-back-handler";
 import Svg, { Path, Rect } from "react-native-svg";
 
 export interface DatePickerProps {
@@ -36,48 +39,65 @@ function PickerShell({
   onClear?: () => void;
   children: React.ReactNode;
 }) {
+  // This is a Portal-rendered view, not a genuine native Modal, so RN's own
+  // `onRequestClose` back-button handling doesn't apply — wired explicitly
+  // instead (same as Popover.Content's non-sheet branch).
+  useBackHandler(open, onClose);
+
+  if (!open) return null;
+
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <Pressable
-        className="flex-1 items-center justify-center bg-black/50"
-        onPress={onClose}
+    // Uses the shared ModalPortal (like Popover/Menu/Select/BottomSheet)
+    // rather than a plain RN `Modal`: Calendar's own dropdown
+    // (`captionLayout="dropdown"`) portals its options to that same
+    // PortalHost, a different native layer than a Modal's own on
+    // Android — so a Modal here could never draw above it.
+    <ModalPortal>
+      <Animated.View
+        entering={FadeIn.duration(150)}
+        exiting={FadeOut.duration(150)}
+        style={StyleSheet.absoluteFill}
       >
         <Pressable
-          onPress={() => {}}
-          className="mx-6 rounded-xl bg-card p-2 shadow-xl border-continuous"
-          style={{ minHeight: 360 }}
+          className="flex-1 items-center justify-center bg-black/50"
+          onPress={onClose}
         >
-          <View style={{ minHeight: 310 }}>{children}</View>
-          <View className="flex-row items-center justify-center mt-1 mb-2">
-            {onClear ? (
+          <Pressable
+            onPress={() => {}}
+            className="mx-6 rounded-xl bg-card p-2 shadow-xl border-continuous"
+            // Calendar's grid cells are `flex-1` with no intrinsic width, so
+            // they need an ancestor to provide real width — without
+            // `width: '100%'` here this shrink-wrapping Pressable collapses
+            // to its narrowest row, squeezing all seven columns into a sliver.
+            style={{ minHeight: 360, width: "100%", maxWidth: 340 }}
+          >
+            <View style={{ minHeight: 310 }}>{children}</View>
+            <View className="flex-row items-center justify-center mt-1 mb-2">
+              {onClear ? (
+                <Pressable
+                  onPress={onClear}
+                  className="items-center py-2 px-4"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-sm font-medium text-danger">
+                    Clear
+                  </Text>
+                </Pressable>
+              ) : null}
               <Pressable
-                onPress={onClear}
+                onPress={onClose}
                 className="items-center py-2 px-4"
                 accessibilityRole="button"
               >
-                <Text className="text-sm font-medium text-danger">
-                  Clear
+                <Text className="text-sm font-medium text-muted-foreground">
+                  Cancel
                 </Text>
               </Pressable>
-            ) : null}
-            <Pressable
-              onPress={onClose}
-              className="items-center py-2 px-4"
-              accessibilityRole="button"
-            >
-              <Text className="text-sm font-medium text-muted-foreground">
-                Cancel
-              </Text>
-            </Pressable>
-          </View>
+            </View>
+          </Pressable>
         </Pressable>
-      </Pressable>
-    </Modal>
+      </Animated.View>
+    </ModalPortal>
   );
 }
 
@@ -171,13 +191,19 @@ export function DatePicker({
         }
       >
         <Calendar
+          bordered={false}
+          // Month-by-month paging alone is a bad time for a birthdate —
+          // "dropdown" turns the caption into tappable month/year pickers,
+          // reaching any year in a couple of taps instead of scrolling back
+          // decade by decade.
+          captionLayout="dropdown"
           selected={value}
           onSelect={(d) => {
             onChange?.(d);
             setOpen(false);
           }}
-          min={min}
-          max={max}
+          minDate={min}
+          maxDate={max}
         />
       </PickerShell>
     </>
@@ -228,11 +254,15 @@ export function DateRangePicker({
       )}
       <PickerShell open={open} onClose={() => setOpen(false)}>
         <Calendar
-          rangeStart={startDate}
-          rangeEnd={endDate}
-          onRangeChange={onRangeChange}
-          min={min}
-          max={max}
+          mode="range"
+          bordered={false}
+          captionLayout="dropdown"
+          selected={startDate ? { from: startDate, to: endDate } : undefined}
+          onSelect={(range) => {
+            if (range) onRangeChange?.(range.from, range.to);
+          }}
+          minDate={min}
+          maxDate={max}
         />
       </PickerShell>
     </>

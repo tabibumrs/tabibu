@@ -55,25 +55,20 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 export const EMPTY_PATIENTS: Patient[] = [];
 
 interface PatientsState {
-  /** Mirror of `lists[GLOBAL_LIST_KEY]` — kept only so the several
-   * lookup-table screens (pharmacy/laboratory/visits/triage/clinical/
-   * orders index screens, each just doing `patients.find(...)` to resolve
-   * a name) don't need to know about `lists` at all. `fetchPatients` and
-   * the realtime handler below are the only two writers of `lists`; both
-   * resync this mirror whenever they touch `lists[GLOBAL_LIST_KEY]` — keep
-   * that invariant if a third writer is ever added. */
+  /** Mirror of `lists[GLOBAL_LIST_KEY]`, kept so lookup-table screens
+   * (pharmacy/laboratory/visits/triage/clinical/orders) can do
+   * `patients.find(...)` without knowing about `lists`. Both writers of
+   * `lists` (fetchPatients, the realtime handler below) must keep this in
+   * sync. */
   patients: Patient[];
   /** Mirror of `lists[GLOBAL_LIST_KEY]?.options` — see `patients` above. */
   listOptions: ListOptions | null;
   /** Every `fetchPatients(...)` result this session, keyed by
-   * `coreParamsKey(params)` — one entry per distinct filter combination
-   * actually fetched (unfiltered, a visit-type tab, a search query, ...),
-   * not one per full params object, so paging/sorting/`?include=`
-   * variations reuse the same entry instead of fragmenting the cache.
-   * Realtime-patched by handlePatientsUpdate below, so every tab benefits
-   * from `patients.updates`, not just the unfiltered one. Not persisted,
-   * not evicted — bounded by how many distinct filters get visited in a
-   * session, which stays small. */
+   * `coreParamsKey(params)` — one entry per distinct filter (unfiltered, a
+   * visit-type tab, a search query, ...), so paging/sorting/`include`
+   * variations share an entry instead of fragmenting the cache.
+   * Realtime-patched by handlePatientsUpdate below. Not persisted or
+   * evicted — the set of distinct filters visited per session stays small. */
   lists: Record<string, { data: Patient[]; options: ListOptions | null }>;
   /** The `meta` half of the last `GET /patients/:id` response — not
    * consumed by any UI yet, kept for a later per-record "restrict access"
@@ -81,22 +76,18 @@ interface PatientsState {
   patientMeta: DataMeta | null;
 
   /** GET /patients — the registry list. `params` is a bare key/value bag
-   * (see `lib/api/patients.ts`'s `listPatients` for why — the backend
-   * declares its own accepted filters via `listOptions`, not a hardcoded
-   * frontend type) forwarded straight through to the querystring.
-   *
-   * Always returns the fetched `{data, options}` to the caller, and always
-   * caches it into `lists[coreParamsKey(params)]` — see `lists`' own doc
-   * comment above for why that's safe to do unconditionally now. */
+   * forwarded straight through to the querystring (backend declares its own
+   * filters via `listOptions`, not a hardcoded frontend type). Caches every
+   * result into `lists[coreParamsKey(params)]`; only the unfiltered
+   * (GLOBAL_LIST_KEY) result also updates the top-level `patients`/
+   * `listOptions` mirror. */
   fetchPatients: (
     params?: QueryParams,
   ) => Promise<Result<ListResponse<Patient>>>;
-  /** GET /patients/:id — a standalone fetch, not tied to the shared
-   * `patients` list. Callers needing this one record (e.g. the patient
-   * detail screen) should hold the returned `data` themselves rather than
-   * reading it back out of `patients` — that array represents whatever the
-   * last *list* fetch returned (a specific filtered/paginated page), and
-   * splicing an unrelated single record into it would corrupt that. */
+  /** GET /patients/:id — standalone, not tied to the shared `patients`
+   * list. Callers should hold the returned `data` themselves rather than
+   * reading it back out of `patients`, which reflects whatever page the
+   * last *list* fetch returned. */
   getPatient: (id: string) => Promise<Result<Patient>>;
 
   registerPatient: (body: RegisterPatientRequest) => Promise<Result<Patient>>;
@@ -140,14 +131,10 @@ type SetPatientsState = (
   fn: (state: PatientsState) => Partial<PatientsState>,
 ) => void;
 
-/**
- * Realtime handler for the "patients" module (see notifications-store.ts's
- * own subscribeToUpdates doc comment — this is that "later work"). Always
- * patches `patients` regardless of whether the user is looking at the
- * patients screen; only adds a toast when they're not (and have opted into
- * in-app notifications) — a clinician already on the list doesn't need to
- * be told the list they're staring at just changed.
- */
+/** Realtime handler for the "patients" module. Always patches `patients`;
+ * only toasts when the user isn't already on the patients screen (and has
+ * opted into in-app notifications) — no need to announce a change to
+ * someone already staring at the list. */
 function handlePatientsUpdate(set: SetPatientsState) {
   return (update: UpdatePayload) => {
     if (!update.data) return;

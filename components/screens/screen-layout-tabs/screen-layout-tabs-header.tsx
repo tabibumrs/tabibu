@@ -35,31 +35,17 @@ export function ScreenLayoutTabsHeader({
   const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
   // A screen with no summaryCards/headerExtra has expandedHeight ===
-  // collapsedHeight — a zero-span input range makes every interpolate()
-  // call built from it divide by zero (NaN), independent of how `top` is
-  // consumed. Floor it at 1: `top` never moves in that case anyway (nothing
-  // to collapse), so this only prevents NaN, it doesn't change behavior.
+  // collapsedHeight — a zero-span range makes interpolate() divide by zero.
+  // Floor at 1; `top` never moves in that case anyway, so this only
+  // prevents NaN.
   const collapseSpan = Math.max(expandedHeight - collapsedHeight, 1);
 
-  // `top` is passed straight through to ScreenHeaderRow, un-derived. It's
-  // the library's own shared value, going 0 (expanded) -> -collapseSpan
-  // (collapsed) — deriving a new value from it (e.g. normalizing to 0->1 via
-  // useDerivedValue) can create a feedback loop: a style update triggers a
-  // layout pass that feeds back into the library's own position tracking,
-  // jittering the whole header. ScreenHeaderRow's collapseRange prop
-  // describes this range so every interpolate call normalizes it inline
-  // instead of through an intermediate derived value.
+  // `top` is passed straight through, un-derived — it's the library's own
+  // shared value (0 expanded -> -collapseSpan collapsed). Deriving a new
+  // value from it (e.g. via useDerivedValue) can create a feedback loop
+  // that jitters the header; `collapseRange` lets interpolate calls
+  // normalize it inline instead.
   const collapseRange: [number, number] = [0, -collapseSpan];
-
-  // Exactly collapsedHeight, not a pixel more — ScreenHeaderRow's own
-  // paddingTop is just insets.top, so collapsedHeight already equals the
-  // row's true bottom edge exactly, and the mobile tab strip (in
-  // screen-layout-tabs.tsx's renderTabBar) settles at exactly that same
-  // value too (it's what's passed as minHeaderHeight to Tabs.Container).
-  // Any overshoot here physically overlaps the tab strip's own area, and
-  // that can't be fixed with zIndex — see ScreenHeaderGradient's height doc
-  // comment for why.
-  const gradientHeight = collapsedHeight;
 
   // Sidebar left-padding animation — unrelated to header collapse, tracks
   // the desktop rail's expand/pin state. Same pattern as screen-layout.tsx.

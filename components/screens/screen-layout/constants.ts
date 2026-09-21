@@ -39,7 +39,7 @@ export const WIDE_MAX_WIDTH = 420;
 // screen-tab-strip.tsx: pill height, its own md+ width cap (before a real
 // measurement from ScreenHeaderRow lands), and the breathing room past a
 // tab's edge when auto-scrolling it into view.
-export const TAB_STRIP_H = 40;
+export const TAB_STRIP_H = 44;
 export const MD_MAX_WIDTH = 480;
 export const SCROLL_MARGIN = 16;
 

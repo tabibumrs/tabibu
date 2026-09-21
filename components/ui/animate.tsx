@@ -39,16 +39,11 @@ export const springs: Record<string, WithSpringConfig> = {
 };
 
 // ── Layout Animation Presets (entering) ───────────────────────
-// Note: springify() makes content overshoot the target. Use it only for
-// transient surfaces like toasts/banners where bounce reads as "attention".
-// For dialogs and expand-in-place content (accordion/collapsible) we prefer
-// a clean ease-out so the layout doesn't visibly settle.
-//
-// reduceMotion(Never): by default Reanimated DISABLES entering animations when
-// the OS "reduce motion" setting is on, which can leave a view stuck at its
-// initial (opacity 0 / offscreen) state — i.e. invisible content. We force the
-// animation to always run so content is guaranteed to reach its final visible
-// state on every device. A short fade/slide is reduced-motion friendly anyway.
+// springify() overshoots — use only for transient toast/banner surfaces, not
+// dialogs or expand-in-place content.
+// reduceMotion(Never): Reanimated disables entering animations under OS
+// reduce-motion by default, which can strand a view at opacity 0/offscreen —
+// forced on so content always reaches its final visible state.
 export const entering = {
   fadeIn: FadeIn.duration(200).reduceMotion(ReduceMotion.Never),
   fadeInUp: FadeInUp.duration(220)
@@ -77,7 +72,7 @@ export const entering = {
   /** Native context-menu/popover pop-in — slight overshoot scale, not a flat zoom. */
   popIn: ZoomIn.duration(100)
     .easing(Easing.out(Easing.back(1.15)))
-    .withInitialValues({ transform: [{ scale: 0.92 }], opacity: 0 })
+    .withInitialValues({ transform: [{ scale: 0.92 }] })
     .reduceMotion(ReduceMotion.Never),
 };
 
@@ -147,11 +142,9 @@ export function stagger(index: number, interval = 50) {
 export const SPIN_DURATION_MS = 800;
 
 /**
- * Continuous 360° rotation loop — e.g. IconSymbol's "spin.<name>" verb
- * convention, driven by a caller-owned `spinning` boolean (flips true right
- * before a promise-based action starts, false once it settles). Stops at
- * the next completed full rotation instead of snapping back to 0 mid-spin,
- * so the stop never reads as a jarring reset.
+ * Continuous 360° rotation loop, driven by a caller-owned `spinning`
+ * boolean. Stops at the next completed full rotation rather than snapping
+ * back to 0 mid-spin, so the stop never reads as a jarring reset.
  */
 export function useSpinAnimation(spinning: boolean) {
   const rotation = useSharedValue(0);

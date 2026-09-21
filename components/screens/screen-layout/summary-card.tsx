@@ -11,13 +11,17 @@ interface SummaryCardProps {
 export function SummaryCard({ card }: SummaryCardProps) {
   const borderColor = useThemeColor("border");
   const cardBg = useThemeColor("card");
+  const mutedColor = useThemeColor("muted-foreground");
+  const mutedBg = useThemeColor("muted");
+  const successColor = useThemeColor("success");
+  const dangerColor = useThemeColor("danger");
 
   const changeColor =
     card.change == null || card.change === 0
-      ? "#6b7280"
+      ? mutedColor
       : card.change > 0
-        ? "#22c55e"
-        : "#ef4444";
+        ? successColor
+        : dangerColor;
 
   const changeLabel =
     card.change == null || card.change === 0
@@ -28,13 +32,17 @@ export function SummaryCard({ card }: SummaryCardProps) {
     <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
       <View style={styles.header}>
         {card.icon ? (
-          <View style={styles.iconCircle}>
-            <IconSymbol name={card.icon as any} size={14} color="#6b7280" />
+          <View style={[styles.iconCircle, { backgroundColor: mutedBg }]}>
+            <IconSymbol name={card.icon as any} size={14} color={mutedColor} />
           </View>
         ) : (
-          <View style={styles.iconCirclePlaceholder} />
+          <View style={[styles.iconCirclePlaceholder, { backgroundColor: mutedBg }]} />
         )}
-        <ThemedText type="default" style={styles.title} numberOfLines={1}>
+        <ThemedText
+          type="default"
+          style={[styles.title, { color: mutedColor }]}
+          numberOfLines={1}
+        >
           {card.title}
         </ThemedText>
       </View>
@@ -47,7 +55,11 @@ export function SummaryCard({ card }: SummaryCardProps) {
 
       <View style={styles.footer}>
         {card.subtitle ? (
-          <ThemedText type="default" style={styles.subtitle} numberOfLines={1}>
+          <ThemedText
+            type="default"
+            style={[styles.subtitle, { color: mutedColor }]}
+            numberOfLines={1}
+          >
             {card.subtitle}
           </ThemedText>
         ) : (
@@ -71,10 +83,6 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 6,
     flex: 1,
-    shadowColor: "#000",
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
   },
   header: {
     flexDirection: "row",
@@ -85,7 +93,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#f3f4f6",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -93,18 +100,15 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#f3f4f6",
   },
   title: {
     fontSize: 12,
-    color: "#6b7280",
     flex: 1,
   },
   value: {
     fontSize: 24,
     fontWeight: "700",
     lineHeight: 28,
-    color: "#000",
     fontVariant: ["tabular-nums"],
   },
   footer: {
@@ -114,7 +118,6 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 11,
-    color: "#9ca3af",
     flex: 1,
   },
   change: {

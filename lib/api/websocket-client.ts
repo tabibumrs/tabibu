@@ -9,11 +9,10 @@ export type ConnectionStatus = "disconnected" | "connecting" | "connected";
 
 export interface RealtimeClientOptions {
   /**
-   * Builds the connection URL (including auth token query param). Called
-   * fresh on every connect/reconnect attempt — never snapshot the result,
-   * the same "read live" rule this codebase already applies to getAuthToken
-   * (design.md §7), since the active token/profile can change between
-   * attempts.
+   * Builds the connection URL (including auth token). Called fresh on every
+   * connect/reconnect attempt — never snapshot the result, since the active
+   * token/profile can change between attempts (same "read live" rule as
+   * getAuthToken, design.md §7).
    */
   buildUrl: () => string;
   /** Called with each parsed JSON message received from the server. */
@@ -65,12 +64,10 @@ export class RealtimeClient {
   }
 
   /**
-   * If not already open and not manually closed, reconnect immediately
-   * instead of waiting out the current backoff interval. Intended to be
-   * called from the app-active hook when the app returns to the foreground —
-   * a backgrounded app's socket is often silently dropped by the OS with no
-   * close event ever firing, so this is a deliberate "check now" escape
-   * hatch rather than relying solely on the passive reconnect path.
+   * Reconnects immediately (skipping the backoff wait) if not already open
+   * and not manually closed. For the app-active hook on foreground return —
+   * a backgrounded socket is often silently dropped by the OS with no close
+   * event, so passive reconnect alone isn't enough.
    */
   checkConnection(): void {
     if (this.manualClose) return;

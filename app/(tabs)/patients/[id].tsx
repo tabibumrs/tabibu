@@ -64,23 +64,16 @@ const NOT_FOUND_CONFIG: ScreenLayoutConfig = {
 export default function PatientDetailScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const getPatient = usePatientsStore((s) => s.getPatient);
-  // Split back into given/family name — see patients/index.tsx's own
-  // onPress, which combined them into this one param. `given_name` is
-  // assumed to be a single token; whatever's left (possibly multi-word)
-  // is the family name. Undefined when navigated to directly (deep link,
-  // browser refresh) rather than from the list row — `fallbackName` below
-  // is then also undefined, and the title falls all the way back to
-  // "Patient" until the real fetch resolves.
+  // Splits the combined "given family" param back apart (see
+  // patients/index.tsx's onPress) — undefined on a deep link, in which case
+  // the title falls back to "Patient" until the fetch resolves.
   const fallbackName = useMemo(() => {
     if (!name) return "Patient";
     const [given_name, ...rest] = name.split(" ");
     return fullName(given_name, rest.join(" "));
   }, [name]);
-  // `Patient | null`, never a placeholder cast — a fake `{} as Patient`
-  // would crash the moment anything below dereferences `.person.given_name`
-  // etc. `null` is the honest "not loaded yet" state every consumer below
-  // (config.title, PatientBioStrip, each tab body, PatientWorkspace) guards
-  // against instead.
+  // `null` (not a placeholder `{} as Patient` cast) so every consumer below
+  // can guard against "not loaded yet" instead of crashing on missing fields.
   const [patient, setPatient] = useState<Patient | null>(null);
   const [notFound, setNotFound] = useState(false);
   const { md } = useBreakpoint();
@@ -95,14 +88,10 @@ export default function PatientDetailScreen() {
     });
   }, [id, getPatient]);
 
-  // Live-syncs this one patient if it changes elsewhere (another session, or
-  // — once wired server-side — an edit that only touched the linked Person
-  // row) — complements the direct setPatient() SummaryTab's own save calls
-  // (that path is immediate/guaranteed; this one covers changes this screen
-  // didn't itself trigger). Reuses the same "patients" pub/sub
-  // store/patients-store.ts's own realtime handler already taps — additive,
-  // not competing. Unlike that store's app-lifetime subscription, this is a
-  // component and must unsubscribe on unmount/id change.
+  // Live-syncs this patient from elsewhere (another session, a Person-row
+  // edit) — complements SummaryTab's own immediate setPatient() on save.
+  // Component-scoped, so unlike patients-store's app-lifetime subscription
+  // this one unsubscribes on unmount/id change.
   useEffect(() => {
     if (!id) return;
     return subscribeToUpdates("patients", (update) => {
@@ -132,12 +121,9 @@ export default function PatientDetailScreen() {
     );
   }
 
-  // No early `if (!patient) return null` — PatientDetailContent renders its
-  // shell (header, tab strip) immediately with `patient: null`, showing a
-  // FullScreenLoader in each data-dependent tab's own content pane instead
-  // of leaving the whole screen blank while the fetch is in flight.
-  // `fallbackName` covers the header title for that same window — see its
-  // own comment above.
+  // No early `if (!patient) return null` — the shell renders immediately with
+  // `patient: null` so each tab shows its own loader instead of blanking the
+  // whole screen while the fetch is in flight.
   return (
     <PatientDetailContent
       patient={patient}
@@ -149,18 +135,10 @@ export default function PatientDetailScreen() {
 }
 
 /**
- * This screen owns fetching `patient` (above) and hands it down as a plain
- * prop to each tab — SummaryTab/VitalsTab/VisitsTab each fetch their own
- * *additional* data (vitals, visits) independently, the same way
- * patients/index.tsx's own per-tab Patients() component does, but never
- * re-fetch the patient record itself. `patient` is `null` until that fetch
- * resolves — every patient-dependent piece below (title, headerExtra, tab
- * bodies, PatientWorkspace) guards for that, falling back to a
- * FullScreenLoader (or omitting itself) rather than assuming non-null.
- * `fallbackName` (from the list row's own navigation params, see
- * patients/index.tsx) fills the header title during that same window
- * instead of a generic "Patient", avoiding a layout-shifting title swap
- * the instant the real fetch resolves.
+ * Owns fetching `patient` and passes it down; each tab fetches its own
+ * additional data but never re-fetches the patient record itself.
+ * `patient` is `null` until that resolves, so every consumer here guards
+ * for that instead of assuming non-null.
  */
 function PatientDetailContent({
   patient,
@@ -188,10 +166,8 @@ function PatientDetailContent({
   const updateVisit = useVisitsStore((s) => s.updateVisit);
   const primaryForeground = useThemeColor("primary-foreground");
 
-  // The patient's current active visit (if any) — drives the header's
-  // Start/End Visit action and gates the Record Vitals action button.
-  // Refetched (not derived from VisitsTab's own, differently-filtered list)
-  // since [id].tsx needs this regardless of which tab or filters are active.
+  // Active visit drives the header's Start/End action and gates Record
+  // Vitals — refetched independently since it's needed regardless of tab/filters.
   const [activeVisit, setActiveVisit] = useState<Visit | null>(null);
   const refreshActiveVisit = useCallback(async () => {
     if (!patient) return;
@@ -207,10 +183,8 @@ function PatientDetailContent({
     refreshActiveVisit();
   }, [refreshActiveVisit]);
 
-  // Covers "Record Vitals" (screen presentation — router.back() refocuses
-  // this screen) and opportunistically refreshes whichever of the
-  // Visits/Encounters/Vitals tabs is currently mounted, so returning from
-  // either form reflects the change without a manual Refresh tap.
+  // Refreshes on refocus (e.g. returning from "Record Vitals" via
+  // router.back()) so mounted tabs reflect changes without a manual refresh.
   useFocusEffect(
     useCallback(() => {
       refreshActiveVisit();
@@ -220,10 +194,8 @@ function PatientDetailContent({
     }, [refreshActiveVisit]),
   );
 
-  // Covers "Start Visit" (sheet presentation — never changes focus, since
-  // GlobalFormSheetHost is an overlay, not a routed screen). Every dismiss
-  // path (success or cancel) routes through closeFormSheet(), so this fires
-  // exactly when the sheet closes.
+  // Covers "Start Visit" (a sheet overlay, not a routed screen, so it
+  // doesn't trigger useFocusEffect above) — fires when the sheet closes.
   const activeFormSheet = useUIStore((s) => s.activeFormSheet);
   const prevFormSheetRef = useRef(activeFormSheet);
   useEffect(() => {
@@ -233,12 +205,9 @@ function PatientDetailContent({
     prevFormSheetRef.current = activeFormSheet;
   }, [activeFormSheet, refreshActiveVisit]);
 
-  // query/patient_id/patient_identifier(_type) are all implied by already
-  // being on this one patient's own Visits tab — hidden rather than left
-  // for the user to redundantly fill in. visit_type_id/department_id are
-  // id-typed filters resolved to a Select of pre-fetched reference options,
-  // same convention patients/index.tsx already applies to the identical
-  // two fields (see its own filterOverrides doc comment).
+  // Patient-identifying fields are hidden (implied by being on this
+  // patient's tab already); visit_type_id/department_id resolve to Selects
+  // of pre-fetched options, matching patients/index.tsx's own convention.
   const visitsFilterOverrides = useMemo(
     () => ({
       query: { hidden: true },
@@ -271,12 +240,8 @@ function PatientDetailContent({
     [visitsListOptions, visitsFilterOverrides],
   );
 
-  // patient_id is implied by already being on this one patient's own
-  // Encounters tab — hidden rather than left for the user to redundantly
-  // fill in. encounter_type_id/department_id are id-typed filters resolved
-  // to a Select of pre-fetched reference options, same convention as
-  // visitsFilterOverrides above (department_id reuses the same
-  // already-fetched `departments`, not refetched).
+  // patient_id hidden (implied by this patient's Encounters tab); same
+  // Select-of-pre-fetched-options convention as visitsFilterOverrides above.
   const encountersFilterOverrides = useMemo(
     () => ({
       patient_id: { hidden: true },
@@ -314,11 +279,8 @@ function PatientDetailContent({
     [],
   );
 
-  // ScreenActionsRow/IconSlot own no animation state themselves — they just
-  // render whatever icon name this screen hands them. Swapping the name to
-  // "spin.arrow.clockwise" while the refresh is in flight (and back once it
-  // settles) is what makes IconSymbol spin it, entirely on its own — see
-  // IconSymbol's own doc comment.
+  // Swapping the icon name to "spin.arrow.clockwise" during the refresh is
+  // what makes IconSymbol animate it — see IconSymbol's own doc comment.
   const [refreshIcon, setRefreshIcon] = useState<
     "arrow.clockwise" | "spin.arrow.clockwise"
   >("arrow.clockwise");
@@ -405,6 +367,7 @@ function PatientDetailContent({
             color={primaryForeground}
           />
         ),
+        systemImage: "waveform.path.ecg",
         label: "Record Vitals",
         onPress: () => {
           if (!activeVisit) {

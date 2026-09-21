@@ -43,21 +43,17 @@ const PRIVILEGE_VERB_ACTION: Record<string, AppActions> = {
 };
 
 /**
- * Turns the privilege list returned by POST /v1/account/login into CASL rules.
+ * Turns the privilege list from POST /v1/account/login into CASL rules.
  *
- * Pass 1 — module visibility: iterates the module registry and grants "view"
- * to every module whose requiredPrivilege is "always" OR is present in the
- * user's privilege set. Using the registry as the loop avoids three classes
- * of bugs the previous approach had:
- *   • "always" modules (dashboard, notifications, settings) were never granted
- *     a rule because the backend never emits the string "always".
- *   • Multi-segment admin strings ("admin:users:manage") split incorrectly —
- *     the second segment ("users") was used as the verb and missed the map.
- *   • Cross-module shared privileges (triage → "visits:read", pharmacy/lab →
- *     "orders:read") created a rule for the wrong CASL subject.
+ * Pass 1 grants "view" per module by iterating the registry (not the raw
+ * privilege strings) — this avoids bugs the old approach had: "always"
+ * modules never got a rule since the backend never emits "always";
+ * multi-segment admin strings ("admin:users:manage") split on the wrong
+ * segment; and shared privileges (triage/pharmacy/lab) mapped to the wrong
+ * CASL subject.
  *
- * Pass 2 — write/manage rules: also create non-view rules from raw privilege
- * strings for any future fine-grained CASL checks inside a module screen.
+ * Pass 2 also emits non-view rules from raw privilege strings, for future
+ * fine-grained checks inside a module screen.
  */
 export function rulesFromPrivileges(
   privileges: readonly string[],

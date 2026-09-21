@@ -90,7 +90,7 @@ const ExpandedMenuItems: React.FC<ExpandedMenuItemProps> = ({
       >
         <Animated.View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             styles.menuItemBackground,
             { backgroundColor: activeColor },
             animatedSelectionStyle,

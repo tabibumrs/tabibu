@@ -1,13 +1,16 @@
 import React from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { View, ScrollView } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 
 /**
  * Horizontal filter pills (design.md §5) — the All / Active / New … row used to
- * filter lists (patient registry, lab worklist, etc.). Active pill is brand
- * violet; inactive pills are quiet outlined chips. Reuse this everywhere a list
- * is filtered so the pattern reads identically across modules.
+ * filter lists (patient registry, lab worklist, etc.). Built on PanelUI's
+ * `Chip`, which is documented for exactly this — "a filter, a tag, or a
+ * removable token" — via its `selected`/`onPress` pairing. Reuse this
+ * everywhere a list is filtered so the pattern reads identically across
+ * modules.
  */
 export interface FilterPillOption {
   label: string;
@@ -53,37 +56,25 @@ export function FilterPills({
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <Pressable
+          <Chip
             key={opt.value}
+            variant={active ? "primary" : "outline"}
+            selected={active}
             onPress={() => onChange(opt.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            className={cn(
-              "h-9 flex-row items-center gap-1.5 rounded-full px-4 active:opacity-80",
-              active ? "bg-primary" : "border border-border bg-card",
-            )}
+            className="h-9 flex-row items-center gap-1.5 rounded-full px-4"
           >
-            <Text
-              className={cn(
-                "text-sm font-semibold",
-                active ? "text-primary-foreground" : "text-foreground",
-              )}
-            >
-              {opt.label}
-            </Text>
+            <Chip.Label>{opt.label}</Chip.Label>
             {opt.count != null ? (
-              <Text
+              <Chip.Label
                 className={cn(
-                  "text-xs font-semibold tabular-nums",
-                  active
-                    ? "text-primary-foreground/80"
-                    : "text-muted-foreground",
+                  "text-xs tabular-nums",
+                  active ? "text-primary-foreground/80" : "text-muted-foreground",
                 )}
               >
                 {opt.count}
-              </Text>
+              </Chip.Label>
             ) : null}
-          </Pressable>
+          </Chip>
         );
       })}
     </ScrollView>

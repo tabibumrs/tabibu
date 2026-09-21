@@ -3,6 +3,7 @@ import {
   isValidElement,
   useState,
   useEffect,
+  useRef,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -11,7 +12,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { View, StyleSheet, Platform } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
@@ -26,7 +27,8 @@ import { ScreenFilterSheet } from "@/components/screens/screen-layout/screen-fil
 import { createTabChangeHandler } from "./handle-tab-change";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import type { QueryParams } from "@/lib/api/http-client";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
+import { Glass } from "@/components/ui/glass";
 import {
   CARD_H,
   CARD_GAP,
@@ -47,7 +49,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedOption, setSelectedOption] = useState("");
   const [isSearchExpanded, setSearchExpanded] = useState(false);
-  const [isFilterExpanded, setFilterExpanded] = useState(false);
+  const filterSheetRef = useRef<BottomSheetMethods>(null);
   const [filterValues, setFilterValuesState] = useState<
     Record<string, QueryParams>
   >(() => {
@@ -104,8 +106,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     setSelectedOption,
     isSearchExpanded,
     setSearchExpanded,
-    isFilterExpanded,
-    setFilterExpanded,
+    filterSheetRef,
     filterValues,
     setFilterValues,
   };
@@ -143,21 +144,18 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
         </Animated.View>
 
         {!md && config.tabs?.length ? (
-          <Animated.View className="relative self-center border border-border overflow-hidden flex items-center justify-center rounded-full">
-            <AdaptiveView
-              style={StyleSheet.absoluteFillObject}
-              blurIntensity={80}
-              activate={Platform.OS !== "android"}
-              className="bg-card"
-              glassEffect="regular"
-              opacity={1}
-            />
+          <Glass
+            interactive
+            radius={999}
+            fallbackClassName="bg-card border border-border"
+            className="self-center"
+          >
             <ScreenTabStrip
               tabs={config.tabs}
               activeTab={activeTabName}
               onTabChange={handleTabChange}
             />
-          </Animated.View>
+          </Glass>
         ) : null}
 
         {/* Active tab content */}

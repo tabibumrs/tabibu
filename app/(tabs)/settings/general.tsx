@@ -2,7 +2,11 @@ import { Linking } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as MailComposer from "expo-mail-composer";
-import { SettingsScreen, SettingsSection, SettingsRow } from "@/components/settings";
+import {
+  SettingsScreen,
+  SettingsSection,
+  SettingsRow,
+} from "@/components/settings";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 
 const CONFIG: ScreenLayoutConfig = {
@@ -63,11 +67,7 @@ export default function GeneralScreen() {
           label="Help Center"
           externalHref="https://tabibu.health/help"
         />
-        <SettingsRow
-          icon="wrench"
-          label="Troubleshooting"
-          onPress={() => {}}
-        />
+        <SettingsRow icon="wrench" label="Troubleshooting" onPress={() => {}} />
       </SettingsSection>
 
       <SettingsSection title="Legal">

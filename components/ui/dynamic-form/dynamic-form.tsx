@@ -11,40 +11,30 @@ import { View, Text, Pressable } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { deepClone } from "@/lib/utils";
 import { formatLabel } from "@/lib/forms";
-import {
-  Field,
-  FieldLabel,
-  FieldDescription,
-  FieldError,
-} from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { MaskedInput } from "@/components/ui/masked-input";
-import { InputOTP } from "@/components/ui/input-otp";
+import { OtpInput } from "@/components/ui/otp-input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, type SelectOption } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TagsInput } from "@/components/ui/tags-input";
-import { Accordion, AccordionItem } from "@/components/ui/accordion";
+import { Collapsible } from "@/components/ui/collapsible";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 
 /**
- * DynamicForm — one config-driven form engine (design.md §6). Two ways to
- * get a field list, one rendering pipeline for both:
- *  - `fields`/`values`/`onChange` — for forms whose field list is only known
- *    at runtime (e.g. vitals, discovered from GET /concepts/sets/.../members
- *    — genuinely not derivable from a static TS type).
- *  - `model`/`config`/`onChange` — for forms that map 1:1 to a real backend
- *    request interface. Field types are *inferred* from the model's own
- *    values (`typeof`/`instanceof`), with `config` overriding/refining
- *    per-key where inference isn't enough (e.g. a phone number is a
- *    `string` but should render PhoneInput, not a plain Input).
+ * DynamicForm — one config-driven form engine, two ways to get a field list:
+ * `fields`/`values`/`onChange` for a list only known at runtime (e.g. vitals
+ * from a concepts API), or `model`/`config`/`onChange` for a form mapping
+ * 1:1 to a backend type, where field types are inferred from the model's
+ * own values and `config` overrides per-key where inference isn't enough.
  */
 
 export type FieldType =
@@ -80,28 +70,18 @@ export interface FieldOverride {
   /** Render at half width (two per row on md+). */
   half?: boolean;
   hidden?: boolean;
-  /**
-   * Sort position among sibling fields — lower first. A field that omits
-   * this defaults to its own natural position among its (visible)
-   * siblings, so an explicit order only needs to be set on the fields that
-   * should move — e.g. a small number to pull one near the top, or a
-   * deliberately large one (bigger than the sibling count) to push it to
-   * the very bottom.
-   */
+  /** Sort position among siblings — lower first. A field that omits this
+   * defaults to its own natural position, so only fields that need to move
+   * (a small number toward the top, or one past the sibling count to push
+   * it to the bottom) need to set it. */
   order?: number;
   disabled?: boolean;
   /** select | radio-group | toggle-group | tags (restricts tags to this finite pool instead of free text — see TagsInput's own `options` prop). */
   options?: SelectOption[];
-  /**
-   * select | radio-group | toggle-group only. Once `options` has loaded, if
-   * the field's value is still blank, auto-selects the first option whose
-   * `label` or `value` case-insensitively contains this string — e.g.
-   * `defaultMatch: "outpatient"` picks whichever visit type is named
-   * "Outpatient" without the backend's id being known at render time. Fires
-   * exactly once per field instance (a user who explicitly clears the field
-   * back to blank afterward is never fought). No match (or no `options`
-   * yet) leaves the field blank, same as not setting this at all.
-   */
+  /** select | radio-group | toggle-group only. Once `options` loads, if the
+   * field is still blank, auto-selects the first option whose label/value
+   * case-insensitively contains this string. Fires once per field instance
+   * — a user who deliberately clears it back to blank is never re-fought. */
   defaultMatch?: string;
   /** Shown before the value (text type only). */
   prefix?: string;
@@ -182,11 +162,9 @@ export type DynamicFormProps<T extends object = Record<string, unknown>> =
 // ─── Type inference ──────────────────────────────────────────────────────
 
 /**
- * `undefined`/`null` can't be inferred from — falls back to "text" rather
- * than throwing. Most relevant for optional `Date` fields (e.g. an unset
- * `birthdate`): give those an explicit `type: "date"` override rather than
- * relying on inference, since there's nothing to introspect. Same for an
- * array that starts empty — give it an explicit `"tags"`/`"list"` override.
+ * Falls back to "text" for `undefined`/`null` (nothing to introspect) —
+ * give an optional `Date` field or an array that starts empty an explicit
+ * `type` override instead of relying on inference.
  */
 function inferType(value: unknown): FieldType {
   if (value instanceof Date) return "date";
@@ -214,17 +192,12 @@ export function hasAnyValue(value: unknown): boolean {
 }
 
 /**
- * For a `"list"` field's current items: true if some item has a value (per
- * `hasAnyValue`) in one of its *visible* fields but is missing one of its
- * `itemConfig`-declared `required` fields — i.e. the list itself can stay
- * entirely optional (zero items, or every item left blank), but a row the
- * user actually started filling in can't be left half-done. Only fields
- * without `hidden: true` count toward "touched"/"required", so bookkeeping
- * fields (ids, saved-snapshot fields, a `preferred` flag defaulted to
- * `true` on a pre-seeded row, etc.) never falsely mark an untouched row as
- * started. Screens using a repeatable list (see register.tsx's identifiers/
- * next-of-kin sections) call this before advancing past that step, instead
- * of hand-rolling the same "touched" logic per screen.
+ * True if some list item has a value (per `hasAnyValue`) in a *visible*
+ * field but is missing a `required` visible field — the list itself can
+ * stay entirely optional (zero items, or all blank), but a row the user
+ * started filling in can't be left half-done. `hidden` fields never count
+ * toward "touched"/"required", so bookkeeping fields can't falsely flag an
+ * untouched row.
  */
 export function hasIncompleteListItem<T extends object>(
   items: T[],
@@ -250,10 +223,8 @@ const PARSER_PATTERNS: Record<Exclude<FieldParserType, "other">, RegExp> = {
   // "+254712345678") — a leading "+", a non-zero first digit, 7-15 digits
   // total, loosely following E.164.
   phone: /^\+[1-9]\d{6,14}$/,
-  // Letters (incl. common Latin-1/Latin Extended-A accents), spaces,
-  // apostrophes (straight or curly), periods, and hyphens — covers typical
-  // given/family names (including initials like "J.") without allowing
-  // digits or other special characters.
+  // Letters (incl. common accents), spaces, apostrophes, periods, hyphens —
+  // covers given/family names and initials without digits/other characters.
   name: /^[A-Za-zÀ-ÖØ-öø-ÿ'’.\- ]+$/,
 };
 
@@ -264,14 +235,10 @@ const PARSER_MESSAGES: Record<Exclude<FieldParserType, "other">, string> = {
 };
 
 /**
- * Runs each field's configured `parser` (see `FieldOverride`'s `parser`/
- * `pattern`/`parserMessage`) against its current value in `model`,
- * returning one error message per field that fails. Blank values are never
- * flagged — this validates *format*, not *presence*; pair with a
- * `required` check (or `hasIncompleteListItem` for a list) for that.
- * Screens call this before advancing, same as `hasIncompleteListItem`, and
- * fold the messages into whatever error display they already have (an
- * aggregate banner, or per-field via each config entry's own `errors`).
+ * Runs each field's `parser` against its current value in `model`,
+ * returning one error message per field that fails a non-blank check —
+ * validates *format* only, not *presence* (pair with a `required` check or
+ * `hasIncompleteListItem` for that).
  */
 export function validateFields<T extends object>(
   model: T,
@@ -356,7 +323,7 @@ function renderControl(
         />
       );
     case "otp":
-      return <InputOTP value={strValue} onValueChange={onChange} />;
+      return <OtpInput value={strValue} onChangeText={onChange} />;
     case "number":
       return (
         <View className="flex-row items-center gap-2">
@@ -405,18 +372,23 @@ function renderControl(
       return (
         <Select
           options={field.options ?? []}
-          value={typeof field.value === "string" ? field.value : undefined}
+          value={
+            field.value == null || field.value === ""
+              ? undefined
+              : String(field.value)
+          }
           onValueChange={onChange}
           placeholder={field.placeholder}
           searchable={field.searchable}
           className="h-12 rounded-2xl border-continuous"
+          presentation="overlay"
         />
       );
     case "radio-group":
       return (
         <RadioGroup value={strValue} onValueChange={onChange}>
           {(field.options ?? []).map((o) => (
-            <RadioGroupItem key={o.value} value={o.value} label={o.label} />
+            <RadioGroup.Item key={o.value} value={o.value} label={o.label} />
           ))}
         </RadioGroup>
       );
@@ -449,20 +421,21 @@ function renderControl(
           onChangeText={onChange}
           placeholder={field.placeholder}
           editable={!disabled}
-          leadingIcon={
+          startContent={
             field.prefix ? (
               <Text className="text-sm text-muted-foreground">
                 {field.prefix}
               </Text>
             ) : undefined
           }
-          trailingIcon={
+          endContent={
             field.unit ? (
               <Text className="text-sm text-muted-foreground">
                 {field.unit}
               </Text>
             ) : undefined
           }
+          interactiveContent={false}
         />
       );
   }
@@ -494,7 +467,7 @@ function NestedObjectField({
   if (field.required) {
     return (
       <View className="gap-2">
-        <FieldLabel>{label}</FieldLabel>
+        <Field.Label>{label}</Field.Label>
         {form}
       </View>
     );
@@ -503,7 +476,7 @@ function NestedObjectField({
   if ((field.nestedDisplay ?? "accordion") === "toggle") {
     return (
       <View className="gap-2">
-        <FieldLabel>{label}</FieldLabel>
+        <Field.Label>{label}</Field.Label>
         <ToggleGroup
           value={expanded ? "yes" : "no"}
           onValueChange={(v) => setExpanded(v === "yes")}
@@ -517,18 +490,15 @@ function NestedObjectField({
   }
 
   return (
-    <Accordion type="single" defaultValue={expanded ? field.key : undefined}>
-      <AccordionItem
-        value={field.key}
-        trigger={
-          <Text className="flex-1 text-sm font-medium text-foreground">
-            {label}
-          </Text>
-        }
-      >
-        {form}
-      </AccordionItem>
-    </Accordion>
+    <Collapsible defaultOpen={expanded}>
+      <Collapsible.Trigger>
+        <Text className="flex-1 text-sm font-medium text-foreground">
+          {label}
+        </Text>
+        <Collapsible.Indicator />
+      </Collapsible.Trigger>
+      <Collapsible.Content>{form}</Collapsible.Content>
+    </Collapsible>
   );
 }
 
@@ -564,7 +534,7 @@ function ListField({
 
   return (
     <View className="gap-3">
-      <FieldLabel>{label}</FieldLabel>
+      <Field.Label>{label}</Field.Label>
       {items.map((item, i) => (
         <View
           key={i}
@@ -625,12 +595,10 @@ function FieldRenderer({
   const type = field.type ?? inferType(field.value);
   const label = field.label ?? formatLabel(field.key);
 
-  // Auto-selects a default option once `options` has loaded, for the
-  // single-value option types, if the field is still blank — see
-  // FieldOverride.defaultMatch's own doc comment. Guarded by a ref (not a
-  // dependency-array skip) so it fires at most once per mounted field
-  // instance and never re-fights a user who deliberately clears the field
-  // back to blank afterward.
+  // Guarded by a ref (not a dependency-array skip) so the defaultMatch
+  // auto-select (see FieldOverride.defaultMatch) fires at most once per
+  // mounted instance and never re-fights a user who clears the field back
+  // to blank afterward.
   const appliedDefaultRef = useRef(false);
   useEffect(() => {
     if (appliedDefaultRef.current) return;
@@ -638,9 +606,7 @@ function FieldRenderer({
       !field.defaultMatch ||
       field.value ||
       !field.options?.length ||
-      (type !== "select" &&
-        type !== "radio-group" &&
-        type !== "toggle-group")
+      (type !== "select" && type !== "radio-group" && type !== "toggle-group")
     ) {
       return;
     }
@@ -665,39 +631,48 @@ function FieldRenderer({
     return <ListField field={field} label={label} onChange={onChange} />;
   }
 
-  // Checkbox/boolean fields read better with the control immediately beside
-  // its own label on one row, not stacked label-above-control like every
-  // other input type — the default vertical Field layout left the checkbox
-  // looking disconnected from its label.
+  // Checkbox/boolean controls sit beside their label on one row instead of
+  // stacked like other input types — stacked left them looking disconnected.
   if (type === "checkbox" || type === "boolean") {
+    const isCheckbox = type === "checkbox";
+    const control = renderControl(type, field, onChange);
+    const labelNode = (
+      <Field.Label className={isCheckbox ? "flex-1" : "w-auto max-w-[80%]"}>
+        {label}
+      </Field.Label>
+    );
+
     return (
-      <Field>
+      <Field required={field.required}>
         <View className="flex-row items-center gap-2.5">
-          {renderControl(type, field, onChange)}
-          <FieldLabel className="flex-1">
-            {label}
-            {field.required ? <Text className="text-danger"> *</Text> : null}
-          </FieldLabel>
+          {isCheckbox ? (
+            <>
+              {control}
+              {labelNode}
+            </>
+          ) : (
+            <>
+              {labelNode}
+              {control}
+            </>
+          )}
         </View>
         {field.description ? (
-          <FieldDescription>{field.description}</FieldDescription>
+          <Field.Description>{field.description}</Field.Description>
         ) : null}
-        <FieldError errors={field.errors} />
+        <Field.Error errors={field.errors} />
       </Field>
     );
   }
 
   return (
-    <Field>
-      <FieldLabel>
-        {label}
-        {field.required ? <Text className="text-danger"> *</Text> : null}
-      </FieldLabel>
+    <Field required={field.required}>
+      <Field.Label>{label}</Field.Label>
       {renderControl(type, field, onChange)}
       {field.description ? (
-        <FieldDescription>{field.description}</FieldDescription>
+        <Field.Description>{field.description}</Field.Description>
       ) : null}
-      <FieldError errors={field.errors} />
+      <Field.Error errors={field.errors} />
     </Field>
   );
 }
@@ -712,11 +687,9 @@ function FieldList({
   const { md } = useBreakpoint();
   const sorted = useMemo(() => {
     const visible = fields.filter((f) => !f.hidden);
-    // A field with no explicit `order` defaults to its own natural
-    // position among its (visible) siblings — not a fixed magic number —
-    // so an explicit order set on just one field resolves relative to
-    // everyone else's natural position: a small number pulls it toward the
-    // top, a number past the sibling count pushes it to the bottom.
+    // A field with no explicit `order` defaults to its natural position
+    // among visible siblings, so setting `order` on just one field resolves
+    // relative to everyone else's natural position.
     return visible
       .map((f, i) => ({ f, i }))
       .sort((a, b) => {

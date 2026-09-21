@@ -1,29 +1,33 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, type ReactNode } from "react";
 import { RefreshControl, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Tabs } from "react-native-collapsible-tab-view";
+import { Tabs, useCurrentTabScrollY } from "react-native-collapsible-tab-view";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
 import { useDraftsStore } from "@/store/drafts-store";
 import { PILL_MARGIN } from "@/components/ui/floating-tab-bar";
 import { duration } from "@/components/ui/animate";
+import { reportPullProgress } from "@/components/ui/morphing-activity-indicator/pull-progress";
 
 interface ScreenLayoutScrollViewProps {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   /**
-   * Pull-to-refresh — only meaningful here (not on a nested list inside)
-   * when this ScrollView is genuinely what owns the scroll gesture. A tab
-   * that nests a `scrollEnabled={false}` list (e.g. VitalsTab's summary
-   * card + DataFlashList) must wire refresh here, not on that inner list,
-   * since a disabled-scroll list never receives the pull gesture at all.
+   * Pull-to-refresh — only meaningful when this ScrollView owns the scroll
+   * gesture. A tab nesting a `scrollEnabled={false}` list (e.g. VitalsTab)
+   * must wire refresh here, not on that inner list, which never receives
+   * the pull gesture.
    */
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Label shown in the global morphing indicator while `refreshing` is
+   * true. @default "Refreshing" */
+  refreshLabel?: string;
 }
 
 export function ScreenLayoutScrollView({
@@ -31,6 +35,7 @@ export function ScreenLayoutScrollView({
   contentStyle,
   refreshing,
   onRefresh,
+  refreshLabel,
 }: ScreenLayoutScrollViewProps) {
   const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
@@ -54,12 +59,42 @@ export function ScreenLayoutScrollView({
     paddingBottom: md ? 84 : paddingBottom,
   }));
 
+  // Native RefreshControl renders underneath the collapsible header/floating
+  // tab bar (see store/ui-store.ts's `operations` comment), so its own
+  // spinner is invisible here — keep it wired for the real gesture, but
+  // drive the global morphing-activity-indicator from the same flag instead.
+  const operationId = useId();
+  const showIndicator = useUIStore((s) => s.showRefreshOperation);
+  const hideIndicator = useUIStore((s) => s.hideRefreshOperation);
+  useEffect(() => {
+    if (refreshing) showIndicator(operationId, refreshLabel);
+    else hideIndicator(operationId);
+  }, [refreshing, refreshLabel, operationId, showIndicator, hideIndicator]);
+  useEffect(() => () => hideIndicator(operationId), [operationId, hideIndicator]);
+
+  // Continuous half of the picture alongside refreshing/onRefresh above —
+  // see pull-progress.ts. Reads the same scroll position the library's
+  // header handler already tracks (Tabs.ScrollView owns onScroll itself, so
+  // a second listener isn't an option).
+  const scrollY = useCurrentTabScrollY();
+  const hasRefresh = !!onRefresh;
+  useAnimatedReaction(
+    () => (hasRefresh ? scrollY.value : 0),
+    (y) => reportPullProgress(y),
+  );
+
   return (
     <Tabs.ScrollView
       style={{ paddingLeft: md ? 32 : 16 }}
       refreshControl={
         onRefresh ? (
-          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} />
+          <RefreshControl
+            refreshing={!!refreshing}
+            onRefresh={onRefresh}
+            tintColor="transparent"
+            colors={["transparent"]}
+            style={{ backgroundColor: "transparent" }}
+          />
         ) : undefined
       }
     >

@@ -32,20 +32,15 @@ const HIDDEN_OFFSET = 200;
 const HEADER_HEIGHT = 44;
 const TICK_MS = 1000;
 const MAX_EXPANDED_WIDTH = 320;
-// expandedMenuHeight(items.length, 1) grows with every draft, unbounded —
-// without a cap the pill itself keeps growing right along with it instead
-// of the list scrolling internally. ExpandedPanel's Grid has no
-// scrollEnabled={false}, so it's scrollable by default (FlatList's own
-// default) — capping the *container* height here is what actually turns
-// "more drafts" into "scroll for more" instead of "pill fills the screen."
+// expandedMenuHeight grows unbounded with draft count — capping the
+// container height here is what turns "more drafts" into "scroll for
+// more" instead of the pill filling the screen.
 const MAX_EXPANDED_HEIGHT = 270;
 
-/** The expanded panel's contents — split out so its own effect (the
- * same-day relative-time ticker) mounts and unmounts exactly when
- * FloatingPill swaps to/from this render prop, instead of DraftInboxPill
- * trying to track "is the pill expanded" redundantly (that state already
- * lives inside FloatingPill's own useExpandPill, and a flick-to-collapse
- * gesture wouldn't otherwise be observable up here). */
+/** Split out so its relative-time ticker effect mounts/unmounts exactly
+ * when FloatingPill swaps to/from this render prop — DraftInboxPill has
+ * no other way to observe "is the pill expanded" (that state lives in
+ * FloatingPill's own useExpandPill). */
 function ExpandedPanel({
   items,
   fgColor,
@@ -85,6 +80,7 @@ function ExpandedPanel({
         keyExtractor={(row, i) =>
           row.kind === "header" ? `h-${row.label}-${i}` : row.entry.id
         }
+        contentContainerStyle={{ paddingBottom: 4 }}
         renderItem={({ item }) => (
           <DraftRow
             row={item}
@@ -101,10 +97,8 @@ function ExpandedPanel({
 }
 
 /**
- * The always-mounted, drafts-aware pill — see the Global Draft Inbox plan.
- * Slides fully offscreen (`translateY`) when no drafts exist and back into
- * view the moment one is saved, instead of being conditionally rendered,
- * so it can animate in/out rather than popping.
+ * Always mounted; slides offscreen via `translateY` when no drafts exist
+ * (rather than being conditionally rendered) so it can animate in/out.
  */
 export function DraftInboxPill() {
   const insets = useSafeAreaInsets();
@@ -176,7 +170,7 @@ export function DraftInboxPill() {
           >
             <IconSymbol name="doc.text" size={14} color={fgColor} />
             <Text
-              className={cn("text-xs font-medium", isWeb && "w-[80px]")}
+              className={cn("text-xs font-medium", isWeb && "w-20")}
               style={{ color: fgColor }}
               numberOfLines={1}
             >

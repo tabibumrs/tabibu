@@ -1,34 +1,11 @@
 import React, { useState } from "react";
-import { View, TextInput, Pressable, Text, useColorScheme } from "react-native";
-import { cva, type VariantProps } from "class-variance-authority";
+import { View, Pressable, Text } from "react-native";
 import { cn } from "@/lib/utils";
-import Svg, { Circle, Line, Path } from "react-native-svg";
-
-const passwordVariants = cva(
-  "flex-row items-center rounded-md border py-2 text-foreground",
-  {
-    variants: {
-      variant: {
-        default: "border-input bg-background",
-        ghost: "border-transparent bg-transparent",
-        // Mirrors Input's "card" variant — sitting inside a bg-card surface.
-        card: "rounded-xl border-border bg-card ",
-      },
-      size: {
-        sm: "min-h-9 px-3",
-        md: "min-h-12 px-4",
-        lg: "min-h-14 px-5",
-      },
-    },
-    defaultVariants: { variant: "default", size: "md" },
-  },
-);
+import { Input, type InputProps } from "@/components/ui/input";
+import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 
 export interface PasswordInputProps
-  extends
-    Omit<React.ComponentPropsWithoutRef<typeof TextInput>, "secureTextEntry">,
-    VariantProps<typeof passwordVariants> {
-  className?: string;
+  extends Omit<InputProps, "secureTextEntry" | "endContent"> {
   showStrength?: boolean;
 }
 
@@ -50,10 +27,10 @@ const strengthColors = [
 const strengthLabels = ["Weak", "Fair", "Good", "Strong"];
 
 export const PasswordInput = React.forwardRef<
-  React.ElementRef<typeof TextInput>,
+  React.ElementRef<typeof Input>,
   PasswordInputProps
 >(function PasswordInput(
-  { variant, size, className, showStrength, value, onChangeText, ...props },
+  { showStrength, value, onChangeText, ...props },
   ref,
 ) {
   const [visible, setVisible] = useState(false);
@@ -62,61 +39,29 @@ export const PasswordInput = React.forwardRef<
   const [internalValue, setInternalValue] = useState("");
   const currentValue = value ?? internalValue;
   const strength = getStrength(currentValue);
-  const dark = useColorScheme() === "dark";
-  const caret = dark ? "#fafafa" : "#18181b";
 
   return (
     <View className="gap-2">
-      <View className={cn(passwordVariants({ variant, size }), className)}>
-        <TextInput
-          ref={ref}
-          className="flex-1 text-foreground p-0 text-base"
-          placeholderTextColor={dark ? "#a1a1aa" : "#71717a"}
-          keyboardAppearance={dark ? "dark" : "light"}
-          selectionColor={caret}
-          cursorColor={caret}
-          secureTextEntry={!visible}
-          value={currentValue}
-          onChangeText={(text) => {
-            setInternalValue(text);
-            onChangeText?.(text);
-          }}
-          accessibilityLabel="Password"
-          {...props}
-        />
-        <Pressable
-          onPress={() => setVisible(!visible)}
-          accessible={true}
-          accessibilityRole="button"
-          accessibilityLabel={visible ? "Hide password" : "Show password"}
-          className="ms-2 min-h-8 min-w-8 items-center justify-center"
-        >
-          <Svg
-            width={20}
-            height={20}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#71717a"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      <Input
+        ref={ref}
+        secureTextEntry={!visible}
+        value={currentValue}
+        onChangeText={(text) => {
+          setInternalValue(text);
+          onChangeText?.(text);
+        }}
+        accessibilityLabel="Password"
+        endContent={
+          <Pressable
+            onPress={() => setVisible(!visible)}
+            accessibilityRole="button"
+            accessibilityLabel={visible ? "Hide password" : "Show password"}
           >
-            {visible ? (
-              <>
-                <Path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
-                <Circle cx="12" cy="12" r="3" />
-              </>
-            ) : (
-              <>
-                <Path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
-                <Path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-                <Path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
-                <Line x1="2" y1="2" x2="22" y2="22" />
-              </>
-            )}
-          </Svg>
-        </Pressable>
-      </View>
+            {visible ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
+          </Pressable>
+        }
+        {...props}
+      />
       {showStrength && currentValue.length > 0 && (
         <View className="flex-row items-center gap-2">
           <View className="flex-1 flex-row gap-1">

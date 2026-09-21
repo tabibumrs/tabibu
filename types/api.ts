@@ -1,11 +1,8 @@
-/**
- * Mirrors the backend's generic list-response envelope
- * (`pkg/listquery.Page[T]` in tabibu-server/design.md §21) — every `List*`
- * endpoint returns this shape, never a bare array. `options` is
- * self-describing on purpose (current page/total plus what sort/filter
- * fields this endpoint supports), even before any screen has pagination UI
- * built for it — see design.md's "List response envelope" section.
- */
+/** Mirrors the backend's generic list-response envelope
+ * (`pkg/listquery.Page[T]`, design.md §21) — every `List*` endpoint returns
+ * this shape (see `ListResponse<T>` below), never a bare array; `options`
+ * self-describes sort/filter support even before a screen has pagination
+ * UI for it. */
 export interface ListMeta {
   page: number;
   per_page: number;
@@ -42,11 +39,9 @@ export interface ListOptions {
   includes?: IncludeOption[];
 }
 
-/** Bulk-resolved "?include=" data, present only when requested — keyed by
- * include name, then by record id (e.g. `included.active_visit[patientId]`).
- * Deliberately untyped values (`unknown`) since the shape varies per
- * include name; a caller narrows/casts at the point of use. Never merged
- * into `data` itself. */
+/** Bulk-resolved "?include=" data, keyed by include name then record id
+ * (e.g. `included.active_visit[patientId]`). Values are `unknown` since
+ * shape varies per include; never merged into `data`. */
 export type Included = Record<string, Record<string, unknown>>;
 
 export interface ListResponse<T> {
@@ -55,12 +50,10 @@ export interface ListResponse<T> {
   included?: Included;
 }
 
-/**
- * Mirrors the backend's generic single-record envelope
- * (`pkg/listquery.Data[T]` — the `Get<X>` counterpart to `Page[T]` above).
- * `resource_table` is what per-record ACL actions (e.g. "restrict access")
- * key off — the same value the server's own `CanAccessResource` check uses.
- */
+/** Mirrors the backend's generic single-record envelope (`pkg/listquery.
+ * Data[T]`, the `Get<X>` counterpart to `Page[T]` above). `resource_table`
+ * is what per-record ACL checks key off, matching the server's own
+ * `CanAccessResource`. */
 export interface DataMeta {
   resource_table?: string;
 }

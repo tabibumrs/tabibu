@@ -4,6 +4,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { MODULE_REGISTRY, type ScreenModule } from "@/lib/modules";
+import { cn } from "@/lib/utils";
 import { ICON_SIZE, navColors } from "./constants";
 import { s } from "./styles";
 
@@ -36,11 +37,17 @@ export const RailRow = React.memo(function RailRow({
   return (
     <HapticPressable
       onPress={onPress}
-      accessibilityRole="button"
+      // "link" (navigates to a module), not "button" — this row can contain
+      // a real nested star-toggle button (below), and react-native-web maps
+      // accessibilityRole="button" to a literal <button> element, which
+      // can't legally contain another <button> (invalid nested DOM warning
+      // on web). "link" isn't in RNW's role→element map, so it stays a
+      // plain <div role="link">, which can.
+      accessibilityRole="link"
       accessibilityLabel={entry.label}
       accessibilityState={{ selected: active }}
       style={s.row}
-      className={active ? "bg-accent" : ""}
+      className={cn(active && "bg-accent")}
     >
       <View style={s.iconSlot}>
         <IconSymbol

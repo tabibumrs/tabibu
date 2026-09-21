@@ -2,6 +2,8 @@ import React from "react";
 import { Pressable, Text, ActivityIndicator } from "react-native";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 
 const buttonVariants = cva(
   "flex-row items-center justify-center rounded-md min-h-12 min-w-12 border-continuous",
@@ -50,27 +52,51 @@ export interface ButtonProps
   icon?: React.ReactNode;
   iconAfter?: React.ReactNode;
   loading?: boolean;
+  /**
+   * Opts this press into haptic feedback. Off by default — most Buttons
+   * (Back, Cancel, Edit toggles) aren't consequential enough to earn one.
+   * Set it on the press that actually matters: a sign-in/submit, a
+   * destructive confirm — see haptic-pressable.tsx's own doc for the rule.
+   */
+  haptic?: boolean;
 }
 
-export function Button({ variant, size, className, textClassName, children, icon, iconAfter, loading, disabled, ...props }: ButtonProps) {
+export function Button({ variant, size, className, textClassName, children, icon, iconAfter, loading, disabled, haptic, ...props }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const light = variant === "default" || variant === "destructive";
+
+  // Matches buttonTextVariants' own per-variant foreground exactly, so the
+  // spinner never mismatches the button's text color in dark mode — a
+  // binary light/dark pick (rather than one per variant) left outline/
+  // ghost/secondary's spinner hardcoded near-black even when their own
+  // (theme-aware) text had already inverted to a light color there.
+  const spinnerColor: Record<NonNullable<typeof variant>, string> = {
+    default: useThemeColor("primary-foreground"),
+    secondary: useThemeColor("secondary-foreground"),
+    outline: useThemeColor("foreground"),
+    ghost: useThemeColor("foreground"),
+    destructive: useThemeColor("destructive-foreground"),
+    link: useThemeColor("primary"),
+  };
 
   return (
-    <Pressable
+    <HapticPressable
       className={cn(buttonVariants({ variant, size }), isDisabled && "opacity-50", "active:opacity-80", className)}
       accessibilityRole="button"
       accessible={true}
       disabled={isDisabled}
+      hapticsDisabled={!haptic}
       {...props}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={light ? "#fafafa" : "#18181b"} />
+        <ActivityIndicator
+          size="small"
+          color={spinnerColor[variant ?? "default"]}
+        />
       ) : icon ?? null}
       {children ? (
         <Text className={cn(buttonTextVariants({ variant, size }), textClassName)}>{children}</Text>
       ) : null}
       {!loading && iconAfter ? iconAfter : null}
-    </Pressable>
+    </HapticPressable>
   );
 }

@@ -1,11 +1,7 @@
 import type { VisitStatus } from "./enums";
 
-/**
- * Mirrors the backend's `modules/visits/models.VisitType` struct exactly
- * (`Backend/tabibu-server/modules/visits/models/models.go`) — id/name/
- * description/care_setting/retired, nothing more. Fetched via
- * `GET /visits/types`, cached in `store/reference-store.ts`.
- */
+/** Mirrors `modules/visits/models.VisitType` exactly. Fetched via
+ * GET /visits/types, cached in store/reference-store.ts. */
 export interface VisitType {
   id: number;
   name: string;
@@ -24,15 +20,11 @@ export interface EncounterType {
   retired: boolean;
 }
 
-/** POST /visits body — mirrors `modules/visits/models.CreateVisitRequest`.
- * `visit_type_id: 0` (a plain int, no custom unmarshaler) safely means
- * "use the default" server-side. `payment_type`, like `blood_group` on
- * `RegisterPatientRequest`, must be stripped from the wire payload when
- * blank — its custom enum unmarshaler rejects `""` (see `lib/forms.ts`'s
- * `stripBlank`). `department_id` is collected on the visit step's
- * department select, driving `POST /patients/:id/queue` and
- * `POST /visits/:id/encounters`'s `department_id` too — one choice routes
- * all three. */
+/** POST /visits body — mirrors `models.CreateVisitRequest`. `visit_type_id:
+ * 0` safely means "use default" server-side. `payment_type` must be
+ * stripped when blank like `blood_group` (see `lib/forms.ts`'s
+ * `stripBlank`). `department_id` here is the same choice that drives
+ * `POST /patients/:id/queue` and `POST /visits/:id/encounters`. */
 export interface CreateVisitRequest {
   patient_id: string;
   visit_type_id: number;
@@ -40,12 +32,10 @@ export interface CreateVisitRequest {
   department_id?: number;
 }
 
-/** PUT /visits/:id body — mirrors `updateVisitRequest` (PATCH-style). If
- * `visit_type_id` changes, `care_setting` is re-derived server-side from
- * the newly-resolved visit type. `patient_id` isn't re-assignable, so it's
- * omitted rather than left optional-but-meaningless. `status` is only ever
- * honored as an active→closed transition server-side — see
- * `Repo.UpdateVisit`'s own doc comment (backend). */
+/** PUT /visits/:id body — mirrors `updateVisitRequest` (PATCH-style).
+ * Changing `visit_type_id` re-derives `care_setting` server-side.
+ * `patient_id` is omitted (not re-assignable); `status` is only ever
+ * honored as an active→closed transition (see `Repo.UpdateVisit`, backend). */
 export type UpdateVisitRequest = Partial<Omit<CreateVisitRequest, "patient_id">> & {
   status?: VisitStatus;
 };

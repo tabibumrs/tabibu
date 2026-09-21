@@ -4,18 +4,18 @@ import type { Person } from "@/types/persons";
  * the old seeded "persona" concept (lib/auth/personas.ts, deleted) now that
  * the app only signs in against real, per-hospital backend installs.
  *
- * No `department` field — the rail's default modules are derived directly
- * from `privileges` via CASL (see store/session-store.ts `applyProfile`),
- * not from any department-to-modules preset. See design.md / the auth
- * refactor plan for why: the backend has no department-to-modules concept,
- * only per-module privilege strings.
+ * No `department` field — a signed-in user isn't tied to one department for
+ * nav purposes. Privileges (via CASL, see store/session-store.ts
+ * `applyProfile`) still decide whether this user is ALLOWED to view a
+ * module; a second, independent check — does the hospital's own department
+ * catalog (`useReferenceStore().departments`) have anything matching that
+ * module — decides whether the module has anything to show at all for this
+ * install. See hooks/use-visible-modules.ts, which composes both checks; the
+ * department side is never baked into `Profile` or the CASL rule set itself.
  */
 export type Profile = {
-  /** Stable id for this saved profile — see profileId() in lib/auth/profile.ts. */
   readonly id: string;
-  /** Normalized backend base URL this profile authenticates against. */
   readonly backendUrl: string;
-  /** Human label for the install, e.g. "clinic-a.tabibu.app". */
   readonly installLabel: string;
   readonly person: Person;
   readonly user: User;

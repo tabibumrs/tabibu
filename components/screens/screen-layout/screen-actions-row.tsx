@@ -1,18 +1,10 @@
 import type { ReactNode } from "react";
-import { View, Text, StyleSheet, Platform } from "react-native";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Text, Pressable, Platform } from "react-native";
+import { Glass } from "@/components/ui/glass";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-  PopoverClose,
-} from "@/components/ui/popover";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
+import { Menu } from "@/components/ui/menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { resolveIcon } from "@/components/shared/resolve-icon";
 import { cn } from "@/lib/utils";
@@ -34,18 +26,10 @@ interface FitIconsResult {
 
 /**
  * Capacity math for the icon-only pill — same greedy-fit-by-order shape as
- * DataActions' fitPrimaryActions, but with the opposite default: top-bar
- * actions are icon-only real estate every existing screen already relies on
- * filling, so an action is eligible for an inline slot unless explicitly
- * excluded (`primary: false` forces it straight to the ellipsis regardless
- * of space, same as DataActions treats a non-primary action). `hidden`
- * drops it from rendering entirely, same as DataRowFieldConfig.hidden.
- *
- * `maxVisible` (ScreenLayoutConfig.maxVisibleActions) is a second, width-
- * independent ceiling — without it, the width-fit pass alone will keep
- * consuming row space (at the tab strip's expense, see ScreenHeaderRow's
- * actionsMaxWidth) for every action that happens to fit. It combines with
- * the width capacity rather than replacing it: whichever is tighter wins.
+ * DataActions' fitPrimaryActions, but opposite default: an action is
+ * eligible for an inline slot unless `primary: false` forces it to overflow.
+ * `hidden` drops it entirely. `maxVisible` is a second, width-independent
+ * ceiling combined with the width capacity — whichever is tighter wins.
  */
 function fitIcons(
   actions: ScreenActionConfig[],
@@ -93,20 +77,15 @@ function fitIcons(
  */
 function ActionsPillContainer({ children }: { children: ReactNode }) {
   return (
-    <View
-      className="flex-row items-center rounded-full border border-border overflow-hidden relative"
-      style={{ height: PILL_HEIGHT, gap: ACTION_GAP }}
+    <Glass
+      interactive
+      radius={PILL_HEIGHT / 2}
+      fallbackClassName="bg-card border border-border"
+      className="flex-row gap-0.5"
+      style={{ height: PILL_HEIGHT, alignItems: "center" }}
     >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        activate={Platform.OS !== "android"}
-        className="bg-card"
-        glassEffect="regular"
-        opacity={1}
-      />
       {children}
-    </View>
+    </Glass>
   );
 }
 
@@ -133,32 +112,32 @@ function IconSlot({
     default: useThemeColor("foreground"),
     destructive: useThemeColor("destructive"),
   };
-  // This row just executes onPress (forwarding activeTab, if it has one)
-  // and renders whatever `icon` name it's given — it owns no animation/
-  // async state itself. A caller wanting a spin (or any future verb)
-  // toggles the icon string it passes in (e.g. "spin.arrow.clockwise" while
-  // a promise it kicked off from onPress is in flight) — IconSymbol reacts
-  // to that name change entirely on its own, see its own doc comment.
+  // Owns no animation/async state itself — a caller wanting a spin (or any
+  // verb) toggles the icon string it passes in (e.g.
+  // "spin.arrow.clockwise"); IconSymbol reacts to that name change on its
+  // own, see its own doc comment.
   return (
-    <Tooltip>
-      <TooltipTrigger
-        onPress={disabled ? undefined : () => onPress(activeTab)}
-        disabled={disabled}
-        accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ disabled }}
-        className={cn(
-          "items-center justify-center rounded-full",
-          disabled && "opacity-50",
-        )}
-        style={{ height: ACTION_BTN_SIZE, width: ACTION_BTN_SIZE }}
-      >
-        <IconSymbol
-          name={icon as any}
-          size={size}
-          color={variantColor[variant]}
-        />
-      </TooltipTrigger>
-      <TooltipContent>{accessibilityLabel}</TooltipContent>
+    <Tooltip label={accessibilityLabel}>
+      <Tooltip.Trigger>
+        <Pressable
+          onPress={disabled ? undefined : () => onPress(activeTab)}
+          disabled={disabled}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityState={{ disabled }}
+          className={cn(
+            "items-center justify-center rounded-full",
+            disabled && "opacity-50",
+          )}
+          style={{ height: ACTION_BTN_SIZE, width: ACTION_BTN_SIZE }}
+        >
+          <IconSymbol
+            name={icon as any}
+            size={size}
+            color={variantColor[variant]}
+          />
+        </Pressable>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{accessibilityLabel}</Tooltip.Content>
     </Tooltip>
   );
 }
@@ -192,43 +171,47 @@ function EllipsisButton({
     destructive: useThemeColor("destructive"),
   };
   return (
-    <Popover>
-      <PopoverTrigger
-        className="items-center justify-center rounded-full"
-        style={{ height: ACTION_BTN_SIZE, width: ACTION_BTN_SIZE }}
-        accessibilityLabel="More actions"
-      >
-        <IconSymbol name="ellipsis" size={18} color={variantColor.default} />
-      </PopoverTrigger>
-      <PopoverContent align="end" side="bottom" className="w-56 p-1.5">
+    <Menu native={Platform.OS === "ios"}>
+      <Menu.Trigger>
+        <HapticPressable
+          className="items-center justify-center rounded-full"
+          style={{ height: ACTION_BTN_SIZE, width: ACTION_BTN_SIZE }}
+          accessibilityLabel="More actions"
+        >
+          <IconSymbol name="ellipsis" size={18} color={variantColor.default} />
+        </HapticPressable>
+      </Menu.Trigger>
+      <Menu.Content align="end" width={224}>
         {actions.map((a, i) => (
-          <PopoverClose
+          <Menu.Item
             key={i}
-            onPress={() => a.onPress(activeTab)}
+            onSelect={() => a.onPress(activeTab)}
             disabled={a.disabled}
-            className={cn(
-              "flex-row items-center gap-3 rounded-xl px-3 py-2.5 active:bg-accent/50",
-              a.disabled && "opacity-50",
-            )}
+            variant={a.variant ?? "default"}
+            label={a.label}
+            systemImage={resolveIcon(a, module, i)}
+            icon={
+              <IconSymbol
+                name={resolveIcon(a, module, i) as any}
+                size={17}
+                color={variantColor[a.variant ?? "default"]}
+              />
+            }
+            className="rounded-xl px-3 py-2.5"
           >
-            <IconSymbol
-              name={resolveIcon(a, module, i) as any}
-              size={17}
-              color={variantColor[a.variant ?? "default"]}
-            />
             <Text
               className={cn(
-                "flex-1 text-[15px]",
+                "text-[15px]",
                 ACTION_VARIANT_ROW_CLASS[a.variant ?? "default"],
               )}
               numberOfLines={1}
             >
               {a.label}
             </Text>
-          </PopoverClose>
+          </Menu.Item>
         ))}
-      </PopoverContent>
-    </Popover>
+      </Menu.Content>
+    </Menu>
   );
 }
 
@@ -238,20 +221,18 @@ interface ScreenActionsRowProps {
   md: boolean;
   hasSearch: boolean;
   /**
-   * When true, search gets its own always-visible pill icon (and, on md+, a
-   * reserved width) instead of living inside `actions`/the ellipsis — see
-   * ScreenSearchConfig.takeover's own doc comment. The `searchExpanded`
-   * row-takeover behavior below applies either way, regardless of which
-   * affordance triggered it.
+   * When true, search gets its own always-visible pill icon (with a
+   * reserved width on md+) instead of living inside `actions`/the ellipsis —
+   * see ScreenSearchConfig.takeover. `searchExpanded` takeover behavior
+   * applies either way.
    */
   searchTakeover: boolean;
   searchExpanded: boolean;
   onSearchPress: () => void;
   /**
-   * md+ only — width available for this row, computed by ScreenHeaderRow
-   * from the row's own measured width (tabs get first claim on space, this
-   * gets whatever's left). `undefined` before the first layout pass — falls
-   * back to showing every action unclipped for that one frame.
+   * md+ only — width for this row, computed by ScreenHeaderRow (tabs get
+   * first claim on space). `undefined` before first layout pass — falls
+   * back to showing every action unclipped for that frame.
    */
   maxWidth?: number;
   /** ScreenLayoutConfig.maxVisibleActions, passed straight through — see
@@ -284,10 +265,8 @@ export function ScreenActionsRow({
         </ActionsPillContainer>
       );
     }
-    // Unmeasured (no maxWidth on this branch at all) — every eligible
-    // action fits width-wise, only explicit `primary: false` actions and
-    // anything beyond maxVisible are forced into the ellipsis, same
-    // semantics as the md+ branch below.
+    // Unmeasured (no maxWidth here) — every eligible action fits width-wise;
+    // only `primary: false` or beyond maxVisible overflow, same as md+ below.
     const { fitted, overflow } = fitIcons(actions, undefined, maxVisible);
     if (fitted.length === 0 && overflow.length === 0) return null;
     if (fitted.length === 1 && overflow.length === 0) {
@@ -315,12 +294,9 @@ export function ScreenActionsRow({
     );
   }
 
-  // md+: `maxWidth` comes from ScreenHeaderRow (tabs get first claim on
-  // available space; this is whatever's left). The search-idle button (if
-  // present) is fixed-size and reserved out of that width before computing
-  // how many `actions` buttons fit; the remainder (if any) overflows to the
-  // ellipsis. Not flex:1 — sized to content, capped at maxWidth, so it never
-  // competes with the tab strip for space.
+  // md+: `maxWidth` comes from ScreenHeaderRow (tabs claim space first). The
+  // search-idle button, if present, is reserved out of that width before
+  // fitting `actions`; not flex:1, so this never competes with the tab strip.
   const showSearchIdle = hasSearch && searchTakeover && !searchExpanded;
   const reserved = showSearchIdle ? ACTION_BTN_SIZE + ACTION_GAP : 0;
   const actionsWidth =

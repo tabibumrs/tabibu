@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import Animated, {
   Extrapolation,
@@ -7,7 +7,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { partialRange, MOBILE_MIN_SCALE } from "./constants";
 
@@ -22,13 +22,11 @@ export function ScreenTitleMobile({
   subtitle,
   collapse,
   collapseRange,
-  className,
 }: {
   title: string;
   subtitle?: string;
   collapse: SharedValue<number>;
   collapseRange: [number, number];
-  className?: string;
 }) {
   const titleStyle = useAnimatedStyle(() => ({
     transform: [
@@ -53,7 +51,7 @@ export function ScreenTitleMobile({
   }));
 
   return (
-    <View style={styles.mobileStack} pointerEvents="none" className={className}>
+    <View style={styles.mobileStack} pointerEvents="none">
       <Animated.Text
         className="text-2xl font-bold text-foreground text-center"
         style={titleStyle}
@@ -83,18 +81,12 @@ export function ScreenTitleWide({
   subtitle?: string;
 }) {
   return (
-    <View
-      className="flex-row items-center gap-2 self-start rounded-full border border-border px-4 relative overflow-hidden"
+    <Glass
+      radius={22}
+      fallbackClassName="bg-card border border-border"
+      className="flex-row items-center gap-2 self-start px-4"
       style={{ height: 44 }}
     >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        activate={Platform.OS !== "android"}
-        className="bg-card"
-        glassEffect="regular"
-        opacity={1}
-      />
       <Text
         className="text-base font-semibold text-foreground"
         numberOfLines={1}
@@ -106,7 +98,7 @@ export function ScreenTitleWide({
           · {subtitle}
         </Text>
       ) : null}
-    </View>
+    </Glass>
   );
 }
 
@@ -115,20 +107,14 @@ export function BackButtonPill({ backLabel }: { backLabel?: string }) {
   const foreground = useThemeColor("foreground");
   return (
     <Pressable onPress={() => router.back()} style={styles.backButton}>
-      <View
+      <Glass
+        interactive
+        radius={22}
+        fallbackClassName="bg-card border border-border"
         style={styles.backCircle}
-        className="flex-row items-center justify-center rounded-full border border-border relative overflow-hidden"
       >
-        <AdaptiveView
-          style={StyleSheet.absoluteFillObject}
-          blurIntensity={80}
-          activate={Platform.OS !== "android"}
-          className="bg-card"
-          glassEffect="regular"
-          opacity={1}
-        />
         <IconSymbol name="chevron.left" size={18} color={foreground} />
-      </View>
+      </Glass>
       {backLabel ? (
         <Text style={[styles.backLabel, { color: foreground }]}>
           {backLabel}
@@ -144,6 +130,8 @@ const styles = StyleSheet.create({
   backCircle: {
     width: 44,
     height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   backLabel: { fontSize: 16, fontWeight: "500" },
 });

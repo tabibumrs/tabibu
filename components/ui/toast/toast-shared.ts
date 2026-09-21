@@ -1,10 +1,9 @@
 import type { ToastCardProps, ToastOptions, ToastProgressOptions } from "./types";
 
 let counter = 1;
-/** Native's `toast.custom(jsx, data)` doesn't auto-generate an id the way
- * web's render-prop form does (see toast.web.tsx/.native.tsx) — every
- * toast needs one anyway so `.promise()`/`.progress()` can re-invoke
- * `custom` with the same id to update an existing card. */
+/** Native's `toast.custom(jsx, data)` doesn't auto-generate an id like
+ * web's render-prop form does — every toast needs one so `.promise()`/
+ * `.progress()` can re-invoke `custom` with the same id to update it. */
 export function genToastId(): string {
   return `t-${counter++}`;
 }
@@ -13,12 +12,9 @@ export type CustomToastFn = (props: ToastCardProps) => string | number;
 
 /**
  * Builds the `toast(...)`/`.success()`/.../`.promise()`/`.progress()` API
- * from one platform-specific `custom` primitive — the part of
- * toast.web.tsx/.native.tsx that actually calls sonner's/sonner-native's
- * own `toast.custom(...)`. Kept here so the promise/progress orchestration
- * (which is identical on both platforms — see types.ts's own doc comment
- * on why `.promise()` is self-managed rather than leaning on either
- * library's built-in mechanics) isn't duplicated per platform.
+ * from one platform-specific `custom` primitive, so the promise/progress
+ * orchestration (identical on both platforms — see types.ts) isn't
+ * duplicated per platform.
  */
 export function createToastAPI(
   custom: CustomToastFn,
@@ -31,17 +27,10 @@ export function createToastAPI(
     options?: ToastOptions,
   ) {
     const id = options?.id ?? genToastId();
-    // `duration` here is passed through untouched (the caller's original
-    // intent, or undefined) — NOT forced to Infinity, unlike the earlier
-    // version of this function. Content toasts still need the
-    // *library's own* auto-dismiss timer disabled (it can't be paused
-    // once started — see toast.tsx/.web.tsx's own doc comment on why),
-    // but that's now handled per-platform, right where each `custom()`
-    // talks to the underlying library — this `duration` value survives
-    // untouched into `ToastCardContent`'s own props instead, since it
-    // drives that component's *own* self-managed auto-dismiss timer
-    // (setTimeout-based, cancelled for good the first time the user
-    // actually opens the content) rather than relying on the library's.
+    // `duration` passes through untouched — forcing content toasts'
+    // library timer to Infinity happens per-platform in each `custom()`
+    // instead, since this value is what drives ToastCardContent's own
+    // self-managed auto-dismiss timer.
     return custom({ id, variant, title, ...options });
   }
 
@@ -86,22 +75,12 @@ export function createToastAPI(
           throw err;
         }
       },
-      /** A caller re-invokes this with the same `id` (via
-       * `options.id`) to push new `value`/callback updates onto an
-       * already-visible progress card — a normal same-id `toast.custom`
-       * update on both platforms.
-       *
-       * Defaults `duration: Infinity` (an in-flight operation has no
-       * business auto-dismissing on a timer, paused or not — see
-       * `render`'s own doc comment on why this has to be the toast's
-       * duration from creation, not something toggled later) and
-       * `dismissible: false` (swipe/close-button dismissal is blocked
-       * while the transfer is still in progress — the only way out is the
-       * card's own Cancel button, which calls `onPromiseCancelled` and
-       * `toast.dismiss(id)` explicitly). Both are still caller-overridable
-       * — spread after the defaults. Once the caller transitions this id
-       * to `.success()`/`.error()` (a separate, non-progress-variant
-       * call), normal duration/dismissible behavior applies again. */
+      /** Re-invoke with the same `id` to push updates onto an
+       * already-visible progress card. Defaults `duration: Infinity` (an
+       * in-flight operation shouldn't auto-dismiss) and `dismissible:
+       * false` (only the card's own Cancel button can exit); both are
+       * caller-overridable. Normal behavior resumes once the caller
+       * transitions this id to `.success()`/`.error()`. */
       progress: (title: string, options: ToastProgressOptions) => {
         const id = options.id ?? genToastId();
         custom({

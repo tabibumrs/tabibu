@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   View,
   StyleSheet,
-  Platform,
   type ViewStyle,
   type LayoutChangeEvent,
 } from "react-native";
@@ -12,6 +11,7 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   type SharedValue,
+  type AnimatedStyle,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
@@ -21,6 +21,7 @@ import {
   ACTION_BTN_SIZE,
   ROW_GAP,
   TABS_MIN_WIDTH,
+  TAB_STRIP_H,
 } from "./constants";
 import {
   ScreenTitleMobile,
@@ -41,7 +42,8 @@ import type {
   ScreenLayoutConfig,
   ScreenTabConfig,
 } from "@/types/screen-layout";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
+import { MorphingContainer } from "@/components/ui/morphing-container";
 
 export interface ScreenHeaderRowTabsSlot {
   tabs: ScreenTabConfig[];
@@ -52,15 +54,11 @@ export interface ScreenHeaderRowTabsSlot {
 interface ScreenHeaderRowProps {
   config: ScreenLayoutConfig;
   /**
-   * The raw, un-normalized shared value driving collapse — pass it straight
-   * through from its source (ParallaxScrollView's `progress`, or the tab
-   * view library's own `top`). Never wrap it in useDerivedValue here: a
-   * derived value chained off a library-owned shared value (e.g.
-   * react-native-collapsible-tab-view's `top`) can create a feedback loop
-   * where a style update triggers a layout pass that feeds back into the
-   * source value, jittering the whole header. `collapseRange` describes
-   * this value's own [expanded, collapsed] range so every interpolate call
-   * normalizes it inline instead.
+   * Raw, un-normalized shared value driving collapse — pass straight
+   * through, never wrap in useDerivedValue (chaining off a library-owned
+   * value like react-native-collapsible-tab-view's `top` creates a layout
+   * feedback loop that jitters the header). `collapseRange` normalizes it
+   * inline instead.
    */
   collapse: SharedValue<number>;
   collapseRange: [number, number];
@@ -68,33 +66,23 @@ interface ScreenHeaderRowProps {
   onSearchChange?: (q: string) => void;
   /** Present only for ScreenLayoutTabs; when set and `md`, tabs render centered in the title row. */
   tabsSlot?: ScreenHeaderRowTabsSlot;
-  style?: ViewStyle;
+  style?: AnimatedStyle<ViewStyle>;
   /**
-   * Whether headerExtra/summaryCards should also animate `height` as they
-   * collapse (in addition to opacity, which always animates). Only safe for
-   * a `collapse` value that isn't itself derived from layout — the plain
-   * ScreenLayout's `progress` comes straight from raw scroll offset, so its
-   * own sticky-header container (which independently owns clipping this
-   * content via its own height+overflow:hidden) needs the inner content to
-   * shrink in visual sync. The tabs layout's `top` is owned by
-   * react-native-collapsible-tab-view and reflects header layout — animating
-   * height here too creates a feedback loop (a layout pass changes `top`,
-   * which changes the height style, which changes layout again), jittering
-   * the whole header. That outer container already handles the shrink+clip
-   * on its own, so opacity alone is correct there. @default false
+   * Whether headerExtra/summaryCards also animate `height` while collapsing
+   * (opacity always animates). Only safe when `collapse` isn't itself
+   * derived from layout — true for ScreenLayout's raw scroll `progress`,
+   * but NOT for the tabs layout's `top` (owned by
+   * react-native-collapsible-tab-view), where animating height creates a
+   * layout feedback loop that jitters the header. @default false
    */
   animateHeight?: boolean;
   /**
-   * Counter-translate just the row (title/tabs/actions) by `-collapse.value`
-   * so it stays visually pinned while the rest of the header (gradient,
-   * headerExtra, summaryCards) still slides away normally. Only meaningful
-   * when `collapse` is react-native-collapsible-tab-view's own `top`: that
-   * library applies a real translateY to the entire header block (see
-   * Container.js's `headerTranslateY`/`stylez`) as you scroll, dragging
-   * every child — including the row — up with it. ParallaxScrollView's
-   * sticky header (the plain ScreenLayout's `progress`) never translates its
-   * container at all (it shrinks height with a fixed top edge instead), so
-   * the row already stays put there with no compensation needed. @default false
+   * Counter-translates the row by `-collapse.value` so it stays pinned while
+   * the rest of the header slides away. Only needed when `collapse` is
+   * react-native-collapsible-tab-view's `top`, which translates the entire
+   * header block as you scroll — ScreenLayout's own `progress` never
+   * translates its container (it shrinks height instead), so no
+   * compensation is needed there. @default false
    */
   compensateRowTranslateY?: boolean;
 }
@@ -116,40 +104,30 @@ export function ScreenHeaderRow({
   const [rowWidth, setRowWidth] = useState(0);
   const [titleWidth, setTitleWidth] = useState(0);
   const [actionsWidth, setActionsWidth] = useState(0);
+  // Mobile-only: back button's rendered width (0 when absent), used to pad
+  // the absolutely-centered title away from it. Distinct from `titleWidth`
+  // (the larger flex:1 slot width, still needed for actionsMaxWidth) which
+  // would over-pad the title if used here instead.
+  const [leadingWidth, setLeadingWidth] = useState(0);
 
   // Content-gated, not just config.filters truthy — a screen mid-fetch
-  // (options not loaded yet) shouldn't show a button that opens an empty
-  // sheet. Resolving off the active tab means this is naturally per-tab:
-  // switching to a tab whose entry has no filters hides the button with no
-  // extra logic. order:0 plus ScreenActionsRow's own sort (not array
-  // position here) is what guarantees it renders first.
+  // (options not loaded) shouldn't show a button opening an empty sheet.
+  // Resolved off the active tab so switching tabs hides/shows it automatically.
   const activeFilters = config.filters?.[ctx.activeTab];
-  // The well-known free-text search param, same convention as "sort"/
-  // "order" — its presence in the active tab's own filter catalog means
-  // search works with no config.search declared at all: the button/
-  // takeover render automatically, writing straight into that tab's
-  // filterValues (see handleSearchChange below) so the typed text persists
-  // per tab the same way the rest of a tab's applied filters already do,
-  // with no separate tab-switch handling needed. A screen that explicitly
-  // declares config.search is opting into its own search logic instead —
-  // that always wins over the auto-detected path, even if a "query" filter
-  // also happens to exist. A caller that hides "query" via fieldOverrides
-  // (e.g. a per-patient Visits tab, where the backend's shared filter
-  // catalog includes a free-text "query" field that makes no sense once the
-  // patient is already implied) is opting back out of auto-detection for
-  // that same reason — the override must suppress the button, not just the
-  // sheet's own field.
+  // "query" filter field auto-enables search (writing into filterValues)
+  // with no config.search needed. Explicit config.search always wins over
+  // this auto-detection; hiding "query" via fieldOverrides opts back out
+  // (e.g. a per-patient Visits tab where a generic "query" field makes no
+  // sense).
   const hasQueryFilter = (activeFilters?.options ?? []).some(
     (o) => o.field === "query" && !activeFilters?.fieldOverrides?.query?.hidden,
   );
   const useFilterQueryRouting = config.search == null && hasQueryFilter;
   const hasSearch = config.search != null || hasQueryFilter;
   const showTakeover = hasSearch && ctx.isSearchExpanded;
-  // Dedicated-search screens (config.search.takeover) get their own
-  // always-visible pill icon (see ScreenActionsRow's `searchTakeover` prop).
-  // Everywhere else, search is just another action — folded into the same
-  // list/overflow treatment as the rest, not artificially pinned ahead of
-  // them (see ScreenSearchConfig.takeover's own doc comment for why).
+  // Dedicated-search screens (config.search.takeover) get an always-visible
+  // pill icon; otherwise search is just another action in the normal
+  // list/overflow treatment (see ScreenSearchConfig.takeover for why).
   const dedicatedSearch = hasSearch && !!config.search?.takeover;
   const searchAction: ScreenActionConfig | null =
     hasSearch && !dedicatedSearch
@@ -169,7 +147,7 @@ export function ScreenHeaderRow({
         label: "Filters",
         icon: "line.3.horizontal.decrease",
         order: 0,
-        onPress: () => ctx.setFilterExpanded(true),
+        onPress: () => ctx.filterSheetRef.current?.present(),
       }
     : null;
   const actions = [
@@ -178,18 +156,16 @@ export function ScreenHeaderRow({
     ...(config.actions ?? []),
   ];
 
-  // Fully faded out well before the row finishes collapsing, so headerExtra/
-  // summaryCards are already invisible by the time they'd otherwise scroll
-  // up into (and paint over/under) the now-pinned row — see
-  // compensateRowTranslateY's doc comment for why they keep sliding while
-  // the row doesn't.
+  // Fades out well before the row finishes collapsing, so headerExtra/
+  // summaryCards are invisible before they'd scroll under the now-pinned row.
   const fadeRange = partialRange(collapseRange, 0.35);
+  // Pull the plain number out of `config` before the worklet — closing over
+  // `config` itself would capture the whole object (ReactNodes/callbacks)
+  // for UI-thread serialization, which isn't safe.
+  const headerExtraHeight = config.headerExtraHeight ?? 0;
   const extraCollapsibleStyle = useAnimatedStyle(() => ({
     height: animateHeight
-      ? interpolate(collapse.value, collapseRange, [
-          config.headerExtraHeight ?? 0,
-          0,
-        ])
+      ? interpolate(collapse.value, collapseRange, [headerExtraHeight, 0])
       : undefined,
     opacity: interpolate(
       collapse.value,
@@ -218,13 +194,17 @@ export function ScreenHeaderRow({
     ? ((activeFilterValues?.query as string | undefined) ?? "")
     : ctx.searchQuery;
 
-  // Typing only updates this local draft — nothing is applied/URL-synced
-  // until the user explicitly submits (search/return key), matching
-  // returnKeyType="search" on both takeover inputs. Re-synced from the
-  // committed value on tab switch (or any other external change) so an
-  // abandoned in-progress draft never leaks into a different tab.
+  // Local draft only — nothing applies/URL-syncs until explicit submit.
+  // Re-synced from the committed value on tab switch (or other external
+  // change) so a stale draft never leaks across tabs. Adjusted during
+  // render, not in useEffect, to avoid a one-render-late sync.
   const [searchDraft, setSearchDraft] = useState(searchQueryValue);
-  useEffect(() => setSearchDraft(searchQueryValue), [searchQueryValue]);
+  const [syncedSearchQueryValue, setSyncedSearchQueryValue] =
+    useState(searchQueryValue);
+  if (searchQueryValue !== syncedSearchQueryValue) {
+    setSyncedSearchQueryValue(searchQueryValue);
+    setSearchDraft(searchQueryValue);
+  }
 
   function commitSearch() {
     if (useFilterQueryRouting) {
@@ -243,36 +223,39 @@ export function ScreenHeaderRow({
   ) : null;
 
   const titleOrSearch = md ? (
-    showTakeover ? (
-      <ScreenSearchTakeoverWide
-        placeholder={config.search?.placeholder}
-        query={searchDraft}
-        onChangeText={setSearchDraft}
-        onSubmit={commitSearch}
-        onClose={() => ctx.setSearchExpanded(false)}
-      />
-    ) : (
-      <ScreenTitleWide title={config.title} subtitle={config.subtitle} />
-    )
+    <MorphingContainer
+      value={showTakeover ? "search" : "title"}
+      animation="rotate"
+    >
+      <MorphingContainer.Item value="title">
+        <ScreenTitleWide title={config.title} subtitle={config.subtitle} />
+      </MorphingContainer.Item>
+      <MorphingContainer.Item value="search">
+        <ScreenSearchTakeoverWide
+          placeholder={config.search?.placeholder}
+          searchExpanded={ctx.isSearchExpanded}
+          query={searchDraft}
+          onChangeText={setSearchDraft}
+          onSubmit={commitSearch}
+          onClose={() => ctx.setSearchExpanded(false)}
+        />
+      </MorphingContainer.Item>
+    </MorphingContainer>
   ) : (
     <ScreenTitleMobile
       title={config.title}
       subtitle={config.subtitle}
       collapse={collapse}
       collapseRange={collapseRange}
-      className={!md && !config.showBack ? "pl-11" : ""}
     />
   );
 
   const hasTabsSlot = md && !!tabsSlot && tabsSlot.tabs.length > 0;
 
-  // Actions get whatever's left after the title and a minimum tabs
-  // reservation — tabs should dominate available width on md+, actions
-  // stay compact and only overflow to the ellipsis when genuinely tight.
-  // Uses a fixed reservation (not the actions row's own measured width —
-  // see tabsMaxWidth below) since this is what DECIDES how many action
-  // buttons render in the first place; it can't depend on their own
-  // resulting size without a circular dependency.
+  // Actions get whatever's left after title + a fixed minimum tabs
+  // reservation (not the actions row's own measured width, see tabsMaxWidth
+  // below) — this value DECIDES how many actions render, so it can't depend
+  // on their own resulting size without a circular dependency.
   const actionsMaxWidth =
     rowWidth === 0
       ? undefined // no measurement yet — ScreenActionsRow falls back to "show all"
@@ -283,14 +266,10 @@ export function ScreenHeaderRow({
           )
         : Math.max(ACTION_BTN_SIZE, rowWidth - titleWidth - ROW_GAP);
 
-  // Tab strip's own cap uses the ACTIONS PILL'S ACTUAL rendered width
-  // (measured after it renders, not the reservation above) — this is what
-  // was missing: flex:1 + overflow:hidden clips the tab strip to whatever
-  // box it's given, but ScreenTabStrip's own maxWidth prop still needs to
-  // be genuinely correct for it to size/scroll properly rather than just
-  // getting hard-clipped at an arbitrary boundary. Settles over two
-  // renders: first pass uses the tabs' own default cap (actionsWidth
-  // still 0), second pass corrects once the actions pill has measured.
+  // Uses the actions pill's actual measured width (not the reservation
+  // above) so ScreenTabStrip's maxWidth is correct for scrolling, not just
+  // hard-clipped. Settles over two renders: first pass uses the tabs'
+  // default cap (actionsWidth still 0), second corrects once measured.
   const tabsMaxWidth =
     rowWidth === 0
       ? undefined
@@ -315,22 +294,14 @@ export function ScreenHeaderRow({
           setRowWidth((prev) => (prev === w ? prev : w));
         }}
       >
-        {!md && showTakeover ? (
-          <ScreenSearchTakeoverMobile
-            placeholder={config.search?.placeholder}
-            query={searchDraft}
-            onChangeText={setSearchDraft}
-            onSubmit={commitSearch}
-            onClose={() => ctx.setSearchExpanded(false)}
-          />
-        ) : (
+        {md ? (
           <>
             <View
               style={[styles.rowChild]}
-              className="flex-row items-center justify-between w-[87%] md:w-auto"
+              className="flex-row items-center justify-between"
             >
               <View
-                style={md ? styles.titleAreaWide : styles.titleAreaMobile}
+                style={styles.titleAreaWide}
                 onLayout={(e: LayoutChangeEvent) => {
                   const w = Math.floor(e.nativeEvent.layout.width);
                   setTitleWidth((prev) => (prev === w ? prev : w));
@@ -341,15 +312,17 @@ export function ScreenHeaderRow({
               </View>
 
               {hasTabsSlot ? (
-                <View className="relative border border-border overflow-hidden flex items-center justify-center rounded-full px-1.5">
-                  <AdaptiveView
-                    style={StyleSheet.absoluteFillObject}
-                    blurIntensity={80}
-                    activate={Platform.OS !== "android"}
-                    className="bg-card"
-                    glassEffect="regular"
-                    opacity={1}
-                  />
+                <Glass
+                  interactive
+                  radius={999}
+                  fallbackClassName="bg-card border border-border"
+                  className="px-1.5 py-1"
+                  style={{
+                    height: TAB_STRIP_H,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
                   <ScreenTabStrip
                     wide
                     maxWidth={tabsMaxWidth}
@@ -357,7 +330,7 @@ export function ScreenHeaderRow({
                     activeTab={tabsSlot!.activeTab}
                     onTabChange={tabsSlot!.onTabPress}
                   />
-                </View>
+                </Glass>
               ) : null}
             </View>
 
@@ -375,13 +348,101 @@ export function ScreenHeaderRow({
                 hasSearch={hasSearch}
                 searchTakeover={dedicatedSearch}
                 searchExpanded={ctx.isSearchExpanded}
-                onSearchPress={() => ctx.setSearchExpanded(true)}
+                onSearchPress={() =>
+                  ctx.setSearchExpanded(!ctx.isSearchExpanded)
+                }
                 maxWidth={actionsMaxWidth}
                 maxVisible={config.maxVisibleActions}
                 activeTab={ctx.activeTab}
               />
             </View>
           </>
+        ) : (
+          <MorphingContainer
+            value={showTakeover ? "search" : "normal"}
+            animation={showTakeover ? "slide-in-right" : "slide-in-left"}
+          >
+            <MorphingContainer.Item value="normal">
+              <View
+                className="flex-row items-center justify-between"
+                style={{ width: rowWidth || undefined }}
+              >
+                <View
+                  style={styles.titleAreaMobile}
+                  onLayout={(e: LayoutChangeEvent) => {
+                    const w = Math.floor(e.nativeEvent.layout.width);
+                    setTitleWidth((prev) => (prev === w ? prev : w));
+                  }}
+                >
+                  <View
+                    onLayout={(e: LayoutChangeEvent) => {
+                      const w = Math.floor(e.nativeEvent.layout.width);
+                      setLeadingWidth((prev) => (prev === w ? prev : w));
+                    }}
+                  >
+                    {backButton}
+                  </View>
+                  {/* Invisible but in-flow: reserves the title's height/width
+                      so a screen with no back button/actions doesn't
+                      collapse the row to zero height. */}
+                  <View style={{ opacity: 0 }} pointerEvents="none">
+                    {titleOrSearch}
+                  </View>
+                </View>
+
+                <View
+                  style={{ flexShrink: 0 }}
+                  onLayout={(e: LayoutChangeEvent) => {
+                    const w = Math.floor(e.nativeEvent.layout.width);
+                    setActionsWidth((prev) => (prev === w ? prev : w));
+                  }}
+                >
+                  <ScreenActionsRow
+                    actions={actions}
+                    module={config.module}
+                    md={md}
+                    hasSearch={hasSearch}
+                    searchTakeover={dedicatedSearch}
+                    searchExpanded={ctx.isSearchExpanded}
+                    onSearchPress={() =>
+                      ctx.setSearchExpanded(!ctx.isSearchExpanded)
+                    }
+                    maxWidth={actionsMaxWidth}
+                    maxVisible={config.maxVisibleActions}
+                    activeTab={ctx.activeTab}
+                  />
+                </View>
+
+                {/* Centered on the row's full width, ignoring siblings —
+                    centering inside the flex:1 slot drifts off-true whenever
+                    the back button and actions are uneven. Padded by the
+                    LARGER of the two sides on BOTH sides, not each side its
+                    own width, or it'd still center within a lopsided box. */}
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { paddingHorizontal: Math.max(leadingWidth, actionsWidth) },
+                  ]}
+                >
+                  {titleOrSearch}
+                </View>
+              </View>
+            </MorphingContainer.Item>
+            <MorphingContainer.Item value="search">
+              <ScreenSearchTakeoverMobile
+                width={rowWidth || undefined}
+                placeholder={config.search?.placeholder}
+                searchExpanded={ctx.isSearchExpanded}
+                query={searchDraft}
+                onChangeText={setSearchDraft}
+                onSubmit={commitSearch}
+                onClose={() => ctx.setSearchExpanded(false)}
+                hasFilters={hasFilters}
+                onOpenFilters={filterAction?.onPress}
+              />
+            </MorphingContainer.Item>
+          </MorphingContainer>
         )}
       </Animated.View>
 

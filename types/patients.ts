@@ -1,14 +1,10 @@
 import type { Person } from "@/types/persons";
 import type { Sex, Priority } from "@/types/enums";
-/** POST /patients body — mirrors `modules/patients/models.RegisterRequest`
- * exactly (`Backend/tabibu-server/modules/patients/models/models.go`).
- * `given_name`/`family_name`/`sex` are required by the backend (400s with
- * `*_required` if blank) — enforced in the UI via DynamicForm `config`,
- * not by this type. Always sent fully-populated (empty string/false, not
- * missing keys) since this is a DynamicForm model; `blood_group` in
- * particular must be stripped from the wire payload when blank — the
- * backend's custom enum unmarshaler rejects `""` (only an absent key or
- * `null` leaves it unset), see `lib/forms.ts`'s `stripBlank`. */
+/** POST /patients body — mirrors `modules/patients/models.RegisterRequest`.
+ * given_name/family_name/sex are backend-required (enforced via DynamicForm
+ * `config`, not this type). `blood_group` must be stripped when blank
+ * before sending — its enum unmarshaler rejects `""` (see `lib/forms.ts`'s
+ * `stripBlank`). */
 export interface RegisterPatientRequest {
   given_name: string;
   middle_name: string;
@@ -24,18 +20,11 @@ export interface RegisterPatientRequest {
   email: string;
 }
 
-/** PUT /patients/:id body — mirrors `updatePatientRequest`
- * (`modules/patients/handlers/update_handlers.go`), which carries exactly
- * `RegisterPatientRequest`'s field set, just every field made optional
- * (PATCH-style: an absent key leaves that field untouched server-side) —
- * hence the `Partial<>` alias rather than a hand-duplicated field list
- * that could drift out of sync with it. Only send keys that actually
- * changed (see `lib/forms.ts`'s `diff`), never the whole object. Superset
- * of `PUT /persons/:id` (covers `blood_group`/`allergy_status` plus every
- * person field, including `middle_name`/`birthdate`/`birthdate_estimated`/
- * `alt_phone`, which the narrower persons route can't touch) and carries
- * the correct per-record ACL check, so it's the one edit endpoint this app
- * uses for patient/person demographics. */
+/** PUT /patients/:id body — mirrors `updatePatientRequest`, PATCH-style
+ * (absent key = untouched), hence `Partial<>` of `RegisterPatientRequest`.
+ * Only send changed keys (see `lib/forms.ts`'s `diff`). Superset of
+ * `PUT /persons/:id` with the correct ACL check — the one edit endpoint
+ * this app uses for patient/person demographics. */
 export type UpdatePatientRequest = Partial<RegisterPatientRequest>;
 
 /** POST /patients response (also GET /patients/:id) — mirrors
@@ -94,11 +83,10 @@ export interface PatientIdentifier {
   expiry?: string;
 }
 
-/** POST /patients/:id/queue body — mirrors `createQueueEntryRequest`
- * (`queue_handlers.go`). `service` defaults to `"triage"` server-side when
- * omitted; `priority` defaults to `not_urgent`. `department_id` is set from
- * the visit step's department select — the same choice also drives
- * `POST /visits`'s and `POST /visits/:id/encounters`'s `department_id`. */
+/** POST /patients/:id/queue body — mirrors `createQueueEntryRequest`.
+ * `service` defaults to "triage", `priority` to `not_urgent`.
+ * `department_id` comes from the visit step's department select — the same
+ * choice also drives `POST /visits` and `POST /visits/:id/encounters`. */
 export interface CreateQueueEntryRequest {
   visit_id: number;
   service: string;

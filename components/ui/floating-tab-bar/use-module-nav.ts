@@ -2,19 +2,15 @@ import { useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "expo-router";
 import {
   MODULE_REGISTRY,
-  MODULE_IDS,
   activeModuleFromPathname,
   type ScreenModule,
 } from "@/lib/modules";
-import { MODULE_SUBJECT } from "@/lib/ability";
-import { useAbilityStore } from "@/store/ability-store";
+import { useVisibleModules } from "@/hooks/use-visible-modules";
 import { useUIStore } from "@/store/ui-store";
 import { GROUP_ORDER } from "./constants";
 
-// Module-level, shared across every useModuleNav() instance — not app state,
-// just remembers which nested screen each tab was last showing. Not
-// persisted: an empty map on a fresh app launch is correct (each tab should
-// default to its root), this only matters within a live session.
+// Shared across every useModuleNav() instance, not persisted — an empty map
+// on launch is correct since each tab should default to its root.
 const lastPathByTab: Partial<Record<string, string>> = {};
 
 /**
@@ -25,7 +21,6 @@ const lastPathByTab: Partial<Record<string, string>> = {};
 export function useModuleNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const ability = useAbilityStore((st) => st.ability);
   const starred = useUIStore((st) => st.starred);
   const toggleStar = useUIStore((st) => st.toggleStar);
 
@@ -34,11 +29,9 @@ export function useModuleNav() {
     [pathname],
   );
 
-  // Modules this user is allowed to view (CASL), in registry order.
-  const accessible = useMemo(
-    () => MODULE_IDS.filter((id) => ability.can("view", MODULE_SUBJECT[id])),
-    [ability],
-  );
+  // Modules this user is allowed to view AND whose department (if
+  // department-gated) actually exists on this hospital's backend.
+  const accessible = useVisibleModules();
 
   // Collapsed rail = dashboard + the user's starred modules (settings is pinned
   // separately at the bottom). Expanded rail = the full accessible catalog so
@@ -69,28 +62,13 @@ export function useModuleNav() {
     lastPathByTab[activeTab] = pathname;
   }, [activeTab, pathname]);
 
-  // router.navigate/dismissTo always resolve an href to a FULLY-QUALIFIED
-  // nested path — expo-router's own getNavigateAction derives an explicit
-  // `{screen, params}` for whatever's at the end of that href, and React
-  // Navigation's nested-navigation shorthand then re-navigates that tab's
-  // Stack to exactly that screen. @react-navigation/routers' TabRouter itself
-  // never touches route.state (the nested Stack's own remembered screen) —
-  // confirmed by reading TabRouter.js's NAVIGATE case, it only ever updates
-  // key/path/params — so navigating to a tab's BARE root (e.g. "/patients")
-  // is what resets it: the shorthand explicitly says "land on index",
-  // discarding /patients/[id] even though nothing forced that reset
-  // structurally. Navigating to the tab's *last-visited* path instead makes
-  // the shorthand target the same screen the Stack is already sitting on,
-  // which StackRouter's NAVIGATE case reuses rather than duplicates (its
-  // "already focused" branch, since that route never lost focus — only the
-  // tab did).
-  //
-  // Re-pressing the already-active tab is the other case: no tab switch
-  // happens, so there's no bare-root href to worry about — the ask there is
-  // "pop this tab's own stack to its root," which is dismissTo's POP_TO
-  // action (walks the stack back to an existing route), not plain NAVIGATE
-  // (which only reuses the current route if you're already sitting on it,
-  // otherwise always pushes — the original duplicate-push bug).
+  // Navigating to a tab's bare root (e.g. "/patients") resets its stack to
+  // index, discarding e.g. /patients/[id] — TabRouter never touches nested
+  // stack state, so React Navigation's shorthand does that reset itself.
+  // Navigating to the tab's last-visited path instead keeps it on the same
+  // screen the Stack is already showing. Re-pressing the active tab is
+  // different: no tab switch happens, so we explicitly pop to root via
+  // dismissTo (POP_TO), not plain NAVIGATE (which would push a duplicate).
   const navigate = useCallback(
     (id: ScreenModule) => {
       const rootHref = (id === "dashboard" ? "/" : `/${id}`) as any;

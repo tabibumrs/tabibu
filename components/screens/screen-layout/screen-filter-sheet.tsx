@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import { useEffect, useState } from "react";
+import { View, Text } from "react-native";
 import { router } from "expo-router";
-import {
-  BottomSheet,
-  type BottomSheetMethods,
-} from "@/components/ui/bottom-sheet";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import {
   DynamicForm,
   type FieldConfig,
@@ -12,17 +9,15 @@ import {
   type FormValues,
 } from "@/components/ui/dynamic-form";
 import { Button } from "@/components/ui/button";
-import { IconSymbol } from "@/components/ui/icon-symbol";
 import { enumOptions, stripBlank, toFilterQueryParams } from "@/lib/forms";
 import { useReferenceStore } from "@/store/reference-store";
 import type { FilterOption, SortOption } from "@/types/api";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { useScreenLayout } from "./screen-layout-context";
 
-/** Prepended to every select-type filter field's options — picking it sets
- * the field to "" (empty string), which stripBlank/buildQueryString both
- * already treat as "absent", so it's how a user cancels a single applied
- * filter without needing a separate per-field clear affordance. */
+/** Prepended to every select field's options — picking it sets "" which
+ * stripBlank/buildQueryString treat as absent, letting a user clear a
+ * filter with no separate affordance. */
 const ANY_OPTION = { label: "Any", value: "" };
 
 /** FilterOption.type -> DynamicForm field type. Mirrors the backend's
@@ -58,10 +53,8 @@ function buildFilterFields(
       }
     })();
     const merged = { ...inferred, ...fieldOverrides?.[opt.field] };
-    // Every select-type filter field (whether inferred from an enum or
-    // supplied via fieldOverrides, e.g. department_id/visit_type_id) gets
-    // an "Any" option prepended, so there's always a way to un-pick a
-    // value already applied to this field.
+    // Every select-type field (inferred or from fieldOverrides) gets an
+    // "Any" option prepended, so a value can always be un-picked.
     if (merged.type === "select" && merged.options) {
       return { ...merged, options: [ANY_OPTION, ...merged.options] };
     }
@@ -88,11 +81,10 @@ function inferSortValueType(type: string | undefined): FieldConfig["type"] {
   }
 }
 
-/** "Sort by" field-name select, plus — once a field is picked — a second
- * control matching that field's own type (a date sort field reveals a
- * DatePicker, not just a plain string option), plus a shared Order select.
- * Recomputed on every render since it depends on the current draft value of
- * "sort", not just the static sortFields catalog. */
+/** "Sort by" select, plus (once picked) a value control matching that
+ * field's type, plus a shared Order select. Recomputed every render since
+ * it depends on the current draft "sort" value, not just the static
+ * catalog. */
 function buildSortFields(
   sortFields: SortOption[],
   selectedField: string | undefined,
@@ -132,45 +124,40 @@ interface ScreenFilterSheetProps {
 
 export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
   const ctx = useScreenLayout();
-  const sheetRef = useRef<BottomSheetMethods>(null);
   const enums = useReferenceStore((s) => s.enums);
 
   const activeKey = ctx.activeTab;
+  // ctx.filterSheetRef (context-sourced, not local useRef) confuses the
+  // rule's static analysis into flagging unrelated property access here —
+  // same false positive as action-button.tsx.
+  // eslint-disable-next-line react-hooks/refs
   const activeConfig = config.filters?.[activeKey];
+  // eslint-disable-next-line react-hooks/refs
   const appliedValues = ctx.filterValues[activeKey];
 
   const [values, setValues] = useState<FormValues>(appliedValues ?? {});
 
   useEffect(() => {
     setValues(appliedValues ?? {});
+    // eslint-disable-next-line react-hooks/refs
   }, [activeKey, appliedValues]);
-
-  useEffect(() => {
-    if (ctx.isFilterExpanded) {
-      sheetRef.current?.present();
-    } else {
-      sheetRef.current?.dismiss();
-    }
-  }, [ctx.isFilterExpanded]);
 
   if (!config.filters) return null;
 
-  const fields =
-    activeConfig?.fields ??
-    [
-      ...buildFilterFields(
-        activeConfig?.options ?? [],
-        enums,
-        activeConfig?.fieldOverrides,
-      ),
-      ...buildSortFields(
-        activeConfig?.sortFields ?? [],
-        values.sort as string | undefined,
-      ),
-    ];
+  const fields = activeConfig?.fields ?? [
+    ...buildFilterFields(
+      activeConfig?.options ?? [],
+      enums,
+      activeConfig?.fieldOverrides,
+    ),
+    ...buildSortFields(
+      activeConfig?.sortFields ?? [],
+      values.sort as string | undefined,
+    ),
+  ];
 
   function close() {
-    ctx.setFilterExpanded(false);
+    ctx.filterSheetRef.current?.dismiss();
   }
 
   function apply() {
@@ -180,10 +167,8 @@ export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
     const params = stripBlank(toFilterQueryParams(values));
     ctx.setFilterValues(activeKey, params);
 
-    // Explicitly set every field key this sheet knows about, not just the
-    // ones currently present in `values` — otherwise a value the user just
-    // cleared would leave a stale key in the visible URL from a previous
-    // apply.
+    // Set every field key this sheet knows about, not just ones present in
+    // `values` — else a just-cleared value leaves a stale key in the URL.
     const routerParams: Record<string, string | undefined> = {};
     for (const field of fields) {
       const value = params[field.key];
@@ -194,11 +179,9 @@ export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
     close();
   }
 
-  // Clears only the fields actually rendered in this sheet (obtained from
-  // `fields`, not hand-picked) — a hidden key like "query" (set by the
-  // search takeover) or a hidden preset like a visit-type tab's own
-  // visit_type_id stays untouched, since neither is part of what the user
-  // sees or edited here.
+  // Clears only fields actually rendered here (from `fields`, not
+  // hand-picked) — a hidden key like search's "query" or a tab preset like
+  // visit_type_id stays untouched.
   function reset() {
     const visibleKeys = fields.filter((f) => !f.hidden).map((f) => f.key);
     setValues((s) => {
@@ -210,24 +193,21 @@ export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
 
   return (
     <BottomSheet
-      ref={sheetRef}
-      onDismiss={close}
+      // Forwarding a context-sourced ref straight to a `ref` prop, the
+      // ordinary way to consume one; see the same false positive noted above.
+      // eslint-disable-next-line react-hooks/refs
+      ref={ctx.filterSheetRef}
+      // DynamicForm's own scroll is unreliable against the sheet's
+      // drag-vs-scroll handoff on Android — confining drag to the grabber
+      // handle removes the competition entirely.
+      dragHandleOnly={true}
       header={
-        <View className="flex-row items-center gap-3 border-b border-border px-5 py-4">
-          <Text className="flex-1 text-base font-bold text-foreground">
-            Filters
-          </Text>
-          <Pressable
-            onPress={close}
-            hitSlop={8}
-            className="h-9 w-9 items-center justify-center rounded-full border border-border bg-card"
-          >
-            <IconSymbol name="xmark" size={15} color="#71717a" />
-          </Pressable>
+        <View className="flex-row items-center justify-center w-full px-5 py-2">
+          <Text className="text-base font-bold text-foreground">Filters</Text>
         </View>
       }
       footer={
-        <View className="flex-row items-center justify-between border-t border-border bg-card px-5 py-3">
+        <View className="flex-row items-center justify-between px-5 py-3">
           <Button
             variant="ghost"
             size="sm"
@@ -258,6 +238,7 @@ export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
           </View>
         </View>
       }
+      snapPoints={["80%"]}
     >
       <View style={{ padding: 20, gap: 16 }}>
         <DynamicForm

@@ -1,18 +1,11 @@
-import { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
-import { PlatformPressable } from "@react-navigation/elements";
-import * as Haptics from "expo-haptics";
+import { BottomTabBarButtonProps } from "expo-router/js-tabs";
+import type { Ref } from "react";
+import { Pressable, type View } from "react-native";
 
-export function HapticTab(props: BottomTabBarButtonProps) {
-  return (
-    <PlatformPressable
-      {...props}
-      onPressIn={(ev) => {
-        if (process.env.EXPO_OS === "ios") {
-          // Add a soft haptic feedback when pressing down on the tabs.
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        }
-        props.onPressIn?.(ev);
-      }}
-    />
-  );
+// Currently unused — the app navigates via components/ui/floating-tab-bar
+// instead of the stock tab bar this renders for. No haptic fire here by
+// default: switching tabs is a low-stakes, high-frequency navigation, not a
+// consequential action — see haptic-pressable.tsx's own hapticsDisabled doc.
+export function HapticTab({ ref, ...props }: BottomTabBarButtonProps) {
+  return <Pressable ref={ref as Ref<View>} {...props} />;
 }

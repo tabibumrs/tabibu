@@ -1,15 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  Dimensions,
-  Platform,
-} from "react-native";
+import { View, Text, ActivityIndicator, Dimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
-import { AdaptiveView } from "@/components/ui/adaptive-view";
+import { Glass } from "@/components/ui/glass";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Avatar } from "@/components/ui/avatar";
@@ -24,15 +17,10 @@ import type { ToastAction, ToastCardProps, ToastVariant } from "./types";
 export const CARD_MAX_WIDTH = 370;
 const SQUIRCLE_SIZE = 40;
 const SQUIRCLE_RADIUS = 10;
-// Matches components/ui/linear-tab's own FLICK_VELOCITY — same proven
-// idea reused here: gate on release *velocity*, not live drag distance.
-// sonner-native's own swipe-to-dismiss gesture
-// (node_modules/sonner-native/src/gestures.tsx) reacts to *distance*
-// (a bare 16px translate threshold, no dead zone), which is what makes it
-// misfire on an ordinary tap's incidental jitter. A velocity-gated,
-// onEnd-only gesture (never touching anything in onChange, so it never
-// visually moves the card) doesn't have that problem — a stationary tap
-// has ~0 velocity regardless of how many stray pixels it drifts.
+// Gated on release velocity, not live drag distance — sonner-native's own
+// swipe-to-dismiss gesture reacts to a bare 16px translate with no dead
+// zone, which misfires on an ordinary tap's jitter; velocity stays ~0 for a
+// stationary tap regardless of stray pixels.
 const REVEAL_SWIPE_VELOCITY = 500;
 // Matches sonner-native's own toastDefaultValues.duration
 // (node_modules/sonner-native/src/constants.ts) — used as the fallback
@@ -64,9 +52,8 @@ const VARIANT_ICON: Partial<
 };
 
 /** Combines `actions`, the singular sonner-shaped `action`, and `cancel`
- * into one list — kept in ToastOptions as separate fields purely for
- * zero-diff compatibility with the one existing call site
- * (store/patients-store.ts) using the singular `action` shape. */
+ * into one list — kept separate in ToastOptions only for zero-diff
+ * compatibility with the one existing caller using `action`. */
 function normalizeActions(props: ToastCardProps): ToastAction[] {
   const list: ToastAction[] = [...(props.actions ?? [])];
   if (props.action) list.push(props.action);
@@ -75,34 +62,21 @@ function normalizeActions(props: ToastCardProps): ToastAction[] {
 }
 
 export interface ToastCardContentProps extends ToastCardProps {
-  /** Fired whenever the content expand/collapse state changes — wired by
-   * toast-card.web.tsx/.tsx (native) to re-invoke the underlying library's
-   * own `toast.custom(...)` for this same id with `dismissible` toggled:
-   * off while expanded (so a user actively reading expanded content can't
-   * accidentally swipe/close it away), restored to the caller's own value
-   * once collapsed. See toast-shared.ts's `render` for why this has to be
-   * dynamic (live-togglable) rather than decided once upfront, unlike
-   * `duration`. */
+  /** Fired on expand/collapse — wired by toast-card.web.tsx/.tsx to
+   * re-invoke the library's `toast.custom(...)` with `dismissible` toggled
+   * off while expanded, so a user reading expanded content can't
+   * accidentally swipe it away. */
   onExpandedChange?: (expanded: boolean) => void;
-  /** Dismisses this toast — wired the same way as onExpandedChange, via
-   * the underlying library's own `toast.dismiss(id)`. Fired after any
-   * ActionGrid button press (the actions shown alongside expanded
-   * content, or any 2+-action toast) — once the user has acted on a
-   * notification, it should go away, matching the same convention the
-   * whole-card-pressable/single-inline-action paths already follow
-   * implicitly (the caller's own onClick is free to dismiss itself there;
-   * ActionGrid does it unconditionally instead since it's always a
-   * "final decision" control). */
+  /** Dismisses this toast via the library's `toast.dismiss(id)`. Fired
+   * unconditionally after any ActionGrid button press, since that grid is
+   * always a "final decision" control. */
   onRequestDismiss?: () => void;
 }
 
-/**
- * The platform-independent card body — squircle leading visual, header,
- * right-side action/"Show More" slot, and the expand region. Platform
- * differences (web's hover close button; native's lack of one, since it
- * gets swipe-to-dismiss for free) live in toast-card.web.tsx/.native.tsx,
- * which both wrap this component rather than duplicate it.
- */
+/** The platform-independent card body — leading visual, header,
+ * action/"Show More" slot, and expand region. Platform differences (web's
+ * hover close button; native's swipe-to-dismiss) live in
+ * toast-card.web.tsx/.native.tsx, which wrap this rather than duplicate it. */
 export function ToastCardContent(props: ToastCardContentProps) {
   const {
     variant,
@@ -119,7 +93,7 @@ export function ToastCardContent(props: ToastCardContentProps) {
   } = props;
   const [expanded, setExpanded] = useState(false);
   const [createdAt] = useState(() => new Date());
-  const { isAndroid, isNative } = usePlatform();
+  const { isNative } = usePlatform();
 
   const fgColor = useThemeColor("foreground");
   const mutedColor = useThemeColor("muted-foreground");
@@ -144,26 +118,20 @@ export function ToastCardContent(props: ToastCardContentProps) {
     if (!expanded) toggleExpanded();
   }
 
-  // Native only, and only when there's actually content to reveal — swipe
-  // *down* opens (never closes, so this never competes with the Toaster's
-  // own swipe-*up*-to-dismiss direction — see toaster.tsx). Collapsing
-  // stays exclusively a "Show Less" tap; this is purely an additional way
-  // in, not a replacement for the button.
+  // Native only, when there's content to reveal. Swipe down opens only
+  // (never closes, so it never competes with the Toaster's swipe-up-to-
+  // dismiss); collapsing stays a "Show Less" tap only.
   const revealGesture = Gesture.Pan().onEnd((event) => {
     if (event.velocityY > REVEAL_SWIPE_VELOCITY) {
       scheduleOnRN(openFromSwipe);
     }
   });
 
-  // Content toasts drive their own auto-dismiss instead of the
-  // library's — the library's own duration is forced to Infinity for
-  // these (see toast.tsx/.web.tsx), since its timer can't be paused once
-  // it starts. This timer can: it's armed once on mount, cancelled for
-  // good the *first* time the user actually expands the content (tracked
-  // via a ref so re-collapsing afterward doesn't re-arm it — once you've
-  // shown intent to read it, it shouldn't vanish on you), and otherwise
-  // fires `onRequestDismiss` after `duration` (or a sensible default if
-  // the caller didn't specify one).
+  // Content toasts drive their own auto-dismiss (the library's is forced
+  // to Infinity — see toast.tsx/.web.tsx — since its timer can't be
+  // paused once started). Armed once on mount, cancelled for good the
+  // first time the user expands (via ref, so re-collapsing doesn't re-arm
+  // it), otherwise fires `onRequestDismiss` after `duration`.
   const hasOpenedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -239,12 +207,9 @@ export function ToastCardContent(props: ToastCardContentProps) {
         {hasContent ? (
           <View className="flex-row items-center" style={{ gap: 6 }}>
             <ShowMoreToggle expanded={expanded} onToggle={toggleExpanded} />
-            {/* Content toasts default to non-dismissible on native (see
-             * toast.tsx's own doc comment — swipe can't safely coexist
-             * with the reveal gesture there) and web's own close button is
-             * hover-only, easy to miss on a toast meant to stay put — an
-             * always-visible dismiss button is the one dependable way out
-             * on both platforms, independent of variant/showButton rules. */}
+            {/* Content toasts default non-dismissible on native and web's
+             * close button is hover-only — an always-visible dismiss
+             * button is the one dependable way out on both platforms. */}
             <DismissButton onPress={onRequestDismiss} />
           </View>
         ) : singleAction && !wholeCardPressable ? (
@@ -269,18 +234,13 @@ export function ToastCardContent(props: ToastCardContentProps) {
         enabled={isNative && hasContent}
         gesture={revealGesture}
       >
-        <View
-          className="overflow-hidden rounded-3xl border border-border border-continuous w-full"
+        <Glass
+          interactive
+          radius={24}
+          fallbackClassName="bg-card border border-border"
+          className="w-full"
           style={{ borderCurve: "continuous" }}
         >
-          <AdaptiveView
-            style={StyleSheet.absoluteFillObject}
-            blurIntensity={80}
-            activate={!isAndroid}
-            className="bg-card"
-            glassEffect="regular"
-            opacity={1}
-          />
           {wholeCardPressable ? (
             <HapticPressable
               onPress={singleAction!.onClick}
@@ -292,7 +252,7 @@ export function ToastCardContent(props: ToastCardContentProps) {
           ) : (
             cardInner
           )}
-        </View>
+        </Glass>
       </CardSwipeWrapper>
       {showBottomSegment ? (
         <Animated.View
@@ -307,9 +267,8 @@ export function ToastCardContent(props: ToastCardContentProps) {
   );
 }
 
-/** Only mounts a GestureDetector when actually needed (native + content
- * present) — no reason to pull react-native-gesture-handler into the tree
- * for every toast on web or for a toast with nothing to reveal. */
+/** Only mounts a GestureDetector when needed (native + content present) —
+ * no reason to pull gesture-handler into the tree otherwise. */
 function CardSwipeWrapper({
   enabled,
   gesture,
@@ -486,22 +445,16 @@ function ActionGrid({
   onRequestDismiss?: () => void;
 }) {
   const fgColor = useThemeColor("secondary-foreground");
-  const { isAndroid } = usePlatform();
   const stacked = actions.length > 2;
 
   return (
-    <View
-      className="overflow-hidden rounded-2xl border border-border border-continuous"
+    <Glass
+      interactive
+      radius={16}
+      fallbackClassName="bg-card border border-border"
+      className="rounded-2xl"
       style={{ borderCurve: "continuous" }}
     >
-      <AdaptiveView
-        style={StyleSheet.absoluteFillObject}
-        blurIntensity={80}
-        activate={!isAndroid}
-        className="bg-card"
-        glassEffect="regular"
-        opacity={1}
-      />
       <View className={cn("gap-2 p-2", stacked ? "flex-col" : "flex-row")}>
         {actions.map((action, i) => (
           <HapticPressable
@@ -527,16 +480,13 @@ function ActionGrid({
           </HapticPressable>
         ))}
       </View>
-    </View>
+    </Glass>
   );
 }
 
-/**
- * The ring only ever holds the pause/resume toggle at its center — a
- * second button crammed in alongside it made the (now 40px) ring look
- * cramped. The cancel button that appears once paused is a *sibling* of
- * the ring instead, animating in beside it rather than inside it.
- */
+/** The ring holds only the pause/resume toggle; the cancel button that
+ * appears once paused is a sibling animating in beside it, not crammed
+ * inside. */
 function ProgressVisual({
   progress,
 }: {

@@ -161,7 +161,7 @@ function DevicePanel({
           colors={headerColors}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[StyleSheet.absoluteFillObject, styles.headerContent]}
+          style={[StyleSheet.absoluteFill, styles.headerContent]}
         />
         <View
           className={cn(
@@ -198,7 +198,7 @@ function SystemDevicePanel({ accent }: { accent: Accent }) {
           colors={headerColors}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[StyleSheet.absoluteFillObject, styles.headerContent]}
+          style={[StyleSheet.absoluteFill, styles.headerContent]}
         />
         <View
           className={cn(
