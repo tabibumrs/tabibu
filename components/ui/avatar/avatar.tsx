@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Avatar as PanelAvatar, AvatarSizeName } from "./panelui-avatar";
 
 export interface AvatarProps {
@@ -31,13 +32,24 @@ export function Avatar({
   const a = given?.trim()?.[0] ?? "";
   const b = family?.trim()?.[0] ?? "";
   const fallback = (a + b).toUpperCase() || "?";
+  // A new `{ uri }` object every render — even with `photoUrl` unchanged —
+  // reads to expo-image as a new source on native, canceling and
+  // restarting the fetch; a caller re-rendering faster than the image can
+  // finish loading (e.g. a toast pushing frequent progress updates) then
+  // never gets a load window long enough to complete. Memoized so the
+  // object reference only changes when `photoUrl` itself does.
+  const source = useMemo(
+    () => (photoUrl ? { uri: photoUrl } : undefined),
+    [photoUrl],
+  );
 
   return (
     <PanelAvatar
-      source={photoUrl ? { uri: photoUrl } : undefined}
+      source={source}
       fallback={fallback}
       className={className}
       size={size}
+      dimensions={dimensions}
       style={{
         width: dimensions,
         height: dimensions,

@@ -57,7 +57,7 @@ export function Progress({
     <ProgressPrimitive.Root value={clampedValue} asChild>
       <View
         className={cn(
-          "h-2 w-full overflow-hidden rounded-full bg-secondary",
+          "h-2 w-full overflow-hidden rounded-full bg-accent",
           className,
         )}
         accessibilityRole="progressbar"
@@ -66,7 +66,7 @@ export function Progress({
       >
         <ProgressPrimitive.Indicator asChild>
           <View
-            className={cn("h-full rounded-full bg-primary", indicatorClassName)}
+            className={cn("h-full rounded-full bg-accent", indicatorClassName)}
             style={{ width: `${clampedValue}%` }}
           />
         </ProgressPrimitive.Indicator>
@@ -96,7 +96,7 @@ function CircularProgress({
   // ring theme-aware the same way every other themed SVG/icon in this
   // codebase resolves color (see alert.tsx, data/actions.tsx). `className`
   // itself still applies to the outer container View below.
-  const trackColor = useThemeColor("secondary");
+  const trackColor = useThemeColor("accent");
   const indicatorColor = useThemeColor("primary");
 
   const radius = (size - strokeWidth) / 2;

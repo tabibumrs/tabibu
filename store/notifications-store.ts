@@ -14,6 +14,7 @@ import {
 } from "@/lib/api/websocket-client";
 import { useSessionStore } from "@/store/session-store";
 import { SDKError } from "@/lib/api/http-client";
+import { toast } from "@/components/ui/toast";
 import type {
   Envelope,
   NotificationPayload,
@@ -37,6 +38,40 @@ function errorMessage(err: unknown): string {
 // --- Realtime connection ---------------------------------------------------
 
 const MAX_STORED_NOTIFICATIONS = 50;
+
+/**
+ * Survives Fast Refresh — `create()`'s factory below re-runs on every dev
+ * reload of this module (or anything upstream of it, e.g. session-store),
+ * which would otherwise construct a brand-new `RealtimeClient` each time.
+ * The old one's live socket is never told to close (nothing still
+ * references it once the module is swapped), so it leaks: a fresh
+ * connection opens, the previous one is just abandoned, open, on the
+ * server. Stashing the client on `globalThis` — the one thing a module
+ * swap doesn't replace — lets a reload reuse the same client/socket
+ * instead. `handlers` exists because the client's `onMessage`/
+ * `onStatusChange` still need to reach *this* run's `set`/`get` (a fresh
+ * store object every reload), not a discarded one — the client is
+ * constructed once ever, calling through this mutable indirection, which
+ * every factory run rebinds to itself.
+ *
+ * `disconnectTimer`/`connectedUrl` back the debounce in `connect`/
+ * `disconnect` below (also for surviving Fast Refresh — a factory-local
+ * `let` would leave the old store instance's pending timer and the new
+ * instance's `connect()` call unable to see each other at all).
+ */
+declare global {
+  var __tabibuRealtimeNotifications:
+    | {
+        client: RealtimeClient;
+        handlers: {
+          onMessage: (data: unknown) => void;
+          onStatusChange: (status: ConnectionStatus) => void;
+        };
+        disconnectTimer: ReturnType<typeof setTimeout> | null;
+        connectedUrl: string | null;
+      }
+    | undefined;
+}
 
 /** Builds the WS URL fresh on every (re)connect — never snapshot this; the
  * active profile/token can change between attempts (design.md §7's "read
@@ -92,8 +127,6 @@ interface NotificationsState {
   prefs: NotificationPrefs;
   hasHydrated: boolean;
   setNotificationPref: (key: keyof NotificationPrefs, value: boolean) => void;
-
-  // Realtime connection
   status: ConnectionStatus;
   notifications: NotificationPayload[];
   connect: () => void;
@@ -150,16 +183,76 @@ export const useNotificationsStore = create<NotificationsState>()((
     }
   }
 
-  const client = new RealtimeClient({
-    buildUrl: buildRealtimeUrl,
-    onMessage: handleMessage,
-    // Nothing else surfaces `status`, and the reconnect lifecycle is
-    // otherwise silent — recorded here so connection issues are debuggable
-    // without instrumenting call sites individually.
-    onStatusChange: (status) => {
-      set({ status });
-    },
-  });
+  // Surfaced once the very first connect succeeds — before that, "connecting"
+  // is just app boot, not a reconnect, and shouldn't announce itself. Seeded
+  // from the (possibly reused, see below) client's real status, not always
+  // `false` — a client surviving a reload from an already-connected state
+  // shouldn't need a second connect before its first drop gets a toast.
+  let hasConnectedOnce =
+    globalThis.__tabibuRealtimeNotifications?.client.getStatus() ===
+    "connected";
+  // Bridges RealtimeClient's status callbacks into one `toast.promise` per
+  // reconnect saga (however many backoff attempts it actually takes), not
+  // one per attempt — RealtimeClient retries forever with capped backoff
+  // and has no terminal failure state, so a toast per failed attempt while
+  // genuinely offline would fire every few seconds indefinitely. `reject`
+  // only fires from a manual `disconnect()` mid-saga (see below); a normal
+  // failed attempt just keeps the same toast pending through the next one.
+  let reconnectResolve: (() => void) | null = null;
+  let reconnectReject: (() => void) | null = null;
+
+  const handlers = globalThis.__tabibuRealtimeNotifications?.handlers ?? {
+    onMessage: (_data: unknown) => {},
+    onStatusChange: (_status: ConnectionStatus) => {},
+  };
+  // Rebind to *this* run's closures on every factory run (including a Fast
+  // Refresh reuse) — the client below calls through `handlers`, never these
+  // directly, so a reused client always reaches the current `set`/`get`.
+  handlers.onMessage = handleMessage;
+  handlers.onStatusChange = (status) => {
+    set({ status });
+
+    if (status === "connected") {
+      hasConnectedOnce = true;
+      reconnectResolve?.();
+      reconnectResolve = null;
+      reconnectReject = null;
+      return;
+    }
+
+    if (status === "connecting" && hasConnectedOnce && !reconnectResolve) {
+      const reconnected = new Promise<void>((resolve, reject) => {
+        reconnectResolve = resolve;
+        reconnectReject = reject;
+      });
+      toast
+        .promise(reconnected, {
+          loading: "Reconnecting with server…",
+          success: "Reconnected",
+          error: "Couldn't reconnect",
+        })
+        .catch(() => {});
+    }
+  };
+
+  const client =
+    globalThis.__tabibuRealtimeNotifications?.client ??
+    new RealtimeClient({
+      buildUrl: buildRealtimeUrl,
+      onMessage: (data) => handlers.onMessage(data),
+      // Nothing else surfaces `status`, and the reconnect lifecycle is
+      // otherwise silent — recorded here so connection issues are debuggable
+      // without instrumenting call sites individually.
+      onStatusChange: (status) => handlers.onStatusChange(status),
+    });
+  globalThis.__tabibuRealtimeNotifications = {
+    client,
+    handlers,
+    disconnectTimer:
+      globalThis.__tabibuRealtimeNotifications?.disconnectTimer ?? null,
+    connectedUrl:
+      globalThis.__tabibuRealtimeNotifications?.connectedUrl ?? null,
+  };
 
   return {
     prefs: DEFAULT_PREFS,
@@ -169,10 +262,48 @@ export const useNotificationsStore = create<NotificationsState>()((
       set({ prefs: next });
       save(next);
     },
-    status: "disconnected",
+    status: client.getStatus(),
     notifications: [],
-    connect: () => client.connect(),
-    disconnect: () => client.disconnect(),
+    // `disconnect()` doesn't close the socket immediately — it debounces by
+    // one tick, because `_layout.tsx`'s connect/disconnect effect lives on
+    // RootLayout, and Fast Refresh of a widely-imported non-component module
+    // (this store, session-store, anything upstream) has no refresh
+    // boundary of its own, so Metro propagates the reload up to RootLayout —
+    // a full unmount+remount that runs this same effect's cleanup and setup
+    // back to back for a connection nothing about auth/profile changed.
+    // `connect()` cancels that pending disconnect when it arrives for the
+    // *same* url (same profile/token) — a remount echo, not a real
+    // reconnect request — and leaves the existing socket untouched. A
+    // *different* url (a genuine profile switch) lets the disconnect
+    // through immediately instead of waiting out the debounce, then
+    // reconnects, so the old profile's socket never lingers.
+    connect: () => {
+      const stash = globalThis.__tabibuRealtimeNotifications!;
+      const url = buildRealtimeUrl();
+      if (stash.disconnectTimer) {
+        clearTimeout(stash.disconnectTimer);
+        stash.disconnectTimer = null;
+        if (stash.connectedUrl === url) return;
+        client.disconnect();
+        reconnectReject?.();
+        reconnectResolve = null;
+        reconnectReject = null;
+      }
+      stash.connectedUrl = url;
+      client.connect();
+    },
+    disconnect: () => {
+      const stash = globalThis.__tabibuRealtimeNotifications!;
+      if (stash.disconnectTimer) clearTimeout(stash.disconnectTimer);
+      stash.disconnectTimer = setTimeout(() => {
+        stash.disconnectTimer = null;
+        stash.connectedUrl = null;
+        client.disconnect();
+        reconnectReject?.();
+        reconnectResolve = null;
+        reconnectReject = null;
+      }, 0);
+    },
     checkConnection: () => client.checkConnection(),
   };
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { toast } from "@/components/ui/toast";
@@ -101,8 +101,13 @@ export function useToastExampleActions(): ActionButtonItem[] {
     },
     {
       ...iconFields("shippingbox.fill"),
-      label: "Toast: Progress (upload)",
+      label: "Toast: Progress (image)",
       onPress: () => runFakeUploadExample(),
+    },
+    {
+      ...iconFields("shippingbox.fill"),
+      label: "Toast: Progress (icon)",
+      onPress: () => runFakeUploadExample(true),
     },
   ];
 }
@@ -137,13 +142,19 @@ function LazyOrderDetails({ isOpen }: { isOpen: boolean }) {
   );
 }
 
+const UPLOAD_PREVIEW_IMAGE = {
+  url: "https://picsum.photos/id/237/200/200.jpg",
+};
+
 /** Drives a `toast.progress(...)` card through a fake upload, wiring
  * pause/resume/cancel to actually stop/resume the fake interval — showing
  * the intended real-world usage (an upload's own progress events feeding
  * `value`, `.progress()`'s pause/cancel callbacks controlling the real
- * upload) rather than a purely cosmetic demo. */
-function runFakeUploadExample() {
-  const id = "upload-example";
+ * upload, and `image` previewing the file itself) rather than a purely
+ * cosmetic demo. `useIcon` swaps the leading visual for the variant's
+ * default icon instead, demoing the no-`image`-supplied fallback. */
+function runFakeUploadExample(useIcon = false) {
+  const id = useIcon ? "upload-example-icon" : "upload-example";
   let value = 0;
   let paused = false;
   const interval = setInterval(() => {
@@ -152,6 +163,7 @@ function runFakeUploadExample() {
     toast.progress("Uploading video.mp4", {
       id,
       value,
+      ...(useIcon ? {} : { image: UPLOAD_PREVIEW_IMAGE }),
       onPromisePaused: () => {
         paused = true;
       },

@@ -35,7 +35,13 @@ export default function SettingsScreenHome() {
   const CONFIG: ScreenLayoutConfig = {
     module: "settings",
     title: "Settings",
-    headerExtra: <SettingsProfileHeader given={given} family={family} />,
+    headerExtra: (
+      <SettingsProfileHeader
+        given={given}
+        family={family}
+        photoUrl={profile?.person.photo_url}
+      />
+    ),
     headerExtraHeight: 110,
   };
 

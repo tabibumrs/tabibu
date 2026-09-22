@@ -13,6 +13,7 @@ import { tv, type VariantProps } from "tailwind-variants";
 import { Text, textChildren } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 import {
+  AVATAR_SIZE_POINTS,
   avatarGroupCount,
   avatarGroupOverlap,
   type AvatarSizeName,
@@ -22,10 +23,7 @@ import { avatarSourceIdentity } from "./avatar-source";
 const avatarVariants = tv({
   slots: {
     root: "items-center justify-center overflow-hidden rounded-full border border-border bg-muted",
-    // Rounded itself, not just clipped by the parent's circle — otherwise
-    // the image's square corners peek past the ring at each diagonal, a
-    // border-width inside the outer radius.
-    image: "absolute inset-0 h-full w-full rounded-full",
+    image: "absolute rounded-full",
     fallback: "font-medium text-muted-foreground",
   },
   variants: {
@@ -49,6 +47,13 @@ export interface AvatarProps
   /** Fallback text, e.g. initials ("KA"). */
   fallback?: string;
   imageProps?: Omit<ImageProps, "source">;
+  /** Explicit pixel diameter for the inner image, overriding
+   * AVATAR_SIZE_POINTS[size] — needed since the image is sized by this
+   * value directly, not by measuring its container (see the `image` slot's
+   * own comment). Only required when a caller also overrides the root's
+   * size via `style` (e.g. avatar.tsx's `dimensions` prop) to something
+   * other than AVATAR_SIZE_POINTS[size]. */
+  dimensions?: number;
   /**
    * Tabibu addition: extra classes for the inner image slot. `className`
    * alone only reaches the outer clipping container, so a non-circular
@@ -67,6 +72,7 @@ const AvatarRoot = forwardRef<View, AvatarProps>(
       fallback,
       imageProps,
       imageClassName,
+      dimensions,
       children,
       ...props
     },
@@ -76,12 +82,14 @@ const AvatarRoot = forwardRef<View, AvatarProps>(
     const { root, image, fallback: fallbackSlot } = avatarVariants({ size });
     const sourceIdentity = avatarSourceIdentity(source);
     const showImage = !!source && failedSource !== sourceIdentity;
-
+    const pixelSize = dimensions ?? AVATAR_SIZE_POINTS[size ?? "md"];
+    const { style: imagePropsStyle, ...restImageProps } = imageProps ?? {};
     const face = showImage ? (
       <Image
         className={image({ className: imageClassName })}
-        {...imageProps}
+        {...restImageProps}
         source={source}
+        style={[{ width: pixelSize, height: pixelSize }, imagePropsStyle]}
         onError={(event) => {
           setFailedSource(sourceIdentity);
           imageProps?.onError?.(event);

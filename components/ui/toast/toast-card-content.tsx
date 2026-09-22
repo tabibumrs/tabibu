@@ -49,6 +49,15 @@ const VARIANT_ICON: Partial<
     softToken: "warning-soft",
   },
   info: { name: "info.circle.fill", token: "info", softToken: "info-soft" },
+  // The leading slot's default for a progress toast with no `image`/`icon`
+  // of its own — an upload is the one thing this variant actually exists
+  // for today (see toast.progress's doc comment), so it's the more useful
+  // default than leaving the slot empty the way `progress` used to.
+  progress: {
+    name: "arrow.up.circle.fill",
+    token: "neutral",
+    softToken: "neutral-soft",
+  },
 };
 
 /** Combines `actions`, the singular sonner-shaped `action`, and `cancel`
@@ -172,7 +181,6 @@ export function ToastCardContent(props: ToastCardContentProps) {
           image={image}
           icon={icon}
           showIcon={showIcon}
-          progress={progress}
         />
         <View className="flex-1 gap-0.5">
           <View className="flex-row items-start justify-between gap-2">
@@ -204,7 +212,9 @@ export function ToastCardContent(props: ToastCardContentProps) {
             </Text>
           ) : null}
         </View>
-        {hasContent ? (
+        {variant === "progress" && progress ? (
+          <ProgressVisual progress={progress} />
+        ) : hasContent ? (
           <View className="flex-row items-center" style={{ gap: 6 }}>
             <ShowMoreToggle expanded={expanded} onToggle={toggleExpanded} />
             {/* Content toasts default non-dismissible on native and web's
@@ -287,15 +297,12 @@ function LeadingVisual({
   image,
   icon,
   showIcon,
-  progress,
-}: Pick<
-  ToastCardProps,
-  "variant" | "image" | "icon" | "showIcon" | "progress"
->) {
-  if (variant === "progress" && progress) {
-    return <ProgressVisual progress={progress} />;
-  }
-
+}: Pick<ToastCardProps, "variant" | "image" | "icon" | "showIcon">) {
+  // The progress ring itself now renders in the trailing slot (see
+  // ToastCardContent) — a progress toast's leading slot goes through the
+  // same image/icon resolution as every other variant below, falling back
+  // to VARIANT_ICON's "progress" entry (an upload glyph) when neither was
+  // given.
   if (variant === "loading") {
     return (
       <View
@@ -320,7 +327,8 @@ function LeadingVisual({
           given={given}
           family={rest.join(" ")}
           photoUrl={image.url}
-          size={SQUIRCLE_SIZE}
+          dimensions={SQUIRCLE_SIZE}
+          size="md"
           borderRadius={SQUIRCLE_RADIUS}
         />
       );
@@ -506,6 +514,18 @@ function ProgressVisual({
 
   return (
     <View className="flex-row items-center" style={{ gap: 6 }}>
+      {paused ? (
+        <Animated.View entering={entering.popIn}>
+          <HapticPressable
+            onPress={progress.onPromiseCancelled}
+            className="h-6 w-6 items-center justify-center rounded-full bg-secondary"
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+          >
+            <IconSymbol name={"xmark" as any} size={12} color={fgColor} />
+          </HapticPressable>
+        </Animated.View>
+      ) : null}
       <Progress
         shape="circular"
         value={progress.value}
@@ -525,18 +545,6 @@ function ProgressVisual({
           />
         </HapticPressable>
       </Progress>
-      {paused ? (
-        <Animated.View entering={entering.popIn}>
-          <HapticPressable
-            onPress={progress.onPromiseCancelled}
-            className="h-6 w-6 items-center justify-center rounded-full bg-secondary"
-            accessibilityRole="button"
-            accessibilityLabel="Cancel"
-          >
-            <IconSymbol name={"xmark" as any} size={12} color={fgColor} />
-          </HapticPressable>
-        </Animated.View>
-      ) : null}
     </View>
   );
 }

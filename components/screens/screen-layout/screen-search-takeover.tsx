@@ -121,7 +121,7 @@ export function ScreenSearchTakeoverMobile({
           style={{
             height: ACTION_BTN_SIZE,
             width: "100%",
-            paddingHorizontal: SEARCH_ICON + 16 + SEARCH_ICON_GAP,
+            marginHorizontal: SEARCH_ICON + 16 + SEARCH_ICON_GAP,
           }}
           placeholder={placeholder ?? "Search…"}
           placeholderTextColor={mutedColor}

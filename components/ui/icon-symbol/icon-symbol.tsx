@@ -111,6 +111,7 @@ const MAPPING = {
   "info.circle.fill": "info",
   "pause.fill": "pause",
   "play.fill": "play-arrow",
+  "arrow.up.circle.fill": "cloud-upload",
   // Settings row "link" variant — opens something outside the current
   // navigation stack (external URL), as distinct from chevron.right's
   // "drill down within this app" meaning.
