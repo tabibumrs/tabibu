@@ -20,7 +20,7 @@ import { formatDate } from "@/lib/format";
 
 /**
  * Identity + Contact Details are two cards bound to the *same* underlying
- * data (Person, plus Patient's own blood_group/allergy_status) — split by
+ * data (Person, plus Patient's own blood_group) — split by
  * `config`, not by data object, per DataInfoCard's own "one object, two
  * cards" convention. Both save through `PUT /patients/:id`
  * (`patients-store.ts`'s `updatePatient`), not `PUT /persons/:id` — that's
@@ -39,7 +39,6 @@ interface DemographicsView {
   birthdate: Date | undefined;
   birthdate_estimated: boolean;
   blood_group: string;
-  allergy_status: string;
 }
 
 interface ContactView {
@@ -59,7 +58,6 @@ function toDemographicsView(patient: Patient): DemographicsView {
     birthdate: p.birthdate ? new Date(p.birthdate) : undefined,
     birthdate_estimated: p.birthdate_estimated,
     blood_group: patient.blood_group ?? "",
-    allergy_status: patient.allergy_status ?? "",
   };
 }
 
@@ -82,7 +80,6 @@ function demographicsWireBody(v: DemographicsView): UpdatePatientRequest {
     birthdate: v.birthdate ? v.birthdate.toISOString().slice(0, 10) : "",
     birthdate_estimated: v.birthdate_estimated,
     blood_group: v.blood_group,
-    allergy_status: v.allergy_status,
   };
 }
 
@@ -278,12 +275,6 @@ export function SummaryTab({
       order: 8,
       placeholder: "Unknown",
       options: enumOptions(enums.blood_group ?? []),
-    },
-    allergy_status: {
-      label: "Allergies",
-      half: true,
-      order: 9,
-      placeholder: "e.g. No known allergies",
     },
   };
 

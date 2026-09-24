@@ -1,17 +1,25 @@
 /**
- * Clinical store — observations/vitals, real. GET /vitals
+ * Clinical store — observations/vitals/allergies, real. GET /vitals
  * (`lib/api/clinical.ts`), mirroring `store/patients-store.ts`'s
  * `fetchPatients`/`listPatients` pattern. `recordVitals` is the write
  * counterpart (`POST /encounters/:id/vitals`) — visit notes (another
- * still-unwired write) remain deferred, as their own pass.
+ * still-unwired write) remain deferred, as their own pass. Allergies follow
+ * the same fetch/write split, scoped by patient id rather than encounter id.
  */
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
 import { SDKError, type QueryParams } from "@/lib/api/http-client";
 import * as clinicalApi from "@/lib/api/clinical";
-import type { ListOptions, ListResponse } from "@/types/api";
-import type { RecordVitalsRequest, VitalsEntry, VitalsResult } from "@/types/clinical";
+import type { DataResponse, ListOptions, ListResponse } from "@/types/api";
+import type {
+  RecordVitalsRequest,
+  VitalsEntry,
+  VitalsResult,
+  RecordAllergyRequest,
+  UpdateAllergyRequest,
+  AllergyEntry,
+} from "@/types/clinical";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -48,6 +56,26 @@ interface ClinicalState {
     encounterId: number,
     body: RecordVitalsRequest,
   ) => Promise<Result<VitalsResult>>;
+
+  /** Last-fetched GET /patients/:id/allergies page — same "always
+   * patient-scoped, simply overwritten" convention as `entries` above. */
+  allergies: AllergyEntry[];
+  allergiesOptions: ListOptions | null;
+  fetchAllergies: (
+    patientId: string,
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<AllergyEntry>>>;
+  /** POST /patients/:id/allergies. Doesn't write into `allergies` itself —
+   * the caller (Allergies tab) re-fetches via `fetchAllergies`. */
+  recordAllergy: (
+    patientId: string,
+    body: RecordAllergyRequest,
+  ) => Promise<Result<AllergyEntry>>;
+  updateAllergy: (
+    id: number,
+    body: UpdateAllergyRequest,
+  ) => Promise<Result<DataResponse<AllergyEntry>>>;
+  voidAllergy: (id: number, reason?: string) => Promise<Result<void>>;
 }
 
 export const useClinicalStore = create<ClinicalState>((set) => ({
@@ -74,6 +102,46 @@ export const useClinicalStore = create<ClinicalState>((set) => ({
     try {
       const result = await clinicalApi.recordVitals(getClient(), encounterId, body);
       return { ok: true, data: result };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  allergies: [],
+  allergiesOptions: null,
+
+  fetchAllergies: async (patientId, params) => {
+    try {
+      const page = await clinicalApi.listAllergies(getClient(), patientId, params);
+      set({ allergies: page.data, allergiesOptions: page.options });
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  recordAllergy: async (patientId, body) => {
+    try {
+      const result = await clinicalApi.recordAllergy(getClient(), patientId, body);
+      return { ok: true, data: result };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  updateAllergy: async (id, body) => {
+    try {
+      const result = await clinicalApi.updateAllergy(getClient(), id, body);
+      return { ok: true, data: result };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  voidAllergy: async (id, reason) => {
+    try {
+      await clinicalApi.voidAllergy(getClient(), id, reason);
+      return { ok: true, data: undefined };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
     }

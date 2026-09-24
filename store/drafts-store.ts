@@ -7,6 +7,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { asyncStorage } from "@/lib/async-storage";
+import type { FormContext } from "@/types/forms";
 
 export type DraftEntryType = "new" | "update";
 
@@ -19,7 +20,17 @@ export interface DraftEntry<T = unknown> {
    * Optional — a draft with no meaningful context (e.g. patient
    * registration, before the patient exists) just omits it. */
   subtitle?: string;
+  /** Route to push to when resuming a "screen"-presentation draft — see
+   * lib/forms/runtime.ts's formScreenPath. Unused for "sheet" drafts
+   * (formId/context below are what those resume through instead). */
   screen: string;
+  formId: string;
+  context: FormContext;
+  /** Which host to resume into — mirrors FormDefinition.presentation at
+   * save-time. Missing on a draft persisted before this field existed;
+   * DraftRow treats that the same as "screen" (screen was always the only
+   * presentation drafts could be saved from until now). */
+  presentation?: "screen" | "sheet";
   data: T;
   /** Unix timestamp in seconds (not Date.now()'s milliseconds) — matches
    * the backend's own time.Now().Unix() convention. */

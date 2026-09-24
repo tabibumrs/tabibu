@@ -27,7 +27,7 @@ function toFieldConfig(member: ConceptSetMember): FieldConfig {
     min: member.low_absolute,
     max: member.hi_absolute,
     step: member.allow_decimal ? 0.1 : 1,
-    half: true,
+    half: false,
   };
 }
 
@@ -48,7 +48,9 @@ function Fields({
       .then((res) => {
         if (cancelled) return;
         if (!res.ok) {
-          toast.error("Couldn't load vitals fields", { description: res.error });
+          toast.error("Couldn't load vitals fields", {
+            description: res.error,
+          });
           setFields([]);
           return;
         }
@@ -64,20 +66,27 @@ function Fields({
     <FormBody
       fields={fields}
       values={draft.vitals}
-      onFieldChange={(key, value) => setDraft({ ...draft, vitals: { ...draft.vitals, [key]: value } })}
+      onFieldChange={(key, value) =>
+        setDraft({ ...draft, vitals: { ...draft.vitals, [key]: value } })
+      }
     />
   );
 }
 
 function validate(draft: CollectVitalsDraft): string | null {
-  if (!draft.createdEncounter) return "Encounter not found — go back and try again.";
+  if (!draft.createdEncounter)
+    return "Encounter not found — go back and try again.";
   return null;
 }
 
 async function save(draft: CollectVitalsDraft) {
   const encounterId = draft.createdEncounter?.id;
   if (!encounterId) {
-    return { ok: false as const, draft, error: "Encounter not found — go back and try again." };
+    return {
+      ok: false as const,
+      draft,
+      error: "Encounter not found — go back and try again.",
+    };
   }
 
   const observations: ObservationEntry[] = Object.entries(draft.vitals)
@@ -88,9 +97,14 @@ async function save(draft: CollectVitalsDraft) {
     return { ok: false as const, draft, error: "Record at least one vital." };
   }
 
-  const res = await useClinicalStore.getState().recordVitals(encounterId, { observations });
+  const res = await useClinicalStore
+    .getState()
+    .recordVitals(encounterId, { observations });
   if (!res.ok) {
-    toast.error("Couldn't record vitals", { description: res.error, duration: 8000 });
+    toast.error("Couldn't record vitals", {
+      description: res.error,
+      duration: 8000,
+    });
     return { ok: false as const, draft, error: res.error };
   }
 

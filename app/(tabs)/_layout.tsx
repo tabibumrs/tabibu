@@ -40,10 +40,6 @@ export default function TabLayout() {
         <Tabs.Screen name="search" options={{ href: null }} />
       </Tabs>
 
-      {/* DraftInboxPill before FloatingTabBar — render order is stacking
-          order in this codebase (no Portal/zIndex), and the tab bar's own
-          expanded overflow menu can grow up into the same space the pill
-          occupies, so the tab bar needs to win that overlap. */}
       <DraftInboxPill />
       <FloatingTabBar />
       <SearchModal open={searchOpen} onOpenChange={setSearchOpen} />

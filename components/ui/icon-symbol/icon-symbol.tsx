@@ -76,6 +76,8 @@ const MAPPING = {
   "play.circle": "play-circle-outline",
   "xmark.circle": "cancel",
   "xmark.circle.fill": "cancel",
+  "building.2": "business",
+  flag: "flag",
   "arrow.right.circle": "arrow-forward-ios",
   "arrow.clockwise": "refresh",
   // No exact MaterialIcons equivalent for this spinner glyph exists;

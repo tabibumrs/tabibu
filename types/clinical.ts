@@ -48,3 +48,52 @@ export interface VitalsResult {
   comment?: string;
   vitals: VitalObservation[];
 }
+
+/** POST /patients/:id/allergies body — mirrors
+ * `modules/clinical/models.RecordAllergyRequest`. Exactly one of
+ * `allergen_concept_uuid`/`allergen_non_coded` must be set (enforced by the
+ * form, mirroring the backend's own check) — the same coded-or-free-text
+ * pair applies to the reaction, but neither half of it is required. */
+export interface RecordAllergyRequest {
+  category: string;
+  allergen_concept_uuid?: string;
+  allergen_non_coded?: string;
+  reaction_concept_uuid?: string;
+  reaction_non_coded?: string;
+  severity?: string;
+  onset_date?: string;
+  comment?: string;
+  encounter_id?: number;
+}
+
+/** PUT /allergies/:id body — mirrors `models.UpdateAllergyRequest`
+ * (PATCH-style). Reclassifying the allergen/reaction/category isn't
+ * supported — only clinical status, severity, and comment change after the
+ * fact. */
+export interface UpdateAllergyRequest {
+  clinical_status?: string;
+  severity?: string;
+  comment?: string;
+}
+
+/** GET /patients/:id/allergies row, and the response of POST
+ * /patients/:id/allergies and PUT /allergies/:id — mirrors
+ * `models.AllergyEntry`, concept fields already resolved to names. */
+export interface AllergyEntry {
+  id: number;
+  patient_id: string;
+  category: string;
+  clinical_status: string;
+  created_at: string;
+  encounter_id?: number;
+  allergen_concept_uuid?: string;
+  allergen_name?: string;
+  allergen_non_coded?: string;
+  reaction_concept_uuid?: string;
+  reaction_name?: string;
+  reaction_non_coded?: string;
+  severity?: string;
+  onset_date?: string;
+  comment?: string;
+  created_by?: string;
+}

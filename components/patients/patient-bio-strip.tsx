@@ -26,7 +26,12 @@ export function PatientBioStrip({ patient }: { patient: Patient }) {
 
   return (
     <View className="flex-row items-center gap-3 pb-2 pt-1">
-      <Avatar given={person.given_name} family={person.family_name} size={36} />
+      <Avatar
+        given={person.given_name}
+        family={person.family_name}
+        dimensions={36}
+        size="md"
+      />
       <View className="flex-1 min-w-0">
         <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">
           {facts.map((f, i) => (

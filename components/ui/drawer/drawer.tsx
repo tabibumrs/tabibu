@@ -94,6 +94,7 @@ import {
   useDirectionSign,
 } from "@/hooks/use-direction";
 import { cn } from "@/lib/cn";
+import { usePlatform } from "@/hooks/use-platform";
 
 const SPRING = { damping: 24, stiffness: 300, mass: 0.7 } as const;
 /** How long the panel takes to leave, whether by a drag or a press. */
@@ -138,8 +139,18 @@ const HEIGHT = {
  * Layout only — position and the panel's own bounds. The surface fill
  * (border, background, shadow) moved to `Glass` (see `DrawerContent`'s own
  * render, below) so the drawer matches Menu/Popover/BottomSheet's now-
- * established look; the panel is still absolutely positioned and pinned to
- * its docked edge here, same as before.
+ * established look.
+ *
+ * `detached` (on by default, matching BottomSheet) insets all three
+ * currently-touching edges — the docked edge plus the two edges the panel
+ * runs its full length along — by a fixed gap (12px, `-3`), so the panel
+ * floats clear of the screen instead of the fourth, already-free edge being
+ * the only one that doesn't touch. Classes are written out in full per
+ * compound variant, not built from a template literal — Tailwind/uniwind's
+ * static extraction only sees literal class strings, not interpolated ones.
+ * twMerge still resolves the override cleanly since the base and the
+ * compound class are the same inset utilities (`top-0` vs `top-3`), just a
+ * different value.
  */
 const panelVariants = tv({
   base: "absolute",
@@ -150,31 +161,46 @@ const panelVariants = tv({
       top: "end-0 start-0 top-0",
       bottom: "bottom-0 end-0 start-0",
     },
+    detached: {
+      true: "",
+      false: "",
+    },
   },
+  compoundVariants: [
+    { side: "start", detached: true, class: "top-3 bottom-3 start-3" },
+    { side: "end", detached: true, class: "top-3 bottom-3 end-3" },
+    { side: "top", detached: true, class: "start-3 end-3 top-3" },
+    { side: "bottom", detached: true, class: "start-3 end-3 bottom-3" },
+  ],
   defaultVariants: {
     side: "start",
+    detached: true,
   },
 });
 
 /**
  * The fill `Glass`'s `fallbackClassName` draws when the material can't (or
- * per `disabled`, below, won't). Three real edges each — the fourth is the
- * screen edge the drawer is docked to, and drawing a border along it would be
- * a line through the middle of nothing, same reasoning `panelVariants` used
- * to carry directly.
+ * per `disabled`, below, won't). Docked (`detached: false`), three edges get
+ * a border each — the fourth is the screen edge the drawer is docked to, and
+ * drawing a border along it would be a line through the middle of nothing.
+ * Detached, the docked edge floats clear of the screen too, so it gets a
+ * border on all four sides like any other floating card.
  */
 const panelFillVariants = tv({
   base: "border-border bg-popover shadow-lg",
   variants: {
-    side: {
-      start: "border-e",
-      end: "border-s",
-      top: "border-b",
-      bottom: "border-t",
-    },
+    side: { start: "", end: "", top: "", bottom: "" },
+    detached: { true: "border", false: "" },
   },
+  compoundVariants: [
+    { side: "start", detached: false, class: "border-e" },
+    { side: "end", detached: false, class: "border-s" },
+    { side: "top", detached: false, class: "border-b" },
+    { side: "bottom", detached: false, class: "border-t" },
+  ],
   defaultVariants: {
     side: "start",
+    detached: true,
   },
 });
 
@@ -185,19 +211,30 @@ const panelFillVariants = tv({
  * number here would silently drift from `panelVariants`' own old
  * `rounded-*-3xl` classes on any of them).
  */
-const DEFAULT_DRAWER_RADIUS = 24;
+const DEFAULT_DRAWER_RADIUS = 24; //to be replaced with https://github.com/rbayuokt/expo-screen-corners
 
 /**
- * Which two corners are real, in physical terms — the free edge, opposite
- * whichever edge the drawer is docked to (see `panelFillVariants`'s own note
- * on the same asymmetry). `Glass`'s `radius` prop has no logical/RTL-aware
- * form, so this resolves off `physical` (`DrawerContent`'s own already-
- * direction-resolved docked edge), not `side` directly.
+ * Which corners are real, in physical terms. Detached, the panel floats
+ * clear of every edge, so all four round. Docked, only the free edge —
+ * opposite whichever edge the drawer is docked to (see `panelFillVariants`'s
+ * own note on the same asymmetry) — gets real corners. `Glass`'s `radius`
+ * prop has no logical/RTL-aware form, so this resolves off `physical`
+ * (`DrawerContent`'s own already-direction-resolved docked edge), not `side`
+ * directly.
  */
 function glassRadiusFor(
   physical: "left" | "right" | "top" | "bottom",
   radius: number,
+  detached: boolean,
 ): GlassRadius {
+  if (detached) {
+    return {
+      topLeft: radius,
+      topRight: radius,
+      bottomLeft: radius,
+      bottomRight: radius,
+    };
+  }
   return {
     topLeft: physical === "right" || physical === "bottom" ? radius : 0,
     topRight: physical === "left" || physical === "bottom" ? radius : 0,
@@ -318,6 +355,11 @@ export interface DrawerContentProps extends ViewProps {
    * so `md` is a 320-point navigation panel on a tablet rather than 78% of it.
    */
   size?: DrawerSize;
+  /** Float the drawer clear of the screen edges it would otherwise touch
+   * (its docked edge plus the two it runs its full length along) instead of
+   * sitting flush against them. On by default (matches BottomSheet's own
+   * floating look, iOS 26/27's own convention). */
+  detached?: boolean;
   /** Tap on the backdrop closes the drawer. Default true. */
   dismissible?: boolean;
   /**
@@ -354,6 +396,7 @@ function DrawerContent({
   className,
   side = "start",
   size = "md",
+  detached = true,
   dismissible = true,
   swipeToDismiss = true,
   showClose = true,
@@ -368,11 +411,11 @@ function DrawerContent({
   const dir = useDirection();
   const sign = useDirectionSign();
   const closeTint = useCSSVariable("--color-muted-foreground");
+  const { isWeb } = usePlatform();
   // The active theme's own --radius-3xl — matches the old panelVariants'
   // rounded-*-3xl classes exactly, on every theme (several redefine this
   // token: 28px, 32px, not just the default 24px).
   const drawerRadius = useDesignToken("--radius-3xl") || DEFAULT_DRAWER_RADIUS;
-
   // Memoised for the reason `Direction` memoises its own: this is the object
   // that invalidates layout for the whole panel, and a fresh one every render
   // would re-run Yoga over it for a value that almost never changes.
@@ -550,8 +593,8 @@ function DrawerContent({
    * Each takes plain padding on the edge it does not meet.
    */
   const padding = {
-    paddingTop: side === "bottom" ? 16 : insets.top + 16,
-    paddingBottom: side === "top" ? 16 : Math.max(insets.bottom, 16),
+    paddingTop: side === "bottom" ? 16 : insets.top + (isWeb ? 16 : 0),
+    paddingBottom: side === "top" ? 16 : insets.bottom + (isWeb ? 16 : 0),
   };
 
   return (
@@ -606,7 +649,7 @@ function DrawerContent({
                   .mass(0.7)}
                 exiting={exiting}
                 accessibilityViewIsModal
-                className={panelVariants({ side, className })}
+                className={panelVariants({ side, detached, className })}
                 style={horizontal ? { width: extent } : { height: extent }}
               >
                 <Animated.View
@@ -630,8 +673,8 @@ function DrawerContent({
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
                     pointerEvents="none"
-                    radius={glassRadiusFor(physical, drawerRadius)}
-                    fallbackClassName={panelFillVariants({ side })}
+                    radius={glassRadiusFor(physical, drawerRadius, detached)}
+                    fallbackClassName={panelFillVariants({ side, detached })}
                     style={StyleSheet.absoluteFill}
                   />
                   <DrawerSurfaceContext.Provider value={surface}>

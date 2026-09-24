@@ -1,6 +1,13 @@
 import type { HttpClient, QueryParams } from "./http-client";
-import type { ListResponse } from "@/types/api";
-import type { RecordVitalsRequest, VitalsEntry, VitalsResult } from "@/types/clinical";
+import type { ListResponse, DataResponse } from "@/types/api";
+import type {
+  RecordVitalsRequest,
+  VitalsEntry,
+  VitalsResult,
+  RecordAllergyRequest,
+  UpdateAllergyRequest,
+  AllergyEntry,
+} from "@/types/clinical";
 export type { HttpClient } from "./http-client";
 
 /** GET /vitals — `params` is a bare `QueryParams` bag, same reasoning as
@@ -24,4 +31,44 @@ export async function recordVitals(
   body: RecordVitalsRequest,
 ): Promise<VitalsResult> {
   return client.post(`/v1/encounters/${encounterId}/vitals`, body);
+}
+
+/** GET /patients/:id/allergies — one patient's own allergy list, most-recent
+ * first. Always patient-scoped, unlike listVitals's optional patient_id. */
+export async function listAllergies(
+  client: HttpClient,
+  patientId: string,
+  params?: QueryParams,
+): Promise<ListResponse<AllergyEntry>> {
+  return client.get(`/v1/patients/${patientId}/allergies`, { params });
+}
+
+/** POST /patients/:id/allergies — records one allergy entry. */
+export async function recordAllergy(
+  client: HttpClient,
+  patientId: string,
+  body: RecordAllergyRequest,
+): Promise<AllergyEntry> {
+  return client.post(`/v1/patients/${patientId}/allergies`, body);
+}
+
+/** PUT /allergies/:id — clinical_status/severity/comment only; the
+ * allergen/reaction/category are void-and-re-record, not editable in place. */
+export async function updateAllergy(
+  client: HttpClient,
+  id: number,
+  body: UpdateAllergyRequest,
+): Promise<DataResponse<AllergyEntry>> {
+  return client.put(`/v1/allergies/${id}`, body);
+}
+
+/** DELETE /allergies/:id — soft delete, optional `?reason=`. */
+export async function voidAllergy(
+  client: HttpClient,
+  id: number,
+  reason?: string,
+): Promise<void> {
+  return client.delete(`/v1/allergies/${id}`, {
+    params: reason ? { reason } : undefined,
+  });
 }

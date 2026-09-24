@@ -33,6 +33,9 @@ export function useFormRuntime<TDraft extends FormDraft>(
     label: definition.label,
     subtitle: definition.describeContext?.(context),
     screen: formScreenPath(definition.id, context),
+    formId: definition.id,
+    context,
+    presentation: definition.presentation ?? "screen",
     initial: definition.initialDraft(context),
   });
 

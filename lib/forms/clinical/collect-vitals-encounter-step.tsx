@@ -25,7 +25,7 @@ function Fields({
         label: "Encounter type",
         type: "select",
         placeholder: "Triage (default)",
-        half: true,
+        half: false,
         options: encounterTypes.map((t) => ({
           label: t.name,
           value: String(t.id),
@@ -35,7 +35,7 @@ function Fields({
         label: "Department",
         type: "select",
         placeholder: "Select…",
-        half: true,
+        half: false,
         options: departments.map((d) => ({
           label: d.name,
           value: String(d.id),

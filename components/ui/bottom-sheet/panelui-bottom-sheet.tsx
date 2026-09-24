@@ -108,7 +108,7 @@ const sheetVariants = tv({
 
 // Fallback for the one frame before useCSSVariable resolves the active
 // theme's --radius-3xl (some themes redefine it, e.g. 28px/32px).
-const DEFAULT_SHEET_RADIUS = 24;
+const DEFAULT_SHEET_RADIUS = 24; //to be replaced with https://github.com/rbayuokt/expo-screen-corners
 
 interface BottomSheetContextValue {
   open: boolean;
@@ -292,7 +292,8 @@ export interface BottomSheetContentProps extends ViewProps {
   showGrabber?: boolean;
   /** Float the sheet clear of screen edges (card-over-app) instead of
    * docking to the bottom (drawer-out-of-app) — all four corners round and
-   * the bottom border returns. Ignored by the native sheet. */
+   * the bottom border returns. On by default (iOS 26/27's own floating-sheet
+   * look); set false to dock instead. Ignored by the native sheet. */
   detached?: boolean;
   /** Frost the backdrop instead of dimming it (needs optional `expo-blur`;
    * dims without it). Reduce Transparency always gets an opaque backdrop. */
@@ -329,7 +330,7 @@ function BottomSheetContent({
   dismissible = true,
   showClose = true,
   showGrabber = true,
-  detached = false,
+  detached = true,
   blur = false,
   size = "auto",
   detents,

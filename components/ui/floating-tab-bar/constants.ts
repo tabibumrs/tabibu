@@ -32,8 +32,8 @@ export const GROUP_ORDER: ModuleGroup[] = [
 
 export function navColors(dark: boolean) {
   return {
-    inactive: dark ? "#ffff" : "#0000",
+    inactive: dark ? "#ffff" : "#374151",
     label: dark ? "#e5e7eb" : "#374151",
-    labelMuted: dark ? "#ffff" : "#0000",
+    labelMuted: dark ? "#ffff" : "#374151",
   };
 }

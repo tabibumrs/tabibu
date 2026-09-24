@@ -127,7 +127,6 @@ export const DEFAULT_DRAFT: RegistrationDraftData = {
     birthdate: undefined,
     birthdate_estimated: false,
     blood_group: "",
-    allergy_status: "",
     primary_phone: "",
     alt_phone: "",
     email: "",

@@ -37,6 +37,7 @@ export function FormSheet<TDraft extends FormDraft>({
   return (
     <BottomSheet
       ref={sheetRef}
+      dragHandleOnly={true}
       header={
         <FormHeader
           definition={definition}

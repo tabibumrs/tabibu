@@ -7,7 +7,6 @@ import {
   type FieldConfig,
   type FormValues,
 } from "@/components/ui/dynamic-form";
-import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { StepProgress } from "@/components/ui/step-progress";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -42,26 +41,18 @@ export function FormHeader<TDraft extends FormDraft>({
 }: FormHeaderProps<TDraft>) {
   const subtitle = definition.describeContext?.(context);
   const isMultiStep = definition.steps.length > 1;
-  const iconMuted = useThemeColor("muted-foreground");
   return (
     <View className="overflow-hidden">
-      <View className="gap-3 px-4 py-3">
-        <View className="flex-row items-center gap-3">
-          <HapticPressable
-            onPress={onDismiss}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            className="h-9 w-9 items-center justify-center rounded-full border-continuous border border-border bg-card"
-          >
-            <IconSymbol name="xmark" size={16} color={iconMuted} />
-          </HapticPressable>
+      <View className="gap-3 px-4 py-3 w-full">
+        <View className="flex-row items-center gap-3 w-full">
           <View className="flex-1">
-            <Text className="text-base font-bold text-foreground">
+            <Text className="text-base font-bold text-foreground text-center">
               {definition.label}
             </Text>
             {subtitle ? (
-              <Text className="text-sm text-muted-foreground">{subtitle}</Text>
+              <Text className="text-sm text-muted-foreground text-center">
+                {subtitle}
+              </Text>
             ) : null}
           </View>
         </View>
@@ -133,7 +124,11 @@ export function FormFooter({
           haptic={isLast}
           icon={
             isLast ? (
-              <IconSymbol name="checkmark" size={15} color={primaryForeground} />
+              <IconSymbol
+                name="checkmark"
+                size={15}
+                color={primaryForeground}
+              />
             ) : undefined
           }
         >
@@ -179,7 +174,7 @@ export function FormStepBody<TDraft extends FormDraft>({
   const cardClassName =
     presentation === "screen"
       ? "gap-5 rounded-2xl bg-card border border-border p-5 border-continuous"
-      : "gap-5";
+      : "gap-5 md:p-5";
 
   return (
     <Animated.View

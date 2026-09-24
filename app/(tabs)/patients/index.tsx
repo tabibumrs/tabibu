@@ -222,7 +222,6 @@ interface PatientRowData {
   created_at: string;
   email?: string;
   alt_phone?: string;
-  allergy_status?: string;
 }
 
 function toPatientRowData(patient: Patient): PatientRowData {
@@ -243,7 +242,6 @@ function toPatientRowData(patient: Patient): PatientRowData {
     created_at: patient.created_at,
     email: person.email,
     alt_phone: person.alt_phone,
-    allergy_status: patient.allergy_status || undefined,
   };
 }
 
@@ -259,7 +257,6 @@ const patientRowConfig: DataRowConfig<PatientRowData> = {
   created_at: { type: "date", label: "Registered", order: 3 },
   email: { additional: true },
   alt_phone: { label: "Alternate phone", additional: true },
-  allergy_status: { label: "Allergies", additional: true },
 };
 
 // Backend-wide default (`pkg/listquery.DefaultPerPage`) — matches

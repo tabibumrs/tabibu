@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "uniwind";
 @import "./theme.css";
+@source './app';
 @source './components';
 @source './lib';
 @source './hooks';

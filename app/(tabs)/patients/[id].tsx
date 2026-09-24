@@ -16,6 +16,7 @@ import { PatientWorkspace } from "@/components/patients/workspace/patient-worksp
 import { PatientBioStrip } from "@/components/patients/patient-bio-strip";
 import { SummaryTab } from "@/components/patients/tabs/summary-tab";
 import { VitalsTab } from "@/components/patients/tabs/vitals-tab";
+import { AllergiesTab } from "@/components/patients/tabs/allergies-tab";
 import { VisitsTab } from "@/components/patients/tabs/visits-tab";
 import { EncountersTab } from "@/components/patients/tabs/encounters-tab";
 import { NotFound } from "@/components/shared/not-found";
@@ -191,6 +192,7 @@ function PatientDetailContent({
       refreshFns.current["visits"]?.();
       refreshFns.current["encounters"]?.();
       refreshFns.current["vitals"]?.();
+      refreshFns.current["allergies"]?.();
     }, [refreshActiveVisit]),
   );
 
@@ -382,6 +384,26 @@ function PatientDetailContent({
       }
     : null;
 
+  // Unlike Record Vitals, allergy capture isn't tied to an active visit
+  // (encounter_id is optional on the backend request) — available any time
+  // the patient record is loaded.
+  const recordAllergyItem: ActionButtonItem | null = patient
+    ? {
+        icon: (
+          <IconSymbol
+            name="exclamationmark.triangle.fill"
+            size={20}
+            color={primaryForeground}
+          />
+        ),
+        systemImage: "exclamationmark.triangle.fill",
+        label: "Record Allergy",
+        onPress: () => {
+          forms.open("clinical.record-allergy", { patientId: patient.id });
+        },
+      }
+    : null;
+
   return (
     <View style={{ flex: 1 }}>
       <ScreenLayoutTabs config={config}>
@@ -446,9 +468,11 @@ function PatientDetailContent({
           </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="allergies">
-          <ScreenLayoutScrollView>
-            <EmptyTab label="Allergies" />
-          </ScreenLayoutScrollView>
+          <RequireData data={patient}>
+            {(p) => (
+              <AllergiesTab patient={p} onRegisterRefresh={registerRefresh} />
+            )}
+          </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="conditions">
           <ScreenLayoutScrollView>
@@ -486,7 +510,11 @@ function PatientDetailContent({
           </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
       </ScreenLayoutTabs>
-      <PatientWorkspace items={recordVitalsItem ? [recordVitalsItem] : []} />
+      <PatientWorkspace
+        items={[recordVitalsItem, recordAllergyItem].filter(
+          (item): item is ActionButtonItem => item !== null,
+        )}
+      />
     </View>
   );
 }

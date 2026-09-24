@@ -14,7 +14,6 @@ export interface RegisterPatientRequest {
   birthdate: string;
   birthdate_estimated: boolean;
   blood_group: string;
-  allergy_status: string;
   primary_phone: string;
   alt_phone: string;
   email: string;
@@ -33,7 +32,6 @@ export type UpdatePatientRequest = Partial<RegisterPatientRequest>;
  * `repo.Register`). */
 export interface Patient {
   id: string;
-  allergy_status: string;
   created_at: string;
   voided: boolean;
   blood_group?: string;

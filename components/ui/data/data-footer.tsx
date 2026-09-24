@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
  * every `List*` endpoint shares the same default/ceiling, so this option
  * set isn't per-endpoint config the way sort/filter fields are. */
 const PER_PAGE_OPTIONS: SelectOption[] = [
+  { label: "10 per page", value: "10" },
   { label: "20 per page", value: "20" },
   { label: "50 per page", value: "50" },
   { label: "100 per page", value: "100" },

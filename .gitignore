@@ -30,6 +30,8 @@ yarn-error.*
 .DS_Store
 *.pem
 
+.agents/
+
 # local env files
 .env*.local
 
@@ -41,3 +43,5 @@ app-example
 # generated native folders
 /ios
 /android
+
+TODO.md

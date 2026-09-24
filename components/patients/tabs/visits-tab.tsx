@@ -6,8 +6,12 @@ import {
   DataFooter,
   DataSkeletonRow,
   type DataRowConfig,
+  DataAction,
 } from "@/components/ui/data";
 import { EmptyTab } from "@/components/shared/empty-tab";
+import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toast";
+import { forms } from "@/lib/forms/runtime";
 import { useVisitsStore } from "@/store/visits-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
@@ -135,6 +139,59 @@ export function VisitsTab({
     ? Array.from({ length: md ? 6 : 4 }, () => null)
     : visits;
 
+  const updateVisit = useVisitsStore((s) => s.updateVisit);
+
+  // Same three actions as app/(tabs)/visits/index.tsx's all-visits screen —
+  // patient_id is closed over from this tab's own props rather than carried
+  // on VisitRowView, since every row here already belongs to `patient`.
+  const Actions: DataAction<VisitRowView>[] = [
+    {
+      label: (data) => (data.status === "active" ? "End visit" : "Start visit"),
+      icon: (data) => (data.status === "active" ? "xmark.circle" : "play.circle"),
+      onPress: (data) => {
+        if (data.status !== "active") {
+          forms.open("visits.start-visit", { patientId: patient.id });
+          return;
+        }
+        Alert.alert("End this visit?", "This closes the visit.", [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "End Visit",
+            style: "destructive",
+            onPress: async () => {
+              const res = await updateVisit(Number(data.id), { status: "closed" });
+              if (!res.ok) {
+                toast.error("Couldn't end the visit", {
+                  description: res.error,
+                  duration: 8000,
+                });
+                return;
+              }
+              handleRefresh();
+            },
+          },
+        ]);
+      },
+      primary: true,
+      variant: (data) => (data.status === "active" ? "destructive" : "default"),
+    },
+    {
+      label: "Change department",
+      icon: "building.2",
+      onPress: (data) =>
+        forms.open("visits.change-department", { visitId: data.id }),
+    },
+    {
+      label: "Change priority",
+      icon: "flag",
+      onPress: (data) =>
+        forms.open("patients.change-queue-priority", {
+          visitId: data.id,
+          patientId: patient.id,
+        }),
+    },
+  ];
+
   return (
     <ScreenLayoutFlashList<Visit | null>
       data={listData}
@@ -149,6 +206,7 @@ export function VisitsTab({
             id={String(item.id)}
             data={toVisitRowView(item, visitTypes)}
             config={visitRowConfig}
+            actions={Actions}
           />
         ) : (
           <DataSkeletonRow />
