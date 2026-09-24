@@ -56,7 +56,7 @@ const inputVariants = tv({
     // `font-normal` is here (not just visual weight) because TextInput
     // doesn't go through the Text primitive and inherits nothing — it's what
     // an app's `--font-normal` token attaches to for a custom font.
-    field: "w-full rounded-lg border font-normal text-foreground",
+    field: "w-full rounded-2xl border font-normal text-foreground",
     description: "text-sm text-muted-foreground",
     error: "text-sm text-destructive",
     // The box content is positioned against — just the field, so a label

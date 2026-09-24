@@ -18,6 +18,9 @@ import type {
   Encounter,
   CreateEncounterRequest,
   UpdateEncounterRequest,
+  EncounterDiagnosisEntry,
+  CreateEncounterDiagnosisRequest,
+  UpdateEncounterDiagnosisRequest,
 } from "@/types/visits";
 import type { Result } from "@/store/patients-store";
 
@@ -54,6 +57,23 @@ interface VisitsState {
     id: number,
     body: UpdateEncounterRequest,
   ) => Promise<Result<Encounter>>;
+  /** GET /patients/:id/diagnoses — one patient's own diagnoses across
+   * every encounter, paginated (unlike fetchEncounters/fetchVisits above,
+   * this is always patient-scoped — there's no meaningful "all diagnoses"
+   * view). */
+  fetchPatientDiagnoses: (
+    patientId: string,
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<EncounterDiagnosisEntry>>>;
+  createEncounterDiagnosis: (
+    encounterId: number,
+    body: CreateEncounterDiagnosisRequest,
+  ) => Promise<Result<EncounterDiagnosisEntry>>;
+  updateEncounterDiagnosis: (
+    id: number,
+    body: UpdateEncounterDiagnosisRequest,
+  ) => Promise<Result<EncounterDiagnosisEntry>>;
+  voidEncounterDiagnosis: (id: number) => Promise<Result<void>>;
 }
 
 export const useVisitsStore = create<VisitsState>(() => ({
@@ -106,6 +126,42 @@ export const useVisitsStore = create<VisitsState>(() => ({
     try {
       const encounter = await visitsApi.updateEncounter(getClient(), id, body);
       return { ok: true, data: encounter };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  fetchPatientDiagnoses: async (patientId, params) => {
+    try {
+      const page = await visitsApi.listPatientDiagnoses(getClient(), patientId, params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createEncounterDiagnosis: async (encounterId, body) => {
+    try {
+      const entry = await visitsApi.createEncounterDiagnosis(getClient(), encounterId, body);
+      return { ok: true, data: entry };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  updateEncounterDiagnosis: async (id, body) => {
+    try {
+      const entry = await visitsApi.updateEncounterDiagnosis(getClient(), id, body);
+      return { ok: true, data: entry };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  voidEncounterDiagnosis: async (id) => {
+    try {
+      await visitsApi.voidEncounterDiagnosis(getClient(), id);
+      return { ok: true, data: undefined };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
     }

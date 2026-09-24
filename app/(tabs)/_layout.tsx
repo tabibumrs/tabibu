@@ -17,7 +17,6 @@ export default function TabLayout() {
         <Tabs.Screen name="patients" />
         <Tabs.Screen name="triage" />
         <Tabs.Screen name="visits" />
-        <Tabs.Screen name="clinical" />
         <Tabs.Screen name="orders" />
 
         {/* Diagnostics */}

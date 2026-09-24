@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, type SelectOption } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TagsInput } from "@/components/ui/tags-input";
@@ -49,6 +50,7 @@ export type FieldType =
   | "checkbox"
   | "date"
   | "select"
+  | "async-select"
   | "radio-group"
   | "toggle-group"
   | "tags"
@@ -115,6 +117,25 @@ export interface FieldOverride {
   listMin?: number;
   listMax?: number;
   searchable?: boolean;
+  /** async-select only, required — resolves a typed query to a page of
+   * options against a remote source (e.g. the concept dictionary), instead
+   * of `select`'s client-side filter over a fully preloaded `options`
+   * array. Debounced internally; the field owns its own query/loading
+   * state, so this is the only piece the caller supplies. */
+  onSearch?: (query: string) => Promise<SelectOption[]>;
+  /** async-select only — fires alongside `onChange` when the user actually
+   * picks an option (not on clear), with that option's own label. `onChange`
+   * only ever carries the value (every field type's contract), so a caller
+   * that also wants the label — to store alongside the id for a later
+   * `selectedLabel`, e.g. across a saved draft — reads it from here instead
+   * of re-deriving it from a search result the field's own state discards. */
+  onSelect?: (value: string, label: string) => void;
+  /** async-select only — the display label for the field's current `value`,
+   * e.g. a concept's resolved name from a previously-loaded entry or a
+   * resumed draft. Without it, a value set from outside a live search (no
+   * matching option in the last-fetched page) would show blank instead of
+   * its name. */
+  selectedLabel?: string;
 }
 
 export type FieldOverrides<T extends object = Record<string, unknown>> =
@@ -156,8 +177,7 @@ interface DynamicFormModelProps<T extends object> {
 }
 
 export type DynamicFormProps<T extends object = Record<string, unknown>> =
-  | DynamicFormFieldsProps
-  | DynamicFormModelProps<T>;
+  DynamicFormFieldsProps | DynamicFormModelProps<T>;
 
 // ─── Type inference ──────────────────────────────────────────────────────
 
@@ -384,6 +404,8 @@ function renderControl(
           presentation="overlay"
         />
       );
+    case "async-select":
+      return <AsyncSelectControl field={field} onChange={onChange} />;
     case "radio-group":
       return (
         <RadioGroup value={strValue} onValueChange={onChange}>
@@ -439,6 +461,87 @@ function renderControl(
         />
       );
   }
+}
+
+const ASYNC_SELECT_DEBOUNCE_MS = 300;
+const ASYNC_SELECT_MIN_QUERY_LENGTH = 2;
+
+/**
+ * async-select's control — a Combobox in server-search mode (`filter=
+ * {false}`, controlled `inputValue`), debouncing `field.onSearch` itself so
+ * every caller doesn't reimplement the same timer/stale-response guard.
+ * `field.value`/`onChange` carry the picked option's *value* (e.g. a
+ * concept uuid); the displayed text is separate local state, seeded from
+ * `field.selectedLabel` so a value set from outside a live search (a
+ * resumed draft, an existing entry) still shows its name instead of blank.
+ */
+function AsyncSelectControl({
+  field,
+  onChange,
+}: {
+  field: ResolvedField;
+  onChange: (value: unknown) => void;
+}) {
+  const onSearch = field.onSearch;
+  const [query, setQuery] = useState(field.selectedLabel ?? "");
+  const [options, setOptions] = useState<SelectOption[]>([]);
+  const [loading, setLoading] = useState(false);
+  const requestId = useRef(0);
+
+  // Only reacts to selectedLabel *changing* (a pick, a resumed draft) — the
+  // user's own typing drives `query` directly via onInputValueChange below,
+  // never through this prop.
+  useEffect(() => {
+    if (field.selectedLabel !== undefined) setQuery(field.selectedLabel);
+  }, [field.selectedLabel]);
+
+  useEffect(() => {
+    if (!onSearch || query.trim().length < ASYNC_SELECT_MIN_QUERY_LENGTH) {
+      setOptions([]);
+      setLoading(false);
+      return;
+    }
+    const id = ++requestId.current;
+    setLoading(true);
+    const timer = setTimeout(() => {
+      onSearch(query).then((results) => {
+        if (requestId.current !== id) return; // a newer keystroke superseded this request
+        setOptions(results);
+        setLoading(false);
+      });
+    }, ASYNC_SELECT_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query, onSearch]);
+
+  return (
+    <Combobox
+      value={
+        field.value == null || field.value === ""
+          ? undefined
+          : String(field.value)
+      }
+      onValueChange={(next) => {
+        onChange(next);
+        const option = options.find((o) => o.value === next);
+        if (option) {
+          setQuery(option.label);
+          field.onSelect?.(option.value, option.label);
+        }
+      }}
+      inputValue={query}
+      onInputValueChange={setQuery}
+      filter={false}
+      loading={loading}
+      placeholder={field.placeholder}
+      disabled={field.disabled}
+      clearable
+      className="h-12"
+    >
+      {options.map((o) => (
+        <Combobox.Item key={o.value} value={o.value} label={o.label} />
+      ))}
+    </Combobox>
+  );
 }
 
 // ─── Nested object (nestedDisplay: toggle | accordion) ──────────────────

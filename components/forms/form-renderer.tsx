@@ -174,7 +174,9 @@ export function FormStepBody<TDraft extends FormDraft>({
   const cardClassName =
     presentation === "screen"
       ? "gap-5 rounded-2xl bg-card border border-border p-5 border-continuous"
-      : "gap-5 md:p-5";
+      : isMultiStep
+        ? "gap-5 p-5"
+        : "gap-5";
 
   return (
     <Animated.View

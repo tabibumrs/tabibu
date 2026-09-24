@@ -79,9 +79,7 @@ function PickerShell({
                   className="items-center py-2 px-4"
                   accessibilityRole="button"
                 >
-                  <Text className="text-sm font-medium text-danger">
-                    Clear
-                  </Text>
+                  <Text className="text-sm font-medium text-danger">Clear</Text>
                 </Pressable>
               ) : null}
               <Pressable
@@ -115,7 +113,7 @@ function TriggerButton({
   return (
     <Pressable
       className={cn(
-        "flex-row items-center rounded-md border border-input bg-background px-4 min-h-12 border-continuous",
+        "flex-row items-center rounded-2xl border border-input bg-background px-4 min-h-12 border-continuous",
         className,
       )}
       onPress={onPress}

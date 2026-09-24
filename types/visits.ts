@@ -96,3 +96,42 @@ export interface Encounter {
   date_voided?: string;
   void_reason?: string;
 }
+
+/** POST /encounters/:id/diagnoses body — mirrors
+ * `modules/visits/models.CreateEncounterDiagnosisRequest`. Exactly one of
+ * `diagnosis_concept_uuid`/`diagnosis_non_coded` must be set (enforced by
+ * the form, mirroring the backend's own check), same coded-or-free-text
+ * pair as clinical's allergies/conditions. */
+export interface CreateEncounterDiagnosisRequest {
+  diagnosis_concept_uuid?: string;
+  diagnosis_non_coded?: string;
+  certainty?: string;
+  rank?: string;
+  severity?: string;
+}
+
+/** PUT /diagnoses/:id body — mirrors `models.UpdateEncounterDiagnosisRequest`
+ * (PATCH-style). Reclassifying the condition/rank/severity isn't supported
+ * — only certainty (provisional → confirmed) changes after the fact. */
+export interface UpdateEncounterDiagnosisRequest {
+  certainty?: string;
+}
+
+/** GET /patients/:id/diagnoses row, and the response of POST
+ * /encounters/:id/diagnoses and PUT /diagnoses/:id — mirrors
+ * `models.EncounterDiagnosisEntry`, the diagnosis concept already resolved
+ * to a name. */
+export interface EncounterDiagnosisEntry {
+  id: number;
+  encounter_id: number;
+  patient_id: string;
+  diagnosis_concept_uuid?: string;
+  diagnosis_name?: string;
+  diagnosis_non_coded?: string;
+  certainty: string;
+  rank: string;
+  severity?: string;
+  diagnosed_by?: string;
+  diagnosed_at: string;
+  created_at: string;
+}

@@ -19,6 +19,9 @@ import type {
   RecordAllergyRequest,
   UpdateAllergyRequest,
   AllergyEntry,
+  CreatePatientConditionRequest,
+  UpdatePatientConditionRequest,
+  PatientConditionEntry,
 } from "@/types/clinical";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -76,6 +79,26 @@ interface ClinicalState {
     body: UpdateAllergyRequest,
   ) => Promise<Result<DataResponse<AllergyEntry>>>;
   voidAllergy: (id: number, reason?: string) => Promise<Result<void>>;
+
+  /** Last-fetched GET /patients/:id/conditions page — same "always
+   * patient-scoped, simply overwritten" convention as `allergies` above. */
+  conditions: PatientConditionEntry[];
+  conditionsOptions: ListOptions | null;
+  fetchConditions: (
+    patientId: string,
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<PatientConditionEntry>>>;
+  /** POST /patients/:id/conditions. Doesn't write into `conditions` itself —
+   * the caller (Conditions tab) re-fetches via `fetchConditions`. */
+  recordCondition: (
+    patientId: string,
+    body: CreatePatientConditionRequest,
+  ) => Promise<Result<PatientConditionEntry>>;
+  updateCondition: (
+    id: number,
+    body: UpdatePatientConditionRequest,
+  ) => Promise<Result<DataResponse<PatientConditionEntry>>>;
+  voidCondition: (id: number) => Promise<Result<void>>;
 }
 
 export const useClinicalStore = create<ClinicalState>((set) => ({
@@ -141,6 +164,54 @@ export const useClinicalStore = create<ClinicalState>((set) => ({
   voidAllergy: async (id, reason) => {
     try {
       await clinicalApi.voidAllergy(getClient(), id, reason);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  conditions: [],
+  conditionsOptions: null,
+
+  fetchConditions: async (patientId, params) => {
+    try {
+      const page = await clinicalApi.listConditions(
+        getClient(),
+        patientId,
+        params,
+      );
+      set({ conditions: page.data, conditionsOptions: page.options });
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  recordCondition: async (patientId, body) => {
+    try {
+      const result = await clinicalApi.recordCondition(
+        getClient(),
+        patientId,
+        body,
+      );
+      return { ok: true, data: result };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  updateCondition: async (id, body) => {
+    try {
+      const result = await clinicalApi.updateCondition(getClient(), id, body);
+      return { ok: true, data: result };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  voidCondition: async (id) => {
+    try {
+      await clinicalApi.voidCondition(getClient(), id);
       return { ok: true, data: undefined };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };

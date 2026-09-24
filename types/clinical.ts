@@ -97,3 +97,55 @@ export interface AllergyEntry {
   comment?: string;
   created_by?: string;
 }
+
+/** POST /patients/:id/conditions body — mirrors
+ * `modules/clinical/models.CreatePatientConditionRequest`. Exactly one of
+ * `condition_concept_uuid`/`condition_non_coded` must be set (enforced by
+ * the form, mirroring the backend's own check), same coded-or-free-text
+ * pair as allergies' allergen. */
+export interface CreatePatientConditionRequest {
+  condition_concept_uuid?: string;
+  condition_non_coded?: string;
+  category_concept_uuid?: string;
+  category_non_coded?: string;
+  clinical_status?: string;
+  laterality?: string;
+  severity?: string;
+  onset_date?: string;
+  additional_detail?: string;
+  encounter_id?: number;
+}
+
+/** PUT /conditions/:id body — mirrors `models.UpdatePatientConditionRequest`
+ * (PATCH-style). Reclassifying the condition/category/laterality isn't
+ * supported — only clinical status, end date, and additional detail change
+ * after the fact. */
+export interface UpdatePatientConditionRequest {
+  clinical_status?: string;
+  end_date?: string;
+  additional_detail?: string;
+}
+
+/** GET /patients/:id/conditions row, and the response of POST
+ * /patients/:id/conditions and PUT /conditions/:id — mirrors
+ * `models.PatientConditionEntry`, the condition concept already resolved to
+ * a name. */
+export interface PatientConditionEntry {
+  id: number;
+  patient_id: string;
+  encounter_id?: number;
+  condition_concept_uuid?: string;
+  condition_name?: string;
+  condition_non_coded?: string;
+  category_concept_uuid?: string;
+  category_name?: string;
+  category_non_coded?: string;
+  clinical_status: string;
+  laterality: string;
+  severity?: string;
+  onset_date?: string;
+  end_date?: string;
+  additional_detail?: string;
+  created_at: string;
+  created_by?: string;
+}

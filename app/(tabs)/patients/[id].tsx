@@ -17,6 +17,8 @@ import { PatientBioStrip } from "@/components/patients/patient-bio-strip";
 import { SummaryTab } from "@/components/patients/tabs/summary-tab";
 import { VitalsTab } from "@/components/patients/tabs/vitals-tab";
 import { AllergiesTab } from "@/components/patients/tabs/allergies-tab";
+import { ConditionsTab } from "@/components/patients/tabs/conditions-tab";
+import { DiagnosesTab } from "@/components/patients/tabs/diagnoses-tab";
 import { VisitsTab } from "@/components/patients/tabs/visits-tab";
 import { EncountersTab } from "@/components/patients/tabs/encounters-tab";
 import { NotFound } from "@/components/shared/not-found";
@@ -193,6 +195,8 @@ function PatientDetailContent({
       refreshFns.current["encounters"]?.();
       refreshFns.current["vitals"]?.();
       refreshFns.current["allergies"]?.();
+      refreshFns.current["conditions"]?.();
+      refreshFns.current["diagnoses"]?.();
     }, [refreshActiveVisit]),
   );
 
@@ -404,6 +408,49 @@ function PatientDetailContent({
       }
     : null;
 
+  // Same reasoning as recordAllergyItem — condition capture isn't tied to
+  // an active visit, available any time the patient record is loaded.
+  const recordConditionItem: ActionButtonItem | null = patient
+    ? {
+        icon: (
+          <IconSymbol
+            name="list.clipboard"
+            size={20}
+            color={primaryForeground}
+          />
+        ),
+        systemImage: "list.clipboard",
+        label: "Record Condition",
+        onPress: () => {
+          forms.open("clinical.record-condition", { patientId: patient.id });
+        },
+      }
+    : null;
+
+  // Same gate as recordVitalsItem — a diagnosis is always captured against
+  // an encounter (POST /encounters/:id/diagnoses), and this form creates a
+  // fresh one under the active visit just like Record Vitals does, rather
+  // than tracking a separate "active encounter" concept.
+  const recordDiagnosisItem: ActionButtonItem | null = patient
+    ? {
+        icon: (
+          <IconSymbol name="stethoscope" size={20} color={primaryForeground} />
+        ),
+        systemImage: "stethoscope",
+        label: "Record Diagnosis",
+        onPress: () => {
+          if (!activeVisit) {
+            toast.error("Start a visit before recording a diagnosis");
+            return;
+          }
+          forms.open("clinical.record-diagnosis", {
+            patientId: patient.id,
+            visitId: String(activeVisit.id),
+          });
+        },
+      }
+    : null;
+
   return (
     <View style={{ flex: 1 }}>
       <ScreenLayoutTabs config={config}>
@@ -448,9 +495,11 @@ function PatientDetailContent({
           </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="diagnoses">
-          <ScreenLayoutScrollView>
-            <EmptyTab label="Diagnoses" />
-          </ScreenLayoutScrollView>
+          <RequireData data={patient}>
+            {(p) => (
+              <DiagnosesTab patient={p} onRegisterRefresh={registerRefresh} />
+            )}
+          </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="medications">
           <ScreenLayoutScrollView>
@@ -475,9 +524,11 @@ function PatientDetailContent({
           </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="conditions">
-          <ScreenLayoutScrollView>
-            <EmptyTab label="Conditions" />
-          </ScreenLayoutScrollView>
+          <RequireData data={patient}>
+            {(p) => (
+              <ConditionsTab patient={p} onRegisterRefresh={registerRefresh} />
+            )}
+          </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="immunizations">
           <ScreenLayoutScrollView>
@@ -511,9 +562,12 @@ function PatientDetailContent({
         </ScreenTabs.Tab>
       </ScreenLayoutTabs>
       <PatientWorkspace
-        items={[recordVitalsItem, recordAllergyItem].filter(
-          (item): item is ActionButtonItem => item !== null,
-        )}
+        items={[
+          recordVitalsItem,
+          recordAllergyItem,
+          recordConditionItem,
+          recordDiagnosisItem,
+        ].filter((item): item is ActionButtonItem => item !== null)}
       />
     </View>
   );

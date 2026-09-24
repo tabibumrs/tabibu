@@ -7,6 +7,9 @@ import type {
   RecordAllergyRequest,
   UpdateAllergyRequest,
   AllergyEntry,
+  CreatePatientConditionRequest,
+  UpdatePatientConditionRequest,
+  PatientConditionEntry,
 } from "@/types/clinical";
 export type { HttpClient } from "./http-client";
 
@@ -71,4 +74,42 @@ export async function voidAllergy(
   return client.delete(`/v1/allergies/${id}`, {
     params: reason ? { reason } : undefined,
   });
+}
+
+/** GET /patients/:id/conditions — one patient's own condition list,
+ * most-recent first. */
+export async function listConditions(
+  client: HttpClient,
+  patientId: string,
+  params?: QueryParams,
+): Promise<ListResponse<PatientConditionEntry>> {
+  return client.get(`/v1/patients/${patientId}/conditions`, { params });
+}
+
+/** POST /patients/:id/conditions — records one condition entry. */
+export async function recordCondition(
+  client: HttpClient,
+  patientId: string,
+  body: CreatePatientConditionRequest,
+): Promise<PatientConditionEntry> {
+  return client.post(`/v1/patients/${patientId}/conditions`, body);
+}
+
+/** PUT /conditions/:id — clinical_status/end_date/additional_detail only;
+ * the condition/category/laterality are void-and-re-record, not editable
+ * in place. */
+export async function updateCondition(
+  client: HttpClient,
+  id: number,
+  body: UpdatePatientConditionRequest,
+): Promise<DataResponse<PatientConditionEntry>> {
+  return client.put(`/v1/conditions/${id}`, body);
+}
+
+/** DELETE /conditions/:id — soft delete. */
+export async function voidCondition(
+  client: HttpClient,
+  id: number,
+): Promise<void> {
+  return client.delete(`/v1/conditions/${id}`);
 }

@@ -7,6 +7,9 @@ import type {
   Encounter,
   CreateEncounterRequest,
   UpdateEncounterRequest,
+  EncounterDiagnosisEntry,
+  CreateEncounterDiagnosisRequest,
+  UpdateEncounterDiagnosisRequest,
 } from "@/types/visits";
 export type { HttpClient } from "./http-client";
 
@@ -71,4 +74,47 @@ export async function updateEncounter(
 ): Promise<Encounter> {
   const res = await client.put<{ data: Encounter }>(`/v1/encounters/${id}`, body);
   return res.data;
+}
+
+/** GET /patients/:id/diagnoses — one patient's own diagnoses across every
+ * encounter, most-recent first. Unlike listEncounterDiagnoses below, this
+ * is patient-scoped and paginated. */
+export async function listPatientDiagnoses(
+  client: HttpClient,
+  patientId: string,
+  params?: QueryParams,
+): Promise<ListResponse<EncounterDiagnosisEntry>> {
+  return client.get(`/v1/patients/${patientId}/diagnoses`, { params });
+}
+
+/** POST /encounters/:id/diagnoses — records one diagnosis against an
+ * already-created encounter. */
+export async function createEncounterDiagnosis(
+  client: HttpClient,
+  encounterId: number,
+  body: CreateEncounterDiagnosisRequest,
+): Promise<EncounterDiagnosisEntry> {
+  return client.post(`/v1/encounters/${encounterId}/diagnoses`, body);
+}
+
+/** PUT /diagnoses/:id — certainty only; the condition/rank/severity are
+ * void-and-re-record, not editable in place. */
+export async function updateEncounterDiagnosis(
+  client: HttpClient,
+  id: number,
+  body: UpdateEncounterDiagnosisRequest,
+): Promise<EncounterDiagnosisEntry> {
+  const res = await client.put<{ data: EncounterDiagnosisEntry }>(
+    `/v1/diagnoses/${id}`,
+    body,
+  );
+  return res.data;
+}
+
+/** DELETE /diagnoses/:id — soft delete. */
+export async function voidEncounterDiagnosis(
+  client: HttpClient,
+  id: number,
+): Promise<void> {
+  return client.delete(`/v1/diagnoses/${id}`);
 }

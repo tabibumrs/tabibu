@@ -13,27 +13,27 @@
  *
  * For a single line, reach for `Input`.
  */
-import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 import {
   TextInput,
   View,
   type NativeSyntheticEvent,
   type TextInputContentSizeChangeEventData,
   type TextInputProps,
-} from 'react-native';
+} from "react-native";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-} from 'react-native-reanimated';
-import { tv, type VariantProps } from 'tailwind-variants';
-import { useCSSVariable } from 'uniwind';
-import type { KeyboardAvoidanceMode } from '@/hooks/use-keyboard-avoidance';
-import { KeyboardAvoider } from '@/components/ui/keyboard-avoider';
-import { Text } from '@/components/ui/text';
-import { Label } from '@/components/ui/label';
-import { textareaIsDisabled } from '@/components/ui/textarea-disabled';
+} from "react-native-reanimated";
+import { tv, type VariantProps } from "tailwind-variants";
+import { useCSSVariable } from "uniwind";
+import type { KeyboardAvoidanceMode } from "@/hooks/use-keyboard-avoidance";
+import { KeyboardAvoider } from "@/components/ui/keyboard-avoider";
+import { Text } from "@/components/ui/text";
+import { Label } from "@/components/ui/label";
+import { textareaIsDisabled } from "@/components/ui/textarea-disabled";
 
 /** Long enough to read as a transition, short enough not to lag a fast tab. */
 const FOCUS_DURATION = 150;
@@ -51,47 +51,48 @@ const METRICS = {
 
 const textareaVariants = tv({
   slots: {
-    container: 'w-full gap-1.5',
+    container: "w-full gap-1.5",
     // No height here — computed from `rows` and applied as a style.
     // `font-normal` so an app's --font-normal token reaches a TextInput,
     // which inherits nothing from the Text primitive.
-    field: 'w-full rounded-lg border font-normal text-foreground',
-    footer: 'w-full flex-row items-start justify-between gap-3',
-    description: 'text-sm text-muted-foreground',
-    error: 'text-sm text-destructive',
-    count: 'shrink-0 text-sm tabular-nums text-muted-foreground',
+    field: "w-full rounded-2xl border font-normal text-foreground",
+    footer: "w-full flex-row items-start justify-between gap-3",
+    description: "text-sm text-muted-foreground",
+    error: "text-sm text-destructive",
+    count: "shrink-0 text-sm tabular-nums text-muted-foreground",
   },
   variants: {
     variant: {
       // The border colour is animated, so it is deliberately not set here —
       // only the background belongs to the class.
-      outline: { field: 'bg-background' },
-      filled: { field: 'bg-muted' },
+      outline: { field: "bg-background" },
+      filled: { field: "bg-muted" },
     },
     size: {
-      sm: { field: 'px-3 text-[14px]' },
-      md: { field: 'px-3.5 text-[16px]' },
-      lg: { field: 'px-4 text-[16px]' },
+      sm: { field: "px-3 text-[14px]" },
+      md: { field: "px-3.5 text-[16px]" },
+      lg: { field: "px-4 text-[16px]" },
     },
     disabled: {
-      true: { field: 'opacity-[0.64]' },
+      true: { field: "opacity-[0.64]" },
     },
     /** Past the limit the counter is the error, so it is tinted like one. */
     over: {
-      true: { count: 'text-destructive' },
+      true: { count: "text-destructive" },
     },
   },
   defaultVariants: {
-    variant: 'outline',
-    size: 'md',
+    variant: "outline",
+    size: "md",
   },
 });
 
 type TextareaVariantProps = VariantProps<typeof textareaVariants>;
 
 export interface TextareaProps
-  extends Omit<TextInputProps, 'multiline' | 'numberOfLines'>,
-    Omit<TextareaVariantProps, 'disabled' | 'over'> {
+  extends
+    Omit<TextInputProps, "multiline" | "numberOfLines">,
+    Omit<TextareaVariantProps, "disabled" | "over"> {
   className?: string;
   containerClassName?: string;
   label?: string;
@@ -152,13 +153,13 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
       isRequired,
       disabled,
       variant,
-      size = 'md',
+      size = "md",
       rows = 4,
       autoGrow = false,
       maxRows = 10,
       showCount = false,
       avoidKeyboard = false,
-      keyboardMode = 'lift',
+      keyboardMode = "lift",
       keyboardOffset = 16,
       keyboardBottomInset = 0,
       onFocus,
@@ -169,7 +170,7 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
       style,
       ...props
     },
-    ref
+    ref,
   ) => {
     const [focused, setFocused] = useState(false);
     const invalid = !!errorMessage;
@@ -179,7 +180,7 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
     /* Both paddings plus the lines themselves — the box a row count asks for. */
     const heightFor = useCallback(
       (lines: number) => lines * metrics.lineHeight + metrics.padding * 2,
-      [metrics]
+      [metrics],
     );
 
     const minHeight = heightFor(rows);
@@ -191,17 +192,17 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
     const grownHeight = autoGrow
       ? Math.min(
           Math.max(minHeight, contentHeight + metrics.padding * 2),
-          maxHeight ?? Number.POSITIVE_INFINITY
+          maxHeight ?? Number.POSITIVE_INFINITY,
         )
       : minHeight;
 
     const length = props.value?.length ?? props.defaultValue?.length ?? 0;
     const over = !!props.maxLength && length >= props.maxLength;
 
-    const placeholderColor = useCSSVariable('--color-muted-foreground');
-    const restColor = useCSSVariable('--color-input');
-    const focusColor = useCSSVariable('--color-ring');
-    const errorColor = useCSSVariable('--color-destructive');
+    const placeholderColor = useCSSVariable("--color-muted-foreground");
+    const restColor = useCSSVariable("--color-input");
+    const focusColor = useCSSVariable("--color-ring");
+    const errorColor = useCSSVariable("--color-destructive");
 
     const slots = textareaVariants({
       variant,
@@ -217,14 +218,14 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
       focus.value = withTiming(focused ? 1 : 0, { duration: FOCUS_DURATION });
     }, [focused, focus]);
 
-    const resting = typeof restColor === 'string' ? restColor : '#e5e5e5';
+    const resting = typeof restColor === "string" ? restColor : "#e5e5e5";
     const active = invalid
-      ? typeof errorColor === 'string'
+      ? typeof errorColor === "string"
         ? errorColor
-        : '#ef4444'
-      : typeof focusColor === 'string'
+        : "#ef4444"
+      : typeof focusColor === "string"
         ? focusColor
-        : '#a3a3a3';
+        : "#a3a3a3";
     // An invalid field is tinted even at rest — the error is a fact about the
     // value, not about whether the field happens to be focused.
     const idle = invalid ? active : resting;
@@ -233,20 +234,20 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
       borderColor: interpolateColor(focus.value, [0, 1], [idle, active]),
     }));
 
-    const handleFocus = useCallback<NonNullable<TextInputProps['onFocus']>>(
+    const handleFocus = useCallback<NonNullable<TextInputProps["onFocus"]>>(
       (event) => {
         setFocused(true);
         onFocus?.(event);
       },
-      [onFocus]
+      [onFocus],
     );
 
-    const handleBlur = useCallback<NonNullable<TextInputProps['onBlur']>>(
+    const handleBlur = useCallback<NonNullable<TextInputProps["onBlur"]>>(
       (event) => {
         setFocused(false);
         onBlur?.(event);
       },
-      [onBlur]
+      [onBlur],
     );
 
     const handleContentSizeChange = useCallback(
@@ -256,7 +257,7 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
         }
         onContentSizeChange?.(event);
       },
-      [autoGrow, onContentSizeChange]
+      [autoGrow, onContentSizeChange],
     );
 
     // Type metrics go through `style`, not classes — height is computed from
@@ -268,9 +269,9 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
         paddingTop: metrics.padding,
         paddingBottom: metrics.padding,
         // Android starts the caret in the middle of the box without it.
-        textAlignVertical: 'top' as const,
+        textAlignVertical: "top" as const,
       }),
-      [grownHeight, metrics]
+      [grownHeight, metrics],
     );
 
     const footer =
@@ -294,7 +295,11 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
     const body = (
       <>
         {label ? (
-          <Label isRequired={isRequired} isInvalid={invalid} isDisabled={isDisabled}>
+          <Label
+            isRequired={isRequired}
+            isInvalid={invalid}
+            isDisabled={isDisabled}
+          >
             {label}
           </Label>
         ) : null}
@@ -314,7 +319,7 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
           // animated border or the height the row count asked for.
           style={[boxStyle, borderStyle, style]}
           placeholderTextColor={
-            typeof placeholderColor === 'string' ? placeholderColor : undefined
+            typeof placeholderColor === "string" ? placeholderColor : undefined
           }
           {...props}
         />
@@ -346,7 +351,7 @@ export const Textarea = forwardRef<TextInput, TextareaProps>(
     }
 
     return <View className={containerClasses}>{body}</View>;
-  }
+  },
 );
 
-Textarea.displayName = 'Textarea';
+Textarea.displayName = "Textarea";

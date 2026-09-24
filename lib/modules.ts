@@ -28,11 +28,7 @@ interface DepartmentLike {
 
 /** Sidebar grouping — modules cluster under these headings in the expanded rail. */
 export type ModuleGroup =
-  | "Clinical"
-  | "Diagnostics"
-  | "Insights"
-  | "System"
-  | "Finance";
+  "Clinical" | "Diagnostics" | "Insights" | "System" | "Finance";
 
 export type ModuleEntry = {
   readonly id: string;
@@ -108,19 +104,6 @@ export const MODULE_REGISTRY = {
     sfSymbol: "calendar.badge.plus",
     requiredPrivilege: "visits:read",
     group: "Clinical",
-  },
-  clinical: {
-    id: "clinical",
-    label: "Clinical",
-    caslSubject: "Clinical",
-    sfSymbol: "cross.case.fill",
-    requiredPrivilege: "clinical:read",
-    group: "Clinical",
-    quickAction: {
-      label: "Start Consultation",
-      sfSymbol: "stethoscope",
-      needsPatient: true,
-    },
   },
   orders: {
     id: "orders",
