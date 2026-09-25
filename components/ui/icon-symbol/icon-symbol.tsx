@@ -49,6 +49,7 @@ const MAPPING = {
   star: "star-border",
   "star.fill": "star",
   "line.3.horizontal": "menu",
+  "sidebar.left": "view-sidebar",
   "chevron.left": "chevron-left",
   "chevron.down": "expand-more",
   "chevron.up": "expand-less",

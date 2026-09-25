@@ -22,8 +22,7 @@
 @layer theme {
     :root {
         @variant light {
-            /* Surfaces — soft-gray page so white cards lift off it (design.md §2) */
-            --color-background: hsl(240 6% 97%);
+            --color-background: hsl(240, 18.519%, 94.706%);
             --color-foreground: hsl(240 10% 3.9%);
             --color-card: hsl(0 0% 100%);
             --color-card-foreground: hsl(240 10% 3.9%);

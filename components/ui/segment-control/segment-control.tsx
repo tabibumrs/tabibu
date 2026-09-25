@@ -10,6 +10,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { duration, easing } from "@/components/ui/animate";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import type { SegmentControlItem, SegmentControlProps } from "./types";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
 
 /**
  * SegmentControl — a hand-rolled, drag-to-select icon row (no native
@@ -43,6 +44,7 @@ export function SegmentControl({
   const [rowWidth, setRowWidth] = useState(0);
   const segmentWidth = items.length > 0 ? rowWidth / items.length : 0;
   const selectedIndex = items.findIndex((item) => item.id === selectedId);
+  const isGlass = isLiquidGlassAvailable();
 
   // targetIndex is the last committed discrete stop (plain int, compared
   // against on every pointer-move so a new withTiming isn't restarted for
@@ -72,7 +74,10 @@ export function SegmentControl({
   const indexAt = (x: number) => {
     "worklet";
     if (segmentWidth <= 0) return targetIndex.value;
-    return Math.min(Math.max(Math.floor(x / segmentWidth), 0), items.length - 1);
+    return Math.min(
+      Math.max(Math.floor(x / segmentWidth), 0),
+      items.length - 1,
+    );
   };
 
   const moveTo = (index: number) => {
@@ -113,7 +118,7 @@ export function SegmentControl({
 
   const pillStyle = useAnimatedStyle(() => ({
     width: segmentWidth,
-    opacity: selectedIndex >= 0 ? 1 : 0,
+    opacity: selectedIndex >= 0 ? (isGlass ? 0.5 : 1) : 0,
     transform: [{ translateX: liveIndex.value * segmentWidth }],
   }));
 
@@ -126,7 +131,7 @@ export function SegmentControl({
         {rowWidth > 0 && (
           <Animated.View
             pointerEvents="none"
-            className="absolute inset-y-0 rounded-full bg-accent"
+            className="absolute inset-y-0 rounded-full bg-background"
             style={pillStyle}
           />
         )}

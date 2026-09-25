@@ -47,7 +47,7 @@ export const RailRow = React.memo(function RailRow({
       accessibilityLabel={entry.label}
       accessibilityState={{ selected: active }}
       style={s.row}
-      className={cn(active && "bg-accent")}
+      className={cn(active && "bg-card")}
     >
       <View style={s.iconSlot}>
         <IconSymbol

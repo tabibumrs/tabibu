@@ -19,13 +19,11 @@ export const s = StyleSheet.create({
   scrollArea: { flex: 1 },
   group: { marginBottom: 6 },
   groupLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    textTransform: "uppercase",
+    fontSize: 12,
+    fontWeight: "500",
     letterSpacing: 0.6,
     paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 2,
+    paddingVertical: 8,
   },
   row: {
     flexDirection: "row",

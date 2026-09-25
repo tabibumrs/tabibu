@@ -117,103 +117,99 @@ export function Sidebar() {
           className="flex-1"
           style={StyleSheet.absoluteFill}
         >
-        <View style={s.sidebarContent}>
-          {/* Pin toggle — keeps the rail expanded on touch / by preference */}
-          <Pressable
-            onPress={toggleSidebarPinned}
-            accessibilityRole="button"
-            accessibilityLabel={pinned ? "Collapse menu" : "Expand menu"}
-            style={[s.row, s.pinRow]}
-          >
-            <View style={s.iconSlot}>
-              <IconSymbol
-                name={pinned ? "chevron.left" : "line.3.horizontal"}
-                size={20}
-                color={c.labelMuted}
-              />
-            </View>
-            {expanded && (
-              <Text style={[s.rowLabel, { color: c.labelMuted }]}>Tabibu</Text>
-            )}
-          </Pressable>
+          <View style={s.sidebarContent}>
+            {/* Pin toggle — keeps the rail expanded on touch / by preference */}
+            <Pressable
+              onPress={toggleSidebarPinned}
+              accessibilityRole="button"
+              accessibilityLabel={pinned ? "Collapse menu" : "Expand menu"}
+              style={[s.row, s.pinRow]}
+            >
+              <View style={s.iconSlot}>
+                <IconSymbol name="sidebar.left" size={20} color={c.label} />
+              </View>
+              {expanded && (
+                <Text style={[s.rowLabel, { color: c.label }]}>Tabibu</Text>
+              )}
+            </Pressable>
 
-          <View style={s.scrollArea}>
-            {expanded ? (
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                style={{ flex: 1 }}
-              >
-                {/* Dashboard always at top — mirroring Settings pinned at bottom */}
-                {accessible.includes("dashboard") && (
-                  <RailRow
-                    module="dashboard"
-                    active={isActive("dashboard")}
-                    expanded
-                    starred={false}
-                    canStar={false}
-                    onPress={() => navigate("dashboard")}
-                    onToggleStar={() => {}}
-                    dark={dark}
-                  />
-                )}
-                {grouped.map(({ group, modules }) => (
-                  <View key={group} style={s.group}>
-                    <Text style={[s.groupLabel, { color: c.labelMuted }]}>
-                      {group}
-                    </Text>
-                    {modules.map((id) => (
-                      <RailRow
-                        key={id}
-                        module={id}
-                        active={isActive(id)}
-                        expanded
-                        starred={starred.includes(id)}
-                        canStar
-                        onPress={() => navigate(id)}
-                        onToggleStar={() => toggleStar(id)}
-                        dark={dark}
-                      />
-                    ))}
-                  </View>
-                ))}
-              </ScrollView>
-            ) : (
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                style={{ flex: 1 }}
-                contentContainerStyle={{ gap: 2 }}
-              >
-                {pinnedModules.map((id) => (
-                  <RailRow
-                    key={id}
-                    module={id}
-                    active={isActive(id)}
-                    expanded={false}
-                    starred
-                    canStar={false}
-                    onPress={() => navigate(id)}
-                    onToggleStar={() => toggleStar(id)}
-                    dark={dark}
-                  />
-                ))}
-              </ScrollView>
+            <View style={s.scrollArea}>
+              {expanded ? (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={{ flex: 1 }}
+                >
+                  {/* Dashboard always at top — mirroring Settings pinned at bottom */}
+                  {accessible.includes("dashboard") && (
+                    <RailRow
+                      module="dashboard"
+                      active={isActive("dashboard")}
+                      expanded
+                      starred={false}
+                      canStar={false}
+                      onPress={() => navigate("dashboard")}
+                      onToggleStar={() => {}}
+                      dark={dark}
+                    />
+                  )}
+                  {grouped.map(({ group, modules }) => (
+                    <View key={group} style={s.group}>
+                      <Text style={[s.groupLabel, { color: c.labelMuted }]}>
+                        {group}
+                      </Text>
+                      {modules.map((id) => (
+                        <RailRow
+                          key={id}
+                          module={id}
+                          active={isActive(id)}
+                          expanded
+                          starred={starred.includes(id)}
+                          canStar
+                          onPress={() => navigate(id)}
+                          onToggleStar={() => toggleStar(id)}
+                          dark={dark}
+                        />
+                      ))}
+                    </View>
+                  ))}
+                </ScrollView>
+              ) : (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ gap: 2 }}
+                >
+                  {pinnedModules.map((id) => (
+                    <RailRow
+                      key={id}
+                      module={id}
+                      active={isActive(id)}
+                      expanded={false}
+                      starred
+                      canStar={false}
+                      onPress={() => navigate(id)}
+                      onToggleStar={() => toggleStar(id)}
+                      dark={dark}
+                    />
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+
+            {/* Settings pinned to the bottom */}
+            {accessible.includes("settings") && (
+              <RailRow
+                module="settings"
+                active={isActive("settings")}
+                expanded={expanded}
+                starred={false}
+                canStar={false}
+                onPress={() => navigate("settings")}
+                onToggleStar={() => {}}
+                dark={dark}
+              />
             )}
           </View>
-
-          {/* Settings pinned to the bottom */}
-          {accessible.includes("settings") && (
-            <RailRow
-              module="settings"
-              active={isActive("settings")}
-              expanded={expanded}
-              starred={false}
-              canStar={false}
-              onPress={() => navigate("settings")}
-              onToggleStar={() => {}}
-              dark={dark}
-            />
-          )}
-        </View>
         </Glass>
       </Animated.View>
 
@@ -245,10 +241,10 @@ export function Sidebar() {
             accessibilityLabel="Search"
           >
             <View style={s.iconSlot}>
-              <IconSymbol name="magnifyingglass" size={20} color={c.labelMuted} />
+              <IconSymbol name="magnifyingglass" size={20} color={c.label} />
             </View>
             {expanded && (
-              <Text style={[s.rowLabel, { color: c.labelMuted }]}>Search</Text>
+              <Text style={[s.rowLabel, { color: c.label }]}>Search</Text>
             )}
           </HapticPressable>
         </Glass>
