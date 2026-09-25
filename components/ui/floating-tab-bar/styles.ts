@@ -55,7 +55,6 @@ export const s = StyleSheet.create({
   },
 
   // ── Mobile bar (!md) ──
-  tabButton: { alignItems: "center", justifyContent: "center", padding: 10 },
   mobileRow: {
     position: "absolute",
     flexDirection: "row",
@@ -87,10 +86,6 @@ export const s = StyleSheet.create({
     height: MOBILE_PILL_H,
     alignItems: "center",
   },
-  mobileTabFlex: { flex: 1 },
-  /** Groups the module icons so they share 4 of the pill's 5 slots, leaving
-   * the last for Settings or the overflow trigger. */
-  mobileIconsGroup: { flexDirection: "row", flex: 4 },
   searchButton: {
     position: "relative",
     width: SEARCH_SIZE,

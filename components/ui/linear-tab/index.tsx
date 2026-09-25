@@ -35,14 +35,19 @@ export function useExpandPill() {
   );
 
   // Flick up to open, flick down to close. Only acts on a settled state, so a
-  // flick mid-animation can't queue a competing transition.
-  const panGesture = Gesture.Pan().onEnd((event) => {
-    if (event.velocityY < -FLICK_VELOCITY && progress.value === 0) {
-      scheduleOnRN(setExpanded, true);
-    } else if (event.velocityY > FLICK_VELOCITY && progress.value === 1) {
-      scheduleOnRN(setExpanded, false);
-    }
-  });
+  // flick mid-animation can't queue a competing transition. failOffsetX cedes
+  // a horizontal drag to the icon row's own SegmentControl gesture nested
+  // inside this same pill, instead of this (outer, unconstrained-by-default)
+  // detector racing it for the touch.
+  const panGesture = Gesture.Pan()
+    .failOffsetX([-10, 10])
+    .onEnd((event) => {
+      if (event.velocityY < -FLICK_VELOCITY && progress.value === 0) {
+        scheduleOnRN(setExpanded, true);
+      } else if (event.velocityY > FLICK_VELOCITY && progress.value === 1) {
+        scheduleOnRN(setExpanded, false);
+      }
+    });
 
   return { progress, expanded, setExpanded, toggle, panGesture };
 }

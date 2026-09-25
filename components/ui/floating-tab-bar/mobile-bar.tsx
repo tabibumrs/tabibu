@@ -11,9 +11,9 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Glass, GlassContainer } from "@/components/ui/glass";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { Grid } from "@/components/ui/grid";
+import { SegmentControl } from "@/components/ui/segment-control";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { useUIStore } from "@/store/ui-store";
-import { cn } from "@/lib/utils";
 import { MODULE_REGISTRY, type ScreenModule } from "@/lib/modules";
 import {
   useExpandPill,
@@ -86,6 +86,46 @@ export function MobileBar() {
     toggle: toggleOverflow,
     panGesture,
   } = useExpandPill();
+
+  // One SegmentControl spans the whole collapsed row — the trailing slot
+  // (overflow toggle, or Settings once there's no overflow) is just another
+  // segment with its own onSelect, so drag-to-select reaches it too instead
+  // of stopping at the module icons.
+  const trailingSegment = hasOverflow
+    ? {
+        id: "__overflow__",
+        icon: expanded ? "xmark" : "circle.grid.3x3.fill",
+        label: expanded ? "Hide more modules" : "Show more modules",
+        onSelect: toggleOverflow,
+      }
+    : accessible.includes("settings")
+      ? {
+          id: "settings",
+          icon: MODULE_REGISTRY.settings.sfSymbol,
+          label: MODULE_REGISTRY.settings.label,
+          onSelect: () => navigate("settings"),
+        }
+      : null;
+
+  const segmentItems = [
+    ...visibleModules.map((id) => ({
+      id,
+      icon: MODULE_REGISTRY[id].sfSymbol,
+      label: MODULE_REGISTRY[id].label,
+      onSelect: () => {
+        navigate(id);
+        setExpanded(false);
+      },
+    })),
+    ...(trailingSegment ? [trailingSegment] : []),
+  ];
+
+  const selectedSegmentId = expanded
+    ? "__overflow__"
+    : (visibleModules.find((id) => isActive(id)) ??
+      (accessible.includes("settings") && isActive("settings")
+        ? "settings"
+        : ""));
 
   const expandedPillHeight =
     MOBILE_PILL_H + expandedMenuHeight(overflowItems.length);
@@ -171,80 +211,19 @@ export function MobileBar() {
                     />
                   </View>
                 )}
-
                 <View style={[s.mobileTabRow, s.mobileTabRowBottom]}>
-                  {/* Stays visible and interactive while the menu is open — the
-                    user may well have opened it looking for something that turns
-                    out to be right here, so tapping one navigates and collapses
-                    rather than being dead space behind the panel. */}
-                  <View style={s.mobileIconsGroup}>
-                    {visibleModules.map((id) => (
-                      <HapticPressable
-                        key={id}
-                        onPress={() => {
-                          navigate(id);
-                          setExpanded(false);
-                        }}
-                        style={[s.tabButton, s.mobileTabFlex]}
-                        accessibilityRole="button"
-                        accessibilityLabel={MODULE_REGISTRY[id].label}
-                        accessibilityState={{ selected: isActive(id) }}
-                        className={cn(
-                          "rounded-full",
-                          isActive(id) && "bg-accent",
-                        )}
-                      >
-                        <IconSymbol
-                          name={MODULE_REGISTRY[id].sfSymbol as any}
-                          size={ICON_SIZE}
-                          color={isActive(id) ? primaryColor : c.inactive}
-                        />
-                      </HapticPressable>
-                    ))}
-                  </View>
-
-                  {/* Settings keeps the trailing slot until there's overflow,
-                      at which point the trigger takes it and Settings moves
-                      into the expanded menu. */}
-                  {hasOverflow ? (
-                    <HapticPressable
-                      onPress={toggleOverflow}
-                      style={[s.tabButton, s.mobileTabFlex]}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        expanded ? "Hide more modules" : "Show more modules"
-                      }
-                      accessibilityState={{ expanded }}
-                    >
-                      <IconSymbol
-                        name={expanded ? "xmark" : "circle.grid.3x3.fill"}
-                        size={ICON_SIZE}
-                        color={expanded ? primaryColor : c.inactive}
-                      />
-                    </HapticPressable>
-                  ) : accessible.includes("settings") ? (
-                    <HapticPressable
-                      onPress={() => navigate("settings")}
-                      style={[s.tabButton, s.mobileTabFlex]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Settings"
-                      accessibilityState={{ selected: isActive("settings") }}
-                    >
-                      <IconSymbol
-                        name={MODULE_REGISTRY.settings.sfSymbol as any}
-                        size={ICON_SIZE}
-                        color={isActive("settings") ? primaryColor : c.inactive}
-                      />
-                    </HapticPressable>
-                  ) : null}
+                  <SegmentControl
+                    items={segmentItems}
+                    selectedId={selectedSegmentId}
+                    activeColor={primaryColor}
+                    inactiveColor={c.inactive}
+                    iconSize={ICON_SIZE}
+                  />
                 </View>
               </Glass>
             </Animated.View>
           </GestureDetector>
 
-          {/* Search button — sits to the right of the tab pill. Stays fully
-              available while the overflow menu is open; opening search collapses
-              the menu instead (see the effect above). */}
           <Glass
             interactive
             radius={SIDEBAR_RADIUS}
