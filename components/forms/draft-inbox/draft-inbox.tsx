@@ -69,6 +69,7 @@ function ExpandedPanel({
           accessibilityRole="button"
           accessibilityLabel="Close"
           style={{ padding: 4 }}
+          hitSlop={10}
         >
           <IconSymbol name="xmark" size={16} color={mutedColor} />
         </HapticPressable>
@@ -167,6 +168,7 @@ export function DraftInboxPill() {
             accessibilityRole="button"
             accessibilityLabel={`${totalCount} in progress`}
             style={styles.collapsedRow}
+            hitSlop={10}
           >
             <IconSymbol name="doc.text" size={14} color={fgColor} />
             <Text
