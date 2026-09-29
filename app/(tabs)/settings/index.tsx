@@ -103,7 +103,7 @@ export default function SettingsScreenHome() {
         />
       </SettingsSection>
 
-      <BottomSheet ref={pickerSheetRef} snapPoints={["60%"]}>
+      <BottomSheet ref={pickerSheetRef} snapPoints={[0.6]}>
         <ProfilePicker
           context="settings"
           onAdd={handleAdd}

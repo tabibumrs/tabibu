@@ -4,7 +4,9 @@ import { useDraft } from "@/hooks/use-draft";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { buildInstanceId } from "@/lib/forms/instance";
 import { formScreenPath } from "@/lib/forms/runtime";
+import { diff } from "@/lib/forms";
 import type { FormContext, FormDefinition, FormDraft } from "@/types/forms";
+import type { BottomSheetMethods } from "@/components/ui/bottom-sheet/bottom-sheet";
 
 /**
  * Step-orchestration machine (draft persistence, validate-save-advance,
@@ -19,8 +21,13 @@ export function useFormRuntime<TDraft extends FormDraft>(
   // and GlobalFormSheetHost isn't a routed screen. Draft persistence is
   // unaffected either way; this only gates the confirm-before-dismiss prompt.
   guardUnsavedChanges = true,
+  sheet = false,
+  // Optional — only form-host.tsx's screen mode omits it, since
+  // useUnsavedChangesGuard only reads sheetRef when `sheet` is true.
+  sheetRef?: React.RefObject<BottomSheetMethods | null>,
 ) {
   const instanceId = buildInstanceId(definition.id, context);
+  const initialDraft = definition.initialDraft(context);
 
   const {
     value: draft,
@@ -36,7 +43,7 @@ export function useFormRuntime<TDraft extends FormDraft>(
     formId: definition.id,
     context,
     presentation: definition.presentation ?? "screen",
-    initial: definition.initialDraft(context),
+    initial: initialDraft,
   });
 
   const [saving, setSaving] = useState(false);
@@ -61,17 +68,41 @@ export function useFormRuntime<TDraft extends FormDraft>(
   const animateEnter = !isInitialRenderRef.current;
   isInitialRenderRef.current = false;
 
-  useUnsavedChangesGuard({
+  // `step`/`savedStep` alone only ever catch a *multi*-step form that's
+  // been navigated past its first step — a single-step form's `step` stays
+  // 0 for its whole life, so that check alone can never fire no matter how
+  // many fields the user fills in. `diff` against the form's own
+  // `initialDraft(context)` (excluding the two host-bookkeeping fields
+  // themselves) catches real field edits on ANY form, step count aside;
+  // the step-progress check stays alongside it for a multi-step form where
+  // the user has advanced past a step with no fields of its own to edit
+  // (rare, but real progress worth protecting either way).
+  const { step: _initialStep, savedStep: _initialSavedStep, ...initialFields } =
+    initialDraft;
+  const { step: _draftStep, savedStep: _draftSavedStep, ...draftFields } =
+    draft;
+  const hasFieldEdits =
+    Object.keys(diff(initialFields, draftFields)).length > 0;
+
+  const { requestDismiss } = useUnsavedChangesGuard({
     when:
       guardUnsavedChanges &&
-      draft.step > 0 &&
-      draft.savedStep < definition.steps.length - 1,
+      (hasFieldEdits ||
+        (draft.step > 0 && draft.savedStep < definition.steps.length - 1)),
     onDiscard: discard,
+    sheet: sheet,
+    sheetRef: sheetRef,
   });
 
   function handleBack() {
     if (draft.step > 0) {
       setDraft({ ...draft, step: draft.step - 1 });
+    } else if (sheet) {
+      // Screen mode's onDismiss (router.back()) is its own interception
+      // point via usePreventRemove; sheet mode has no such automatic hook,
+      // so it goes through the guard's own requestDismiss instead — see
+      // useUnsavedChangesGuard's doc comment for why the two differ.
+      requestDismiss();
     } else {
       onDismiss();
     }
@@ -124,5 +155,9 @@ export function useFormRuntime<TDraft extends FormDraft>(
     handleBack,
     handleNext,
     isLast: draft.step === definition.steps.length - 1,
+    /** Sheet mode only — wire to BottomSheet's `onRequestClose` so its X
+     * button (rendered when `dismissable={false}`) goes through the same
+     * Keep/Discard guard as the step-0 Back button above. */
+    requestDismiss,
   };
 }

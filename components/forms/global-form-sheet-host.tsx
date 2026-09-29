@@ -1,7 +1,9 @@
+import { useRef } from "react";
+import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
 import { getForm } from "@/lib/forms/registry";
 import { useUIStore } from "@/store/ui-store";
 import type { FormContext, FormDefinition, FormDraft } from "@/types/forms";
-import { FormFooter, FormStepBody } from "./form-renderer";
+import { FormStepBody } from "./form-renderer";
 import { FormSheet } from "./form-sheet";
 import { useFormRuntime } from "./use-form-runtime";
 
@@ -32,7 +34,18 @@ function ResolvedFormSheetHost<TDraft extends FormDraft>({
   definition: FormDefinition<TDraft>;
   context: FormContext;
 }) {
+  const sheetRef = useRef<BottomSheetMethods>(null);
+  // Fires once the sheet has actually finished dismissing — only then is
+  // it safe to clear the store (which unmounts this host).
   const onDismiss = () => useUIStore.getState().closeFormSheet();
+  // What the runtime calls on successful completion: ask the sheet to
+  // dismiss itself natively; `onDismiss` above follows. Cancel paths (the
+  // footer's Back on step 0, the X button) go through the guarded
+  // `requestDismiss` returned below instead — see useFormRuntime's own
+  // comment on why completion doesn't need the guard but those do.
+  const rawDismiss = () => {
+    void sheetRef.current?.dismiss();
+  };
   const {
     draft,
     setDraft,
@@ -43,11 +56,14 @@ function ResolvedFormSheetHost<TDraft extends FormDraft>({
     handleBack,
     handleNext,
     isLast,
+    requestDismiss,
   } = useFormRuntime(
     definition,
     context,
-    onDismiss,
-    /* guardUnsavedChanges */ false,
+    rawDismiss,
+    true /* guardUnsavedChanges */,
+    true /* sheet */,
+    sheetRef,
   );
 
   return (
@@ -56,14 +72,26 @@ function ResolvedFormSheetHost<TDraft extends FormDraft>({
       context={context}
       draft={draft}
       onDismiss={onDismiss}
-      footer={
-        <FormFooter
-          onBack={handleBack}
-          onNext={handleNext}
-          saving={saving}
-          isLast={isLast}
-        />
-      }
+      sheetRef={sheetRef}
+      dismissable={false}
+      onRequestClose={requestDismiss}
+      actions={[
+        {
+          key: "back",
+          label: "Back",
+          icon: "chevron.left",
+          onPress: handleBack,
+          disabled: saving,
+        },
+        {
+          key: "next",
+          label: isLast ? "Submit" : "Next",
+          icon: isLast ? "checkmark" : "chevron.right",
+          onPress: handleNext,
+          primary: true,
+          loading: saving,
+        },
+      ]}
     >
       <FormStepBody
         definition={definition}

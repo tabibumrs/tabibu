@@ -1,4 +1,6 @@
 import React, {
+  createContext,
+  useContext,
   useEffect,
   useState,
   useMemo,
@@ -10,8 +12,10 @@ import React, {
 import { View, Text, Pressable } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { deepClone } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { formatLabel } from "@/lib/forms";
 import { Field } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -29,6 +33,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TagsInput } from "@/components/ui/tags-input";
 import { Collapsible } from "@/components/ui/collapsible";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useInsideBottomSheet } from "@/components/ui/bottom-sheet/bottom-sheet-context";
 
 /**
  * DynamicForm — one config-driven form engine, two ways to get a field list:
@@ -37,6 +42,19 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
  * 1:1 to a backend type, where field types are inferred from the model's
  * own values and `config` overrides per-key where inference isn't enough.
  */
+
+/**
+ * "screen" | "sheet" — same vocabulary as `FormDefinition.presentation`.
+ * Set explicitly, or left to default from `useInsideBottomSheet()` (true ->
+ * "sheet") when the form is rendered inside a BottomSheet without saying so
+ * itself. Read by the `select` field type: a plain overlay Select measures
+ * its trigger and portals its options assuming they share one native
+ * window, which a `select` inside a *different* sheet's own native window
+ * (TrueSheet) breaks — `presentation="sheet"` there stacks a second native
+ * sheet instead, sidestepping the cross-window anchoring entirely.
+ */
+export type FormPresentation = "screen" | "sheet";
+const FormPresentationContext = createContext<FormPresentation>("screen");
 
 export type FieldType =
   | "text"
@@ -168,12 +186,16 @@ interface DynamicFormFieldsProps {
   fields: FieldConfig[];
   values: FormValues;
   onChange: (key: string, value: unknown) => void;
+  /** @default "screen", or "sheet" when useInsideBottomSheet() is true */
+  presentation?: FormPresentation;
 }
 
 interface DynamicFormModelProps<T extends object> {
   model: T;
   config?: FieldOverrides<T>;
   onChange?: (model: T) => void;
+  /** @default "screen", or "sheet" when useInsideBottomSheet() is true */
+  presentation?: FormPresentation;
 }
 
 export type DynamicFormProps<T extends object = Record<string, unknown>> =
@@ -296,10 +318,19 @@ function modelToFields<T extends object>(
 
 // ─── Per-field control rendering ─────────────────────────────────────────
 
+/**
+ * Overrides that strip a control's own chrome (border, background, padding,
+ * fixed height) so it sits flush inside its FieldShell — the shell is the
+ * field's one surface now, not the control.
+ */
+const BARE = "border-0 bg-transparent rounded-none px-0 py-0";
+const BARE_INPUT = `${BARE} h-auto min-h-6`;
+
 function renderControl(
   type: FieldType,
   field: ResolvedField,
   onChange: (value: unknown) => void,
+  presentation: FormPresentation,
 ): ReactNode {
   const disabled = field.disabled;
   const strValue = typeof field.value === "string" ? field.value : "";
@@ -312,6 +343,7 @@ function renderControl(
           onChangeText={onChange}
           placeholder={field.placeholder}
           editable={!disabled}
+          className={BARE}
         />
       );
     case "password":
@@ -321,6 +353,8 @@ function renderControl(
           onChangeText={onChange}
           placeholder={field.placeholder}
           editable={!disabled}
+          variant="ghost"
+          className={BARE_INPUT}
         />
       );
     case "phone":
@@ -329,6 +363,8 @@ function renderControl(
           value={strValue}
           onChangeText={onChange}
           editable={!disabled}
+          variant="ghost"
+          className={`${BARE} min-h-0`}
         />
       );
     case "masked":
@@ -340,6 +376,8 @@ function renderControl(
           onChangeText={(masked) => onChange(masked)}
           placeholder={field.placeholder}
           editable={!disabled}
+          variant="ghost"
+          className={`${BARE} min-h-0`}
         />
       );
     case "otp":
@@ -355,6 +393,7 @@ function renderControl(
               max={typeof field.max === "number" ? field.max : undefined}
               step={field.step}
               editable={!disabled}
+              className="border-0 bg-transparent"
             />
           </View>
           {field.unit ? (
@@ -386,6 +425,7 @@ function renderControl(
           min={field.min instanceof Date ? field.min : undefined}
           max={field.max instanceof Date ? field.max : undefined}
           placeholder={field.placeholder}
+          className={`${BARE} min-h-0`}
         />
       );
     case "select":
@@ -400,12 +440,19 @@ function renderControl(
           onValueChange={onChange}
           placeholder={field.placeholder}
           searchable={field.searchable}
-          className="h-12 rounded-2xl border-continuous"
-          presentation="overlay"
+          className={BARE}
+          disabled={disabled}
+          presentation={presentation === "sheet" ? "sheet" : "overlay"}
         />
       );
     case "async-select":
-      return <AsyncSelectControl field={field} onChange={onChange} />;
+      return (
+        <AsyncSelectControl
+          field={field}
+          onChange={onChange}
+          presentation={presentation === "sheet" ? "sheet" : "overlay"}
+        />
+      );
     case "radio-group":
       return (
         <RadioGroup value={strValue} onValueChange={onChange}>
@@ -458,6 +505,8 @@ function renderControl(
             ) : undefined
           }
           interactiveContent={false}
+          variant="ghost"
+          className={BARE_INPUT}
         />
       );
   }
@@ -478,9 +527,11 @@ const ASYNC_SELECT_MIN_QUERY_LENGTH = 2;
 function AsyncSelectControl({
   field,
   onChange,
+  presentation,
 }: {
   field: ResolvedField;
   onChange: (value: unknown) => void;
+  presentation: "overlay" | "sheet";
 }) {
   const onSearch = field.onSearch;
   const [query, setQuery] = useState(field.selectedLabel ?? "");
@@ -496,12 +547,19 @@ function AsyncSelectControl({
   }, [field.selectedLabel]);
 
   useEffect(() => {
+    // Bumped unconditionally, before the early return below — otherwise
+    // clearing the field (or backspacing under the minimum length) doesn't
+    // invalidate a still-in-flight request for the *previous* query, and a
+    // slow response for it can land after a since-cleared field already
+    // reset `options`, silently repopulating a list nothing asked for
+    // anymore. A short/empty query has to retire every older one just as
+    // surely as a new search does.
+    const id = ++requestId.current;
     if (!onSearch || query.trim().length < ASYNC_SELECT_MIN_QUERY_LENGTH) {
       setOptions([]);
       setLoading(false);
       return;
     }
-    const id = ++requestId.current;
     setLoading(true);
     const timer = setTimeout(() => {
       onSearch(query).then((results) => {
@@ -535,7 +593,8 @@ function AsyncSelectControl({
       placeholder={field.placeholder}
       disabled={field.disabled}
       clearable
-      className="h-12"
+      fieldClassName={BARE}
+      presentation={presentation}
     >
       {options.map((o) => (
         <Combobox.Item key={o.value} value={o.value} label={o.label} />
@@ -639,10 +698,7 @@ function ListField({
     <View className="gap-3">
       <Field.Label>{label}</Field.Label>
       {items.map((item, i) => (
-        <View
-          key={i}
-          className="gap-2 rounded-xl border border-border bg-card p-3 border-continuous"
-        >
+        <View key={i} className="gap-2 p-3">
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {field.itemLabel ? field.itemLabel(item, i) : `${label} ${i + 1}`}
@@ -697,6 +753,7 @@ function FieldRenderer({
 }) {
   const type = field.type ?? inferType(field.value);
   const label = field.label ?? formatLabel(field.key);
+  const presentation = useContext(FormPresentationContext);
 
   // Guarded by a ref (not a dependency-array skip) so the defaultMatch
   // auto-select (see FieldOverride.defaultMatch) fires at most once per
@@ -734,49 +791,67 @@ function FieldRenderer({
     return <ListField field={field} label={label} onChange={onChange} />;
   }
 
-  // Checkbox/boolean controls sit beside their label on one row instead of
-  // stacked like other input types — stacked left them looking disconnected.
-  if (type === "checkbox" || type === "boolean") {
-    const isCheckbox = type === "checkbox";
-    const control = renderControl(type, field, onChange);
-    const labelNode = (
-      <Field.Label className={isCheckbox ? "flex-1" : "w-auto max-w-[80%]"}>
-        {label}
-      </Field.Label>
-    );
+  const invalid = !!field.errors?.length;
+  // Revolut's field structure: label and control share one rounded surface.
+  // `bg-muted/50` — a shade off whatever it sits on, at half opacity, so a
+  // field on a translucent (Glass/blurred) sheet still lets it show through.
+  const shellClassName = cn(
+    "gap-0.5 rounded-2xl bg-muted/80 px-4 py-2.5 border-continuous",
+    invalid && "bg-danger-soft/50",
+  );
+  // Field.Label's own className reaches only its wrapper View — the text size
+  // lives on Label.Text, so it's styled there explicitly.
+  const labelClassName = "text-xs font-normal text-muted-foreground";
+  // Description and errors sit below the shell, outside it — the shell is
+  // only the field itself (label + control).
+  const below = (
+    <>
+      {field.description ? (
+        <Field.Description className="px-4">
+          {field.description}
+        </Field.Description>
+      ) : null}
+      <Field.Error errors={field.errors} className="px-4" />
+    </>
+  );
 
+  // Checkbox/boolean read as a row — label left, control right — on the
+  // same surface as every other field.
+  if (type === "checkbox" || type === "boolean") {
     return (
-      <Field required={field.required}>
-        <View className="flex-row items-center gap-2.5">
-          {isCheckbox ? (
-            <>
-              {control}
-              {labelNode}
-            </>
-          ) : (
-            <>
-              {labelNode}
-              {control}
-            </>
-          )}
-        </View>
-        {field.description ? (
-          <Field.Description>{field.description}</Field.Description>
-        ) : null}
-        <Field.Error errors={field.errors} />
-      </Field>
+      <View className="gap-1.5">
+        <Field
+          required={field.required}
+          invalid={invalid}
+          disabled={field.disabled}
+          orientation="horizontal"
+          className={cn(shellClassName, "py-3.5")}
+        >
+          <Field.Label className="flex-1">{label}</Field.Label>
+          {renderControl(type, field, onChange, presentation)}
+        </Field>
+        {below}
+      </View>
     );
   }
 
   return (
-    <Field required={field.required}>
-      <Field.Label>{label}</Field.Label>
-      {renderControl(type, field, onChange)}
-      {field.description ? (
-        <Field.Description>{field.description}</Field.Description>
-      ) : null}
-      <Field.Error errors={field.errors} />
-    </Field>
+    <View className="gap-1.5">
+      <Field
+        required={field.required}
+        invalid={invalid}
+        disabled={field.disabled}
+        className={type === "otp" ? "gap-1.5" : shellClassName}
+      >
+        <Field.Label>
+          <Label.Text className={labelClassName} asteriskClassName="text-xs">
+            {label}
+          </Label.Text>
+        </Field.Label>
+        {renderControl(type, field, onChange, presentation)}
+      </Field>
+      {below}
+    </View>
   );
 }
 
@@ -873,22 +948,29 @@ function DynamicFormInner<T extends object>(
   props: DynamicFormProps<T>,
   ref: Ref<DynamicFormHandle<T>>,
 ) {
-  if ("model" in props) {
-    return (
+  const insideSheet = useInsideBottomSheet();
+  const presentation = props.presentation ?? (insideSheet ? "sheet" : "screen");
+
+  const form =
+    "model" in props ? (
       <ModelDynamicForm
         model={props.model}
         config={props.config}
         onChange={props.onChange}
         formRef={ref}
       />
+    ) : (
+      <FieldsDynamicForm
+        fields={props.fields}
+        values={props.values}
+        onChange={props.onChange}
+      />
     );
-  }
+
   return (
-    <FieldsDynamicForm
-      fields={props.fields}
-      values={props.values}
-      onChange={props.onChange}
-    />
+    <FormPresentationContext.Provider value={presentation}>
+      {form}
+    </FormPresentationContext.Provider>
   );
 }
 

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text } from "react-native";
 import { router } from "expo-router";
 import {
   ScreenLayoutTabs,
@@ -15,6 +14,7 @@ import {
   DataRow,
   DataFooter,
   DataSkeletonRow,
+  DataEmptyState,
   type DataRowConfig,
   DataAction,
 } from "@/components/ui/data";
@@ -28,11 +28,14 @@ import type { ListOptions } from "@/types/api";
 import type { QueryParams } from "@/lib/api/http-client";
 import { listName, waitSince } from "@/lib/format";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { useTheme } from "@/hooks/use-theme";
 
 export default function TriageScreen() {
   const [listOptions, setListOptions] = useState<ListOptions | null>(null);
   const departments = useReferenceStore((s) => s.departments);
   const enums = useReferenceStore((s) => s.enums);
+  const { theme } = useTheme();
+
   // Real triage_priority_enum values ("emergency"/"urgent"/"not_urgent") —
   // same GET /enums flat catalog reference-store already fetches, mirroring
   // how patients/index.tsx derives its tabs from visitTypes.
@@ -109,6 +112,7 @@ export default function TriageScreen() {
       module: "triage",
       title: "Triage Queue",
       subtitle: "Patients currently queued",
+      backgroundColor: theme === "dark" ? "#000000" : "#FFFFFF",
       actions: [
         {
           label: "Refresh",
@@ -260,6 +264,16 @@ function TriageQueue({
   const departments = useReferenceStore((s) => s.departments);
   const { md } = useBreakpoint();
 
+  const filtersApplied = Object.keys(tabFilterValues ?? {}).length > 0;
+  function clearFilters() {
+    const keys = Object.keys(tabFilterValues ?? {});
+    if (keys.length === 0) return;
+    ctx.setFilterValues(tabId, {});
+    const routerParams: Record<string, undefined> = {};
+    for (const key of keys) routerParams[key] = undefined;
+    router.setParams(routerParams);
+  }
+
   const [entries, setEntries] = useState<PatientQueueEntry[]>([]);
   const [pageOptions, setPageOptions] = useState<ListOptions | null>(null);
   const [loading, setLoading] = useState(true);
@@ -290,11 +304,9 @@ function TriageQueue({
 
   async function handleRefresh() {
     setRefreshing(true);
-    return await load(
-      1,
-      pageOptions?.meta.per_page ?? PER_PAGE,
-      false,
-    ).finally(() => setRefreshing(false));
+    return await load(1, pageOptions?.meta.per_page ?? PER_PAGE, false).finally(
+      () => setRefreshing(false),
+    );
   }
 
   // Re-registers on every render so TriageScreen always holds this tab's
@@ -344,11 +356,13 @@ function TriageQueue({
       }}
       ListEmptyComponent={
         loading ? null : (
-          <View className="items-center py-10">
-            <Text className="text-sm text-muted-foreground">
-              No patients currently queued.
-            </Text>
-          </View>
+          <DataEmptyState
+            filtered={filtersApplied}
+            onClearFilters={clearFilters}
+            icon="heart.text.square"
+            title="No patients queued"
+            description="Patients will appear here as they're triaged."
+          />
         )
       }
       ListFooterComponent={

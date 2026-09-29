@@ -26,6 +26,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -55,9 +56,13 @@ import { Glass } from "@/components/ui/glass";
 import { Text, textChildren } from "@/components/ui/text";
 import { useBackHandler } from "@/hooks/use-back-handler";
 import { cn } from "@/lib/cn";
-import { BottomSheet } from "@/components/ui/bottom-sheet/panelui-bottom-sheet";
+import { TrueSheet } from "@lodev09/react-native-true-sheet";
+import { useSheetBackground } from "@/components/ui/bottom-sheet/use-sheet-background";
+import { InsideBottomSheetProvider } from "@/components/ui/bottom-sheet/bottom-sheet-context";
 import { InputGroup } from "@/components/ui/input-group";
+import { SearchField } from "@/components/ui/search-field";
 import { nativeSelectSupportsOptions } from "./native-select-contract";
+import { HapticPressable } from "../haptic-pressable";
 
 /** The floating/inline options list's own corner radius — `rounded-xl`. */
 const LIST_RADIUS = 12;
@@ -67,7 +72,7 @@ const selectVariants = tv({
     // `rounded-lg`, the same radius Button and Input use — a select sitting in
     // a form beside either of them should read as the same family of control.
     trigger:
-      "w-full flex-row items-center justify-between gap-3 rounded-lg border border-input bg-background px-4 py-3.5",
+      "w-full flex-row items-center justify-between gap-3 rounded-lg bg-popover px-4 py-3.5",
     triggerLabel: "flex-1 text-base font-medium text-foreground min-h-6",
     placeholder: "flex-1 text-base text-muted-foreground min-h-6",
     // Only the padding — the surface itself is `Glass` now (see the
@@ -399,6 +404,9 @@ export interface SelectProps {
    * `Select.Item` children still declare the options.
    */
   native?: boolean;
+  glass?: boolean;
+  interactive?: boolean;
+  radius?: number;
   /**
    * Native picker style. `menu` is a compact button opening a dropdown;
    * `wheel` is an always-visible rotor (iOS; falls back to `menu` elsewhere).
@@ -407,12 +415,93 @@ export interface SelectProps {
   children: ReactNode;
 }
 
+/**
+ * Bridges `presentation="sheet"`'s own open/close onto TrueSheet's
+ * ref-imperative present()/dismiss() — TrueSheet has no controlled-boolean
+ * form of its own. `children` already brings its own scrolling list
+ * (the `max-h-96` ScrollView above), so this doesn't wrap it in a second one
+ * — just tells TrueSheet a scrollable descendant exists.
+ *
+ * Not mounted until the field is opened for the first time (`mounted`),
+ * rather than always-mounted-but-dismissed. A form with several `sheet`
+ * selects otherwise puts one real `TrueSheetViewController` per field into
+ * TrueSheet's own native registry (allocated and registered at mount —
+ * `TrueSheetView.mm`'s `initWithFrame`/`didMoveToWindow` — well before
+ * `.present()` is ever called), still unpresented but sitting alongside the
+ * parent sheet for as long as the field exists. That's the one concrete,
+ * reproducible difference between a form-in-a-sheet (many such fields) and
+ * a bare `<Select>` (none) — matching exactly which sheets lose their
+ * Liquid Glass background and iOS 26 floating chrome. Once opened, the
+ * sheet stays mounted (`present()`/`dismiss()` toggle it after that) rather
+ * than unmounting again, so a reopen is instant.
+ *
+ * `presentedRef` additionally guards `.dismiss()` from ever firing before
+ * `.present()` has actually run.
+ *
+ * `anchor="right"` + `maxContentWidth` match BottomSheet's own side-sheet
+ * treatment on wide layouts (components/ui/bottom-sheet/bottom-sheet.tsx) —
+ * stacked on top of a parent sheet that's itself docked to the right, a
+ * plain full-width sheet reads as an unrelated overlay rather than a nested
+ * panel of the same one.
+ */
+function SelectSheet({
+  open,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const sheetRef = useRef<TrueSheet>(null);
+  const { onDetentChange: handleDetentChange, ...background } =
+    useSheetBackground();
+  const presentedRef = useRef(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (open) {
+      sheetRef.current?.present();
+      presentedRef.current = true;
+    } else if (presentedRef.current) {
+      sheetRef.current?.dismiss();
+    }
+  }, [mounted, open]);
+
+  if (!mounted) return null;
+
+  return (
+    <TrueSheet
+      ref={sheetRef}
+      anchor="right"
+      maxContentWidth={400}
+      scrollable
+      detached
+      {...background}
+      onDidDismiss={onClose}
+      onDetentChange={handleDetentChange}
+    >
+      <InsideBottomSheetProvider value={true}>
+        <View className="p-4">{children}</View>
+      </InsideBottomSheetProvider>
+    </TrueSheet>
+  );
+}
+
 function SelectRoot({
   className,
   value,
   valueLabel,
   onValueChange,
   placeholder = "Select an option",
+  glass,
+  interactive,
+  radius,
   disabled,
   triggerClassName,
   valueClassName,
@@ -563,16 +652,26 @@ function SelectRoot({
     );
   }
 
+  const chevronNode = (
+    <Animated.View style={chevronStyle}>
+      <ChevronDownIcon
+        color={typeof chevronColor === "string" ? chevronColor : "#737373"}
+      />
+    </Animated.View>
+  );
+
   const trigger = (
-    <Pressable
+    <HapticPressable
       ref={triggerRef}
-      // A trigger owning an options list is a combobox, not a button —
-      // `expanded` only means anything on a role that can be expanded.
+      glass={glass}
+      interactive={interactive}
+      radius={radius}
       accessibilityRole="combobox"
       accessibilityState={{ disabled: !!disabled, expanded: open }}
       disabled={disabled}
       onPress={toggle}
       className={slots.trigger({ className: triggerClassName })}
+      fallbackClassName="border border-border bg-card"
     >
       {selectedLabel ? (
         <Text className={slots.triggerLabel({ className: valueClassName })}>
@@ -585,12 +684,8 @@ function SelectRoot({
           {placeholder}
         </Text>
       )}
-      <Animated.View style={chevronStyle}>
-        <ChevronDownIcon
-          color={typeof chevronColor === "string" ? chevronColor : "#737373"}
-        />
-      </Animated.View>
-    </Pressable>
+      {chevronNode}
+    </HapticPressable>
   );
 
   // Built once here, not per presentation — the three surfaces only differ in
@@ -638,38 +733,40 @@ function SelectRoot({
         <View className={className}>{trigger}</View>
         {/* The sheet only ever reports a close — it is opened from the
             trigger — and close() has the chevron to put back. */}
-        <BottomSheet
-          open={open}
-          onOpenChange={(next) => {
-            if (!next) close();
-          }}
-        >
-          <BottomSheet.Content>
-            {/* BottomSheet.Content portals its children out of this subtree —
-                re-provide the select context so Select.Item keeps working. */}
-            <SelectContext.Provider value={context}>
-              {title ? (
-                <Text size="lg" weight="semibold" className="mb-2 px-3">
-                  {title}
-                </Text>
-              ) : null}
-              {search ? <View className="px-1">{search}</View> : null}
-              <ScrollView
-                bounces={false}
-                className="max-h-96"
-                // The filter is a text field above a scroller: dismissing the
-                // keyboard on a drag is what lets you look at what you filtered
-                // to without first tapping somewhere neutral.
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-              >
-                <View className={slots.options({ className: listClassName })}>
-                  {optionList}
-                </View>
-              </ScrollView>
-            </SelectContext.Provider>
-          </BottomSheet.Content>
-        </BottomSheet>
+        <SelectSheet open={open} onClose={close}>
+          {/* Re-provide the select context — the sheet portals its children
+              out of this subtree, so Select.Item would otherwise lose it. */}
+          <SelectContext.Provider value={context}>
+            {title ? (
+              <Text size="lg" weight="semibold" className="mb-2 px-3">
+                {title}
+              </Text>
+            ) : null}
+            {searchable ? (
+              <View className="pb-3">
+                <SearchField
+                  value={query}
+                  onChangeText={setQuery}
+                  onClose={close}
+                  placeholder={searchPlaceholder}
+                />
+              </View>
+            ) : null}
+            <ScrollView
+              bounces={false}
+              className="max-h-96"
+              // The filter is a text field above a scroller: dismissing the
+              // keyboard on a drag is what lets you look at what you filtered
+              // to without first tapping somewhere neutral.
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+            >
+              <View className={slots.options({ className: listClassName })}>
+                {optionList}
+              </View>
+            </ScrollView>
+          </SelectContext.Provider>
+        </SelectSheet>
       </SelectContext.Provider>
     );
   }

@@ -82,6 +82,11 @@ export interface ScreenLayoutConfig {
   title: string;
   /** One-line description under the title (e.g. "Manage and search patient records"). */
   subtitle?: string;
+  /** The screen's own backdrop — the scroll content area, the tab
+   * container (tabbed screens), and the header's fade-to-background
+   * gradient all paint this color. Defaults to the global theme
+   * "background" token when omitted. */
+  backgroundColor?: string;
   /** Background image behind the header. Defaults to partial-react-logo.png. */
   headerImage?: ImageSourcePropType;
   /** expo-image blurRadius applied to headerImage. @default 20 */

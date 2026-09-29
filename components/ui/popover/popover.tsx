@@ -60,12 +60,14 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { FocusRestorePortal } from "@/components/ui/portal";
 import { Glass } from "@/components/ui/glass";
 import { Scrim } from "@/components/ui/scrim";
 import { useBackHandler } from "@/hooks/use-back-handler";
 import { NativeHost, getSwiftUI } from "@/lib/native";
-import { BottomSheet } from "@/components/ui/bottom-sheet/panelui-bottom-sheet";
+import { useSheetBackground } from "@/components/ui/bottom-sheet/use-sheet-background";
+import { InsideBottomSheetProvider } from "@/components/ui/bottom-sheet/bottom-sheet-context";
 import { Text, type TextProps, textChildren } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 
@@ -75,17 +77,6 @@ const DEFAULT_OFFSET = 8;
 const SCREEN_MARGIN = 12;
 /** Side of the arrow square before it is rotated 45°. */
 const ARROW_SIZE = 12;
-/**
- * Headroom the sheet presentation leaves for the close button.
- *
- * That button floats over the sheet's top-end corner rather than sitting in the
- * flow, so nothing below it is pushed out of its way. The sheet's own padding
- * and grabber put the first child 24 points down; the button's lower edge is at
- * 44. This is the difference, plus a little air — enough that a panel's first
- * row clears the button instead of being drawn under it.
- */
-const SHEET_CLOSE_CLEARANCE = 24;
-
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 export type PopoverAlign = "start" | "center" | "end";
 
@@ -659,20 +650,19 @@ function PopoverContent({
   }));
 
   /*
-   * The sheet presentation hands off entirely to BottomSheet — it owns its own
+   * The sheet presentation hands off entirely to TrueSheet — it owns its own
    * portal, backdrop and dismiss gesture, so there is nothing to anchor here.
    * The context is re-provided inside so Popover.Close keeps closing it.
    *
    * `width` still means something, though. A sheet is the full width of the
    * screen and lays its children out in a column, so a panel sized to its
    * content takes the cross-axis *start* and ends up flush against one edge —
-   * the right-hand one under RTL, directly below the close button. Centring it
-   * is what makes `width="content-fit"` mean the same thing in both
-   * presentations.
+   * centring it is what makes `width="content-fit"` mean the same thing in
+   * both presentations.
    *
    * The className goes on an inner view rather than on the sheet: passed to
    * the surface it is merged into the sheet's own padding classes and replaces
-   * them, so a panel asking for `p-3` silently strips the sheet's `px-5 pt-2`.
+   * them, so a panel asking for `p-3` silently strips the sheet's own.
    */
   /*
    * Already drawn. Under `native` the root reads this element's props and
@@ -683,29 +673,23 @@ function PopoverContent({
 
   if (presentation === "bottom-sheet") {
     return (
-      <BottomSheet open={open} onOpenChange={setOpen}>
-        <BottomSheet.Content dismissible={dismissible}>
-          <PopoverContext.Provider value={context}>
-            <View
-              className={cn(
-                width === "content-fit" && "self-center",
-                className,
-              )}
-              style={[
-                width === "full" || width === "trigger"
-                  ? { width: "100%" }
-                  : null,
-                typeof width === "number" ? { width } : null,
-                minWidth === undefined ? null : { minWidth },
-                { paddingTop: SHEET_CLOSE_CLEARANCE },
-                style,
-              ]}
-            >
-              {textChildren(children)}
-            </View>
-          </PopoverContext.Provider>
-        </BottomSheet.Content>
-      </BottomSheet>
+      <PopoverBottomSheet open={open} onOpenChange={setOpen} dismissible={dismissible}>
+        <PopoverContext.Provider value={context}>
+          <View
+            className={cn(width === "content-fit" && "self-center", className)}
+            style={[
+              width === "full" || width === "trigger"
+                ? { width: "100%" }
+                : null,
+              typeof width === "number" ? { width } : null,
+              minWidth === undefined ? null : { minWidth },
+              style,
+            ]}
+          >
+            {textChildren(children)}
+          </View>
+        </PopoverContext.Provider>
+      </PopoverBottomSheet>
     );
   }
 
@@ -828,6 +812,81 @@ function PopoverContent({
         </View>
       </PopoverContext.Provider>
     </FocusRestorePortal>
+  );
+}
+
+/**
+ * Bridges Popover's own controlled `open`/`onOpenChange` onto TrueSheet's
+ * ref-imperative present()/dismiss() — TrueSheet has no controlled-boolean
+ * form of its own. `onDidDismiss` reports every dismissal (swipe, backdrop
+ * tap, or our own `.dismiss()` call alike), so `onOpenChange(false)` is
+ * always the right thing to forward, same as a real controlled component.
+ *
+ * Not mounted until first opened (`mounted`) — see the identical reasoning
+ * on SelectSheet (components/ui/select/panelui-select.tsx): an
+ * always-mounted-but-dismissed TrueSheet still allocates and registers a
+ * real native `TrueSheetViewController` at mount, which is enough to knock
+ * out a parent sheet's Liquid Glass background and iOS 26 floating chrome.
+ *
+ * `presentedRef` additionally guards `.dismiss()` from firing before
+ * `.present()` ever ran — `open` starts `false` on mount, and dismissing a
+ * sheet that was never presented has nothing to dismiss natively ("No sheet
+ * found with tag ..."). `anchor`/`maxContentWidth` match BottomSheet's own
+ * side-sheet treatment (components/ui/bottom-sheet/bottom-sheet.tsx) so a
+ * popover stacked on top of a parent sheet nests visually rather than
+ * reading as an unrelated full-width sheet.
+ */
+function PopoverBottomSheet({
+  open,
+  onOpenChange,
+  dismissible,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  dismissible: boolean;
+  children: ReactNode;
+}) {
+  const sheetRef = useRef<TrueSheet>(null);
+  const { onDetentChange: handleDetentChange, ...background } =
+    useSheetBackground();
+  const presentedRef = useRef(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (open) {
+      sheetRef.current?.present();
+      presentedRef.current = true;
+    } else if (presentedRef.current) {
+      sheetRef.current?.dismiss();
+    }
+  }, [mounted, open]);
+
+  if (!mounted) return null;
+
+  return (
+    <TrueSheet
+      ref={sheetRef}
+      anchor="right"
+      maxContentWidth={400}
+      dismissible={dismissible}
+      scrollable
+      detached
+      {...background}
+      onDidDismiss={() => onOpenChange(false)}
+      onDetentChange={handleDetentChange}
+    >
+      <InsideBottomSheetProvider value={true}>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {children}
+        </ScrollView>
+      </InsideBottomSheetProvider>
+    </TrueSheet>
   );
 }
 

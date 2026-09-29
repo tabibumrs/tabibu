@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
   BottomSheet,
   type BottomSheetMethods,
+  type SheetAction,
 } from "@/components/ui/bottom-sheet";
 import type { FormContext, FormDefinition, FormDraft } from "@/types/forms";
 import { FormHeader } from "./form-renderer";
@@ -12,7 +13,15 @@ interface FormSheetProps<TDraft extends FormDraft> {
   draft: TDraft;
   onDismiss: () => void;
   children: ReactNode;
-  footer?: ReactElement;
+  actions?: SheetAction[];
+  /** Lets the caller dismiss the sheet natively (animated) — clearing the
+   * caller's own state should wait for `onDismiss`, which fires once the
+   * sheet has actually gone, not unmount it out from under the animation. */
+  sheetRef?: RefObject<BottomSheetMethods | null>;
+  /** See BottomSheet's own doc comment — forwarded unchanged. */
+  dismissable?: boolean;
+  /** See BottomSheet's own doc comment — forwarded unchanged. */
+  onRequestClose?: () => void;
 }
 
 /** md+ presentation — a sheet on native, a side Drawer on wide screens, via
@@ -26,28 +35,34 @@ export function FormSheet<TDraft extends FormDraft>({
   draft,
   onDismiss,
   children,
-  footer,
+  actions,
+  sheetRef: externalRef,
+  dismissable,
+  onRequestClose,
 }: FormSheetProps<TDraft>) {
-  const sheetRef = useRef<BottomSheetMethods>(null);
+  const internalRef = useRef<BottomSheetMethods>(null);
+  const sheetRef = externalRef ?? internalRef;
 
   useEffect(() => {
     sheetRef.current?.present();
-  }, []);
+  }, [sheetRef]);
 
   return (
     <BottomSheet
       ref={sheetRef}
-      dragHandleOnly={true}
       header={
         <FormHeader
           definition={definition}
           context={context}
           draft={draft}
           onDismiss={onDismiss}
+          presentation="sheet"
         />
       }
-      footer={footer}
+      actions={actions}
       onDismiss={onDismiss}
+      dismissable={dismissable}
+      onRequestClose={onRequestClose}
     >
       {children}
     </BottomSheet>

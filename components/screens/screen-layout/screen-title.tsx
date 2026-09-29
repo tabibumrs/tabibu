@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import Animated, {
   Extrapolation,
@@ -8,6 +8,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Glass } from "@/components/ui/glass";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { partialRange, MOBILE_MIN_SCALE } from "./constants";
 
@@ -106,32 +107,33 @@ export function BackButtonPill({ backLabel }: { backLabel?: string }) {
   const router = useRouter();
   const foreground = useThemeColor("foreground");
   return (
-    <Pressable onPress={() => router.back()} style={styles.backButton}>
-      <Glass
-        interactive
-        radius={22}
-        fallbackClassName="bg-card border border-border"
-        style={styles.backCircle}
-      >
-        <IconSymbol name="chevron.left" size={18} color={foreground} />
-      </Glass>
+    <HapticPressable
+      glass
+      interactive
+      onPress={() => router.back()}
+      style={[styles.backButton, backLabel ? { paddingHorizontal: 8 } : {}]}
+      radius={22}
+    >
+      <IconSymbol name="chevron.left" size={18} color={foreground} />
       {backLabel ? (
         <Text style={[styles.backLabel, { color: foreground }]}>
           {backLabel}
         </Text>
       ) : null}
-    </Pressable>
+    </HapticPressable>
   );
 }
 
 const styles = StyleSheet.create({
   mobileStack: { flex: 1, justifyContent: "center" },
-  backButton: { gap: 4, flexDirection: "row", alignItems: "center" },
-  backCircle: {
-    width: 44,
+  backButton: {
+    gap: 4,
     height: 44,
+    minWidth: 44,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 22,
   },
   backLabel: { fontSize: 16, fontWeight: "500" },
 });

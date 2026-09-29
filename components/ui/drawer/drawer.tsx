@@ -661,8 +661,7 @@ function DrawerContent({
                   style={[{ flex: 1 }, panelStyle, padding, props.style]}
                 >
                   <Glass
-                    // Same reasoning as BottomSheet's surface
-                    // (components/ui/bottom-sheet/panelui-bottom-sheet.tsx) —
+                    // Same reasoning as Popover/Menu.Background's own surface —
                     // a portalled, mount-on-open panel has fought a genuine,
                     // upstream `expo-glass-effect` timing bug; `fallbackClassName`
                     // is a perfectly good flat surface on its own, and this

@@ -92,7 +92,7 @@ export const ProfilePicker = forwardRef<
   }
 
   const list = (
-    <ScrollView className="flex-1 w-full mt-8 md:mt-12 md:px-4">
+    <View className="flex-1 w-full mt-8 p-4">
       {profiles.map((profile) => (
         <ProfileRow
           key={profile.id}
@@ -107,21 +107,21 @@ export const ProfilePicker = forwardRef<
         onPress={handleAdd}
         accessibilityRole="button"
         accessibilityLabel="Add another profile"
-        className="flex-row items-center gap-3 rounded-xl border border-dashed border-border p-3.5 active:opacity-70 border-continuous"
+        className="flex-row items-center gap-3 rounded-xl border border-dashed border-border p-3.5 active:opacity-70"
       >
-        <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent border-continuous">
+        <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent">
           <IconSymbol name="person.badge.plus" size={18} color={iconPrimary} />
         </View>
         <Text className="text-sm font-semibold text-primary">
           Add another profile
         </Text>
       </HapticPressable>
-    </ScrollView>
+    </View>
   );
 
   if (context === "login") {
     return (
-      <BottomSheet ref={listSheetRef} snapPoints={["60%"]}>
+      <BottomSheet ref={listSheetRef} snapPoints={[0.6]}>
         {list}
       </BottomSheet>
     );

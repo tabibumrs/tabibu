@@ -47,6 +47,7 @@ export function FormScreen<TDraft extends FormDraft>({
         context={context}
         draft={draft}
         onDismiss={onDismiss}
+        presentation="screen"
       />
       <KeyboardAvoidingScrollView
         contentInsetAdjustmentBehavior="automatic"

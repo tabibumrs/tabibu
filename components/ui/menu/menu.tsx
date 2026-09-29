@@ -638,7 +638,6 @@ export function MenuBackground({
       // none of which held up on-device — not worth continuing to chase.
       // `bg-overlay` is a perfectly good flat surface on its own; this comes
       // back off the moment the native module does.
-      disabled
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"

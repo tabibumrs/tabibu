@@ -21,7 +21,7 @@ export function ScreenHeader({
   const { progress } = useParallaxScrollView();
   return (
     <>
-      <ScreenHeaderGradient />
+      <ScreenHeaderGradient backgroundColor={config.backgroundColor} />
       <ScreenHeaderRow
         config={config}
         collapse={progress}

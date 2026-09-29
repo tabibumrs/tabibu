@@ -15,17 +15,24 @@
  * </Combobox>
  * ```
  *
- * ## Two presentations, and why there is no sheet
+ * ## Three presentations
  *
  * `overlay` (default) floats the list above the page through a portal, anchored
  * under the field and flipped above it when the keyboard leaves no room below.
  * `inline` expands the list in normal layout flow instead, which is right in a
  * form where nothing should be covered.
  *
- * There is deliberately no sheet presentation. A sheet takes the bottom of the
- * screen, which is exactly where the keyboard is, and the field you are typing
- * into would end up behind one or the other. Select can offer a sheet because
- * its trigger stops mattering once the list is open; a Combobox's never does.
+ * `sheet` is a different shape, not just a different surface: the field
+ * itself stops being a text input and becomes a trigger, like Select's own —
+ * tapping it presents a native TrueSheet with the real search field and the
+ * list inside. Two reasons, not one. First, the same one Select has: `overlay`
+ * measures the field with `measureInWindow`, which answers in the wrong
+ * coordinate space once this Combobox sits inside a *different* sheet's own
+ * native window. Second, a text field that's typed into directly has nowhere
+ * right to put a sheet — the bottom of the screen is where the keyboard
+ * already lives, so *something* has to move, and moving the typing itself
+ * into the sheet (trigger outside, field and list both inside) is the one
+ * arrangement where nothing ends up behind anything.
  *
  * ## Filtering is yours to turn off
  *
@@ -75,8 +82,16 @@ import Animated, {
 } from "react-native-reanimated";
 import { tv } from "tailwind-variants";
 import { useCSSVariable } from "uniwind";
-import { CheckIcon, ChevronDownIcon, XIcon } from "@/components/ui/icons";
+import { TrueSheet } from "@lodev09/react-native-true-sheet";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  XIcon,
+} from "@/components/ui/icons";
 import { Portal } from "@/components/ui/portal";
+import { useSheetBackground } from "@/components/ui/bottom-sheet/use-sheet-background";
+import { InsideBottomSheetProvider } from "@/components/ui/bottom-sheet/bottom-sheet-context";
+import { SearchField } from "@/components/ui/search-field";
 import { Text, textChildren } from "@/components/ui/text";
 import { useBackHandler } from "@/hooks/use-back-handler";
 import { useKeyboard } from "@/hooks/use-keyboard";
@@ -139,6 +154,9 @@ const comboboxVariants = tv({
     presentation: {
       overlay: { list: "shadow-lg" },
       inline: { list: "mt-2" },
+      // Sheet content gets its own chrome from TrueSheet — no card/border/
+      // shadow of its own here (see ComboboxSheet).
+      sheet: {},
     },
   },
   defaultVariants: {
@@ -146,7 +164,7 @@ const comboboxVariants = tv({
   },
 });
 
-export type ComboboxPresentation = "overlay" | "inline";
+export type ComboboxPresentation = "overlay" | "inline" | "sheet";
 
 /** Which selection shape a `mode` produces. */
 export type ComboboxMode = "single" | "multiple";
@@ -426,9 +444,82 @@ export interface ComboboxProps<
   offset?: number;
   /** Extra classes for the list surface. */
   listClassName?: string;
+  /** Extra classes for the field itself (border, background, padding) —
+   * `className` only reaches the wrapper around it. */
+  fieldClassName?: string;
   /** Accessible name for the field. */
   accessibilityLabel?: string;
   children: ReactNode;
+}
+
+/**
+ * Bridges `presentation="sheet"`'s open/close onto TrueSheet's ref-imperative
+ * present()/dismiss() — mirrors SelectSheet (components/ui/select/panelui-
+ * select.tsx) exactly, including its lazy-mount fix: not mounted until first
+ * opened, so an unopened Combobox never registers a native
+ * TrueSheetViewController next to a parent sheet (that's what breaks a
+ * parent's Liquid Glass background and iOS 26 floating chrome — see
+ * SelectSheet's own doc comment for the full reasoning).
+ *
+ * Only the *list* goes in the sheet — the field stays on the parent screen,
+ * in normal layout flow. See this file's own top comment for why that
+ * sidesteps the keyboard-behind-a-sheet problem a sheet presentation would
+ * otherwise have for a field that's typed into directly.
+ */
+function ComboboxSheet({
+  open,
+  onClose,
+  onPresented,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Fires once the sheet has actually finished presenting — the right
+   * moment to focus the search field inside it, after TrueSheet's own
+   * `onDidPresent` rather than on `open` flipping true, which fires a
+   * render ahead of this sheet's content even mounting (see `mounted`). */
+  onPresented?: () => void;
+  children: ReactNode;
+}) {
+  const sheetRef = useRef<TrueSheet>(null);
+  const { onDetentChange: handleDetentChange, ...background } =
+    useSheetBackground();
+  const presentedRef = useRef(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (open) {
+      sheetRef.current?.present();
+      presentedRef.current = true;
+    } else if (presentedRef.current) {
+      sheetRef.current?.dismiss();
+    }
+  }, [mounted, open]);
+
+  if (!mounted) return null;
+
+  return (
+    <TrueSheet
+      ref={sheetRef}
+      anchor="right"
+      maxContentWidth={400}
+      scrollable
+      detached
+      {...background}
+      onDidDismiss={onClose}
+      onDidPresent={onPresented}
+      onDetentChange={handleDetentChange}
+    >
+      <InsideBottomSheetProvider value={true}>
+        <View className="p-4 mt-4">{children}</View>
+      </InsideBottomSheetProvider>
+    </TrueSheet>
+  );
 }
 
 function ComboboxRoot<Mode extends ComboboxMode = "single">({
@@ -454,6 +545,7 @@ function ComboboxRoot<Mode extends ComboboxMode = "single">({
   contentWidth = "field",
   offset = 8,
   listClassName,
+  fieldClassName,
   accessibilityLabel,
   children,
   ...props
@@ -900,7 +992,7 @@ function ComboboxRoot<Mode extends ComboboxMode = "single">({
   const field = (
     <Animated.View
       style={fieldStyle}
-      className={slots.field()}
+      className={slots.field({ className: fieldClassName })}
       // The field is one control made of several views. Announcing it as a
       // combobox that owns an expandable list is what makes the chips and the
       // input read as parts of it rather than as loose siblings.
@@ -1034,6 +1126,111 @@ function ComboboxRoot<Mode extends ComboboxMode = "single">({
             </Animated.View>
           ) : null}
         </View>
+      </ComboboxContext.Provider>
+    );
+  }
+
+  if (presentation === "sheet") {
+    // Neither `openList` nor `close` toggle on their own — both are used
+    // from more than one place (the field, the chevron) that each need a
+    // specific direction, not a flip. This is the one spot that wants "the
+    // opposite of whatever it is now."
+    const toggle = () => (open ? close() : openList());
+    const hasSelection = multiple ? values.length > 0 : singleValue != null;
+
+    return (
+      <ComboboxContext.Provider value={context}>
+        <Animated.View
+          ref={fieldRef}
+          style={fieldStyle}
+          className={cn(slots.field({ className: fieldClassName }), className)}
+          {...props}
+        >
+          {/*
+           * A Pressable standing in for the TextInput `field` uses in every
+           * other presentation — this Combobox is never typed into directly
+           * here. Tapping it opens the sheet, where the real search field
+           * lives; see this file's own top comment for why.
+           */}
+          <Pressable
+            disabled={disabled}
+            onPress={toggle}
+            accessibilityRole="combobox"
+            accessibilityLabel={accessibilityLabel}
+            accessibilityState={{ disabled, expanded: open }}
+            className={slots.fieldContent()}
+          >
+            {multiple ? (
+              values.length ? (
+                values.map((entry) => (
+                  <Chip key={entry} size="sm" className="self-center">
+                    {labelOf(entry)}
+                  </Chip>
+                ))
+              ) : (
+                <Text className="text-base text-muted-foreground">
+                  {placeholder}
+                </Text>
+              )
+            ) : (
+              <Text
+                className={cn(
+                  "text-base",
+                  hasSelection ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {hasSelection ? labelOf(singleValue!) : placeholder}
+              </Text>
+            )}
+          </Pressable>
+
+          {clearable && hasSelection && !disabled ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear"
+              onPress={clear}
+              className={slots.action()}
+            >
+              <XIcon size={16} color={placeholderColor} />
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={open ? "Hide options" : "Show options"}
+            accessibilityState={{ expanded: open }}
+            disabled={disabled}
+            onPress={toggle}
+            className={slots.action()}
+          >
+            <Animated.View style={chevronStyle}>
+              <ChevronDownIcon color={placeholderColor} />
+            </Animated.View>
+          </Pressable>
+        </Animated.View>
+
+        <ComboboxSheet
+          open={open}
+          onClose={close}
+          onPresented={() => inputRef.current?.focus()}
+        >
+          {/* Re-provide the context — the sheet portals this out of this
+              subtree, so Combobox.Item would otherwise lose it. */}
+          <ComboboxContext.Provider value={context}>
+            <View className="pb-3">
+              <SearchField
+                value={query}
+                onChangeText={setQuery}
+                onSubmit={submit}
+                onClose={close}
+                placeholder={placeholder}
+                inputRef={inputRef}
+                returnKeyType={allowCustomValue ? "done" : "search"}
+              />
+            </View>
+            {list}
+          </ComboboxContext.Provider>
+        </ComboboxSheet>
       </ComboboxContext.Provider>
     );
   }

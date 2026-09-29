@@ -81,6 +81,7 @@ const MAPPING = {
   flag: "flag",
   "arrow.right.circle": "arrow-forward-ios",
   "arrow.clockwise": "refresh",
+  "arrow.counterclockwise": "restart-alt",
   // No exact MaterialIcons equivalent for this spinner glyph exists;
   // "autorenew" is the closest stock icon with the same connotation.
   "progress.indicator": "autorenew",

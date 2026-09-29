@@ -1,15 +1,17 @@
-import React from "react";
-import { Select as PanelSelect, type SelectPresentation } from "./panelui-select";
+import {
+  Select as PanelSelect,
+  type SelectPresentation,
+} from "./panelui-select";
 
 /**
  * Thin wrapper preserving the app's existing `options`-array API over
  * PanelUI's children-based `<Select><Select.Item/></Select>` compound, since
  * every call site here builds its options as data, not hand-written JSX rows.
  *
- * `presentation`/`native` are forwarded, not defaulted: every call site uses
- * `presentation="overlay"` (never `sheet`, PanelUI's default) since a Select
- * can itself sit inside another sheet, and stacking sheet-on-sheet reads
- * badly. `native` (the iOS platform picker via `@expo/ui`) was tried and
+ * `presentation`/`native` are forwarded, not defaulted. DynamicForm passes
+ * `sheet` when the Select sits inside another sheet (a nested TrueSheet
+ * rather than a portal measured in the wrong native window) and `overlay`
+ * otherwise. `native` (the iOS platform picker via `@expo/ui`) was tried and
  * reverted — its styling doesn't match this app's design — but is left on
  * `SelectProps` for a call site to opt in later.
  */
@@ -26,6 +28,7 @@ export interface SelectProps {
   /** Styles the options surface — mapped to PanelUI's `listClassName`. */
   contentClassName?: string;
   placeholder?: string;
+  disabled?: boolean;
   options: SelectOption[];
   value?: string;
   onValueChange?: (value: string) => void;
@@ -34,15 +37,18 @@ export interface SelectProps {
   /** The platform's own picker, via the optional `@expo/ui`. Set per call
    * site — typically `Platform.OS === "ios"`. */
   native?: boolean;
-  /** `sheet` | `inline` | `overlay`. Set per call site — typically `overlay`
-   * outside of `native`, never `sheet` (see this file's own doc comment). */
+  /** `sheet` | `inline` | `overlay`. */
   presentation?: SelectPresentation;
+  glass?: boolean;
+  interactive?: boolean;
+  radius?: number;
 }
 
 export function Select({
   className,
   contentClassName,
   placeholder,
+  disabled,
   options,
   value,
   onValueChange,
@@ -50,18 +56,25 @@ export function Select({
   searchPlaceholder,
   native,
   presentation,
+  glass,
+  interactive,
+  radius,
 }: SelectProps) {
   return (
     <PanelSelect
       value={value}
       onValueChange={onValueChange ?? (() => {})}
       placeholder={placeholder}
+      disabled={disabled}
       triggerClassName={className}
       listClassName={contentClassName}
       searchable={searchable}
       searchPlaceholder={searchPlaceholder}
       native={native}
       presentation={presentation}
+      glass={glass}
+      interactive={interactive}
+      radius={radius}
     >
       {options.map((o) => (
         <PanelSelect.Item key={o.value} value={o.value} label={o.label} />

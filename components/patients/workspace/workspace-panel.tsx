@@ -1,11 +1,15 @@
 import React, {
   useEffect,
   useRef,
-  type ReactElement,
   type ReactNode,
 } from "react";
 import { Text, Pressable, View } from "react-native";
-import { BottomSheet, type BottomSheetMethods } from "@/components/ui/bottom-sheet";
+import type { SheetDetent } from "@lodev09/react-native-true-sheet";
+import {
+  BottomSheet,
+  type BottomSheetMethods,
+  type SheetAction,
+} from "@/components/ui/bottom-sheet";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 
 interface WorkspacePanelProps {
@@ -13,8 +17,8 @@ interface WorkspacePanelProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
-  footer?: ReactElement;
-  snapPoints?: (string | number)[];
+  actions?: SheetAction[];
+  snapPoints?: SheetDetent[];
 }
 
 export function WorkspacePanel({
@@ -22,8 +26,8 @@ export function WorkspacePanel({
   onClose,
   title,
   children,
-  footer,
-  snapPoints = ["90%"],
+  actions,
+  snapPoints = [0.9],
 }: WorkspacePanelProps) {
   const ref = useRef<BottomSheetMethods>(null);
 
@@ -56,7 +60,7 @@ export function WorkspacePanel({
           </Pressable>
         </View>
       }
-      footer={footer}
+      actions={actions}
     >
       <View style={{ padding: 16, gap: 16 }}>
         {children}

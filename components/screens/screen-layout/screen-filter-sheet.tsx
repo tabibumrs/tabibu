@@ -8,12 +8,12 @@ import {
   type FieldOverrides,
   type FormValues,
 } from "@/components/ui/dynamic-form";
-import { Button } from "@/components/ui/button";
 import { enumOptions, stripBlank, toFilterQueryParams } from "@/lib/forms";
 import { useReferenceStore } from "@/store/reference-store";
 import type { FilterOption, SortOption } from "@/types/api";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { useScreenLayout } from "./screen-layout-context";
+import { useBreakpoint } from "@/hooks/use-breakpoint";
 
 /** Prepended to every select field's options — picking it sets "" which
  * stripBlank/buildQueryString treat as absent, letting a user clear a
@@ -125,6 +125,7 @@ interface ScreenFilterSheetProps {
 export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
   const ctx = useScreenLayout();
   const enums = useReferenceStore((s) => s.enums);
+  const { md } = useBreakpoint();
 
   const activeKey = ctx.activeTab;
   // ctx.filterSheetRef (context-sourced, not local useRef) confuses the
@@ -193,58 +194,37 @@ export function ScreenFilterSheet({ config }: ScreenFilterSheetProps) {
 
   return (
     <BottomSheet
-      // Forwarding a context-sourced ref straight to a `ref` prop, the
-      // ordinary way to consume one; see the same false positive noted above.
       // eslint-disable-next-line react-hooks/refs
       ref={ctx.filterSheetRef}
-      // DynamicForm's own scroll is unreliable against the sheet's
-      // drag-vs-scroll handoff on Android — confining drag to the grabber
-      // handle removes the competition entirely.
-      dragHandleOnly={true}
       header={
-        <View className="flex-row items-center justify-center w-full px-5 py-2">
+        <View className="flex-row items-center justify-center w-full px-4 mt-8">
           <Text className="text-base font-bold text-foreground">Filters</Text>
         </View>
       }
-      footer={
-        <View className="flex-row items-center justify-between px-5 py-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onPress={reset}
-            className="h-10 min-h-0 rounded-full px-5"
-            textClassName="text-sm"
-          >
-            Reset
-          </Button>
-          <View className="flex-row gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onPress={close}
-              className="h-10 min-h-0 rounded-full px-5"
-              textClassName="text-sm"
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onPress={apply}
-              className="h-10 min-h-0 rounded-full px-6"
-              textClassName="text-sm"
-            >
-              Apply
-            </Button>
-          </View>
-        </View>
-      }
-      snapPoints={["80%"]}
+      actions={[
+        {
+          key: "reset",
+          label: "Reset",
+          icon: "arrow.counterclockwise",
+          onPress: reset,
+        },
+        { key: "cancel", label: "Cancel", icon: "xmark", onPress: close },
+        {
+          key: "apply",
+          label: "Apply",
+          icon: "checkmark",
+          onPress: apply,
+          primary: true,
+        },
+      ]}
+      snapPoints={md ? [0.8] : [0.5, 0.88]}
     >
       <View style={{ padding: 20, gap: 16 }}>
         <DynamicForm
           fields={fields}
           values={values}
           onChange={(key, value) => setValues((s) => ({ ...s, [key]: value }))}
+          presentation="sheet"
         />
       </View>
     </BottomSheet>

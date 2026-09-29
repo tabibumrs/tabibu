@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import {
   Easing,
   FadeIn,
+  LinearTransition,
   FadeOut,
   FadeInUp,
   FadeInDown,
@@ -90,6 +91,18 @@ export const exiting = {
     .easing(Easing.in(Easing.cubic))
     .reduceMotion(ReduceMotion.Never),
 };
+
+// ── Layout Transition Presets ─────────────────────────────────
+/** Size/position changes between renders (a view growing, siblings
+ * reflowing around it) — `springs.snappy`'s physics. */
+export const layout = {
+  snappy: LinearTransition.springify()
+    .damping(18)
+    .stiffness(250)
+    .mass(0.8)
+    .reduceMotion(ReduceMotion.Never),
+};
+
 
 // ── Duration Presets (ms) ─────────────────────────────────────
 export const duration = {

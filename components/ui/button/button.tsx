@@ -1,5 +1,11 @@
 import React from "react";
-import { Pressable, Text, ActivityIndicator } from "react-native";
+import {
+  Pressable,
+  Text,
+  ActivityIndicator,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -44,8 +50,11 @@ const buttonTextVariants = cva("text-center font-medium", {
 });
 
 export interface ButtonProps
-  extends React.ComponentPropsWithoutRef<typeof Pressable>,
+  extends Omit<React.ComponentPropsWithoutRef<typeof Pressable>, "style">,
     VariantProps<typeof buttonVariants> {
+  // Plain form only — HapticPressable (which this renders through) doesn't
+  // accept Pressable's `(state) => style` callback form; see its own doc.
+  style?: StyleProp<ViewStyle>;
   className?: string;
   textClassName?: string;
   children?: string;

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text } from "react-native";
+import { View, type LayoutChangeEvent } from "react-native";
 import { router } from "expo-router";
 import {
   ScreenLayoutTabs,
   ScreenTabs,
   ScreenLayoutFlashList,
 } from "@/components/screens/screen-layout-tabs";
+import { MorphingContainer } from "@/components/ui/morphing-container";
 import {
   useScreenLayout,
   type ScreenLayoutConfig,
@@ -15,6 +16,7 @@ import {
   DataRow,
   DataFooter,
   DataSkeletonRow,
+  DataEmptyState,
   type DataRowConfig,
   DataAction,
 } from "@/components/ui/data";
@@ -31,6 +33,7 @@ import type { QueryParams } from "@/lib/api/http-client";
 import { coreParamsKey } from "@/lib/api/utils";
 import { ageFromBirthdate, listName } from "@/lib/format";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { useTheme } from "@/hooks/use-theme";
 
 export default function PatientsScreen() {
   // fetchPatients only writes the store's listOptions for an unfiltered
@@ -43,6 +46,7 @@ export default function PatientsScreen() {
   const departments = useReferenceStore((s) => s.departments);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
   const identifierTypes = useReferenceStore((s) => s.identifierTypes);
+  const { theme } = useTheme();
   const activeVisitTypes = useMemo(
     () => visitTypes.filter((vt) => !vt.retired),
     [visitTypes],
@@ -142,6 +146,7 @@ export default function PatientsScreen() {
       title: "Patients",
       subtitle: "Manage patient records",
       maxVisibleActions: 3,
+      backgroundColor: theme === "dark" ? "#000000" : "#FFFFFF",
       actions: [
         {
           label: "Refresh",
@@ -263,6 +268,72 @@ const patientRowConfig: DataRowConfig<PatientRowData> = {
 // DataFooter's own PER_PAGE_OPTIONS first entry.
 const PER_PAGE = 20;
 
+interface PatientListRowProps {
+  item: Patient | null;
+  onPress: () => void;
+  actions: DataAction<PatientRowData>[];
+}
+
+/**
+ * Cross-fades a row's skeleton↔real-data swap via MorphingContainer instead
+ * of the abrupt pop a plain `item ? <DataRow/> : <DataSkeletonRow/>` ternary
+ * gives — FlashList v2 recycles (not remounts) each cell's own mounted tree
+ * across a data change, so this component instance genuinely persists
+ * across that swap and gets a real transition, not just a first-paint snap.
+ *
+ * MorphingContainer sizes each Item off its own intrinsic content, measured
+ * from an *unconstrained* absolute box — fine for height (a row's height
+ * legitimately differs skeleton vs. real, and should animate), but a list
+ * row's *width* needs to span the full row (for truncation, trailing
+ * content, and the tap target), which an unconstrained box can't resolve on
+ * its own. So width is measured here, on the outer (normally-flowed, full
+ * width) wrapper, and handed down explicitly to both Items instead.
+ */
+function PatientListRow({ item, onPress, actions }: PatientListRowProps) {
+  const [width, setWidth] = useState<number | null>(null);
+
+  function handleLayout(e: LayoutChangeEvent) {
+    const w = e.nativeEvent.layout.width;
+    setWidth((prev) => (prev === w ? prev : w));
+  }
+
+  const skeletonRow = <DataSkeletonRow />;
+  const dataRow = item ? (
+    <DataRow<PatientRowData>
+      key={item.id}
+      id={item.id}
+      data={toPatientRowData(item)}
+      config={patientRowConfig}
+      onPress={onPress}
+      actions={actions}
+    />
+  ) : null;
+
+  // Nothing to morph between yet — first layout pass, or width somehow
+  // never resolves (shouldn't happen inside a FlashList row, but falling
+  // back to the plain row rather than rendering nothing is the safe choice).
+  if (width == null) {
+    return <View onLayout={handleLayout}>{item ? dataRow : skeletonRow}</View>;
+  }
+
+  return (
+    <View onLayout={handleLayout}>
+      <MorphingContainer
+        value={item ? "data" : "skeleton"}
+        animation="fade-in"
+        className="p-0"
+      >
+        <MorphingContainer.Item value="skeleton">
+          <View style={{ width }}>{skeletonRow}</View>
+        </MorphingContainer.Item>
+        <MorphingContainer.Item value="data">
+          <View style={{ width }}>{dataRow}</View>
+        </MorphingContainer.Item>
+      </MorphingContainer>
+    </View>
+  );
+}
+
 interface PatientsProps {
   tabId: string;
   /** Fixed baseline params for this tab, passed directly rather than via
@@ -296,6 +367,24 @@ function Patients({
   );
   const fetchPatients = usePatientsStore((s) => s.fetchPatients);
   const { md } = useBreakpoint();
+
+  // Whether this tab has any applied filter (including a committed search
+  // query, which screen-header-row.tsx also writes into filterValues) —
+  // drives which action the empty state's Content button offers below.
+  const filtersApplied = Object.keys(tabFilterValues ?? {}).length > 0;
+
+  // Clears every key currently applied for this tab, both from context (what
+  // Patients() itself reads) and from the URL (what a shared link/back-nav
+  // would otherwise restore) — same two writes ScreenFilterSheet's own
+  // apply() makes, just resetting to nothing instead of a new draft.
+  function clearFilters() {
+    const keys = Object.keys(tabFilterValues ?? {});
+    if (keys.length === 0) return;
+    ctx.setFilterValues(tabId, {});
+    const routerParams: Record<string, undefined> = {};
+    for (const key of keys) routerParams[key] = undefined;
+    router.setParams(routerParams);
+  }
 
   // Keys into the store's cache by filter identity (see coreParamsKey's doc
   // comment), collapsing page/sort/include variations into one slot — keeps
@@ -439,35 +528,36 @@ function Patients({
       keyExtractor={(p, i) => p?.id ?? `skeleton-${i}`}
       refreshing={refreshing}
       onRefresh={handleRefresh}
-      renderItem={({ item }) =>
-        item ? (
-          <DataRow<PatientRowData>
-            key={item.id}
-            id={item.id}
-            data={toPatientRowData(item)}
-            config={patientRowConfig}
-            onPress={() =>
-              router.push({
-                pathname: "/patients/[id]",
-                params: {
-                  id: item.id,
-                  name: `${item.person.given_name} ${item.person.family_name}`,
-                },
-              })
-            }
-            actions={Actions}
-          />
-        ) : (
-          <DataSkeletonRow />
-        )
-      }
+      renderItem={({ item }) => (
+        <PatientListRow
+          item={item}
+          onPress={() => {
+            if (!item) return;
+            router.push({
+              pathname: "/patients/[id]",
+              params: {
+                id: item.id,
+                name: `${item.person.given_name} ${item.person.family_name}`,
+              },
+            });
+          }}
+          actions={Actions}
+        />
+      )}
       ListEmptyComponent={
         loading ? null : (
-          <View className="items-center py-10">
-            <Text className="text-sm text-muted-foreground">
-              No patients found.
-            </Text>
-          </View>
+          <DataEmptyState
+            filtered={filtersApplied}
+            onClearFilters={clearFilters}
+            icon="person.2.fill"
+            title="No patients yet"
+            description="Get started by adding your first patient."
+            action={{
+              label: "New patient",
+              icon: "person.badge.plus",
+              onPress: () => forms.open("patients.register"),
+            }}
+          />
         )
       }
       ListFooterComponent={

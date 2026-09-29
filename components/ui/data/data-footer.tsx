@@ -84,10 +84,13 @@ export function DataFooter({
       {pagination}
 
       <Select
+        glass
+        interactive
+        radius={12}
         options={PER_PAGE_OPTIONS}
         value={String(per_page)}
         onValueChange={(v) => onPerPageChange?.(Number(v))}
-        className="h-9 min-h-0 w-42 rounded-xl border-continuous py-0"
+        className="h-9 min-h-9 w-42 rounded-xl py-0 bg-transparent"
         contentClassName="min-w-42"
         presentation="overlay"
       />

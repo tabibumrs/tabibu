@@ -4,3 +4,9 @@
 import "./patients";
 import "./visits";
 import "./clinical";
+import "./orders/create-order";
+import "./billing/generate-bill";
+import "./billing/record-payment";
+import "./inventory/create-item";
+import "./inventory/create-batch";
+import "./inventory/adjust-stock";

@@ -147,6 +147,14 @@ function useFocusRestorationStore(component: string): FocusRestorationStore {
   return store;
 }
 
+/** Whether anything is currently portaled — for a host that should only
+ * exist (e.g. an Android Modal window) while it has something to show. */
+export function usePortalActive(): boolean {
+  const store = usePortalStore('usePortalActive');
+  const portals = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  return portals.size > 0;
+}
+
 /** Mount point for portaled content. PanelUIProvider renders one automatically. */
 export function PortalHost() {
   const store = usePortalStore('PortalHost');

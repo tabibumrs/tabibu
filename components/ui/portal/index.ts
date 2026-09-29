@@ -4,5 +4,7 @@ export {
   ModalPortal,
   FocusRestorePortal,
   useModalIsolationActive,
+  usePortalActive,
   PortalHost,
 } from "./portal";
+export { OverlayHost } from "./overlay-host";

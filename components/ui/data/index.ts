@@ -4,6 +4,7 @@ export { DataSkeletonRow } from "./data-skeleton";
 export { DataFooter } from "./data-footer";
 export { DataInfoCard } from "./data-info-card";
 export { DataFlashList } from "./data-flash-list";
+export { DataEmptyState } from "./data-empty-state";
 export type {
   DataRowProps,
   DataRowConfig,
@@ -23,3 +24,7 @@ export type {
   DataInfoCardActionPlacement,
 } from "./data-info-card";
 export type { DataFlashListProps } from "./data-flash-list";
+export type {
+  DataEmptyStateProps,
+  DataEmptyStateAction,
+} from "./data-empty-state";

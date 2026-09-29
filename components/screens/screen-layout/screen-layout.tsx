@@ -100,6 +100,7 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
       <View style={{ flex: 1 }}>
         <ParallaxScrollView
           sticky
+          backgroundColor={config.backgroundColor}
           expandedHeight={expandedHeight}
           collapsedHeight={collapsedHeight}
           headerImage={

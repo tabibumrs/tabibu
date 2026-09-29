@@ -244,7 +244,7 @@ function RowHeader<T extends object>({
               {fittedFields.map((f) => (
                 <View
                   key={f.key}
-                  className="gap-0.5"
+                  className="gap-3"
                   style={{
                     minWidth: f.width ?? DEFAULT_FIELD_WIDTH[fieldType(f)],
                   }}
@@ -283,7 +283,6 @@ export function DataRow<T extends object = Record<string, unknown>>({
   className,
 }: DataRowProps<T>): React.ReactElement {
   const { md } = useBreakpoint();
-  const { isWeb } = usePlatform();
   const [rowWidth, onRowLayout] = useDebouncedWidth();
   const [pinnedWidth, onPinnedLayout] = useDebouncedWidth();
 
@@ -418,18 +417,11 @@ export function DataRow<T extends object = Record<string, unknown>>({
   }
 
   const borderOffset = md ? 32 : 12;
-  const showIcon = isWeb && md;
-  const iconLeft = actionsList.length > 0;
-  const indicator = showIcon ? <Collapsible.Indicator /> : null;
 
   return (
-    <View className={cn(className, !md && "px-4")}>
+    <View className={cn("px-4", md && "rounded-3xl bg-card mb-2", className)}>
       <Collapsible>
-        <Collapsible.Trigger className="min-h-12">
-          {iconLeft ? indicator : null}
-          {header}
-          {!iconLeft ? indicator : null}
-        </Collapsible.Trigger>
+        <Collapsible.Trigger className="min-h-12">{header}</Collapsible.Trigger>
         <Collapsible.Content
           className={cn(md && (avatarField ? "pl-[6%]" : "pl-[2.5%]"))}
         >
@@ -451,10 +443,12 @@ export function DataRow<T extends object = Record<string, unknown>>({
             <ListSection key={f.key} field={f} />
           ))}
         </Collapsible.Content>
-        <RowBottomBorder
-          offSetDirection={avatarField ? "right" : undefined}
-          borderOffset={avatarField ? 42 + borderOffset : undefined}
-        />
+        {!md && (
+          <RowBottomBorder
+            offSetDirection={avatarField ? "right" : undefined}
+            borderOffset={avatarField ? 42 + borderOffset : undefined}
+          />
+        )}
       </Collapsible>
     </View>
   );

@@ -1,14 +1,34 @@
 /**
- * Orders store — clinical orders (lab, drug, imaging, procedures).
+ * Orders store — real backend calls for `modules/orders`. Replaces the old
+ * in-memory `ClinicalOrder` prototype (design.md §13 demo state).
  *
- * Mirrors the backend `orders` module. Pharmacy and laboratory modules read
- * from this store, filtering by `kind`.
+ * Follows `store/patients-store.ts`'s cache shape (`lists`/coreParamsKey),
+ * not `store/visits-store.ts`'s stateless-passthrough shape — orders get
+ * read repeatedly across the patient-detail tab and the top-level queue
+ * screen, and benefit from a shared cache. No realtime subscription is
+ * wired yet — there's no frontend-facing broadcast topic for orders (only
+ * the backend-internal `orders.new` topic, a different mechanism, with no
+ * consumer today) — a natural follow-up once one exists.
+ *
+ * `getOrder(id)` is a plain one-shot fetch with no per-order cache layer:
+ * orders are static once created (their price/instructions/drug detail
+ * never change), so there's no freshness problem a cache would solve.
  */
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
-import { SDKError } from "@/lib/api/http-client";
-import type { Priority } from "@/types/enums";
+import { SDKError, type QueryParams } from "@/lib/api/http-client";
+import * as ordersApi from "@/lib/api/orders";
+import type { Result } from "@/store/patients-store";
+import type { ListOptions, ListResponse } from "@/types/api";
+import type {
+  Order,
+  CreateOrderRequest,
+  UpdateOrderRequest,
+  Orderable,
+  Drug,
+} from "@/types/orders";
+import { coreParamsKey, GLOBAL_LIST_KEY } from "@/lib/api/utils";
 
 function getClient() {
   const { activeProfileId, profiles } = useSessionStore.getState();
@@ -24,88 +44,105 @@ function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
-export type OrderKind = "lab" | "drug" | "imaging";
-export type OrderStatus = "ordered" | "in_progress" | "completed" | "cancelled";
-
-/** Forward path only — `cancelled` is a terminal off-path state (rejected). */
-export const ORDER_STATUS_ORDER: OrderStatus[] = [
-  "ordered",
-  "in_progress",
-  "completed",
-];
-
-export interface ClinicalOrder {
-  id: string;
-  patientId: string;
-  kind: OrderKind;
-  name: string;
-  orderNumber: string;
-  status: OrderStatus;
-  priority: Priority;
-  createdAt: number;
-  instructions?: string;
-}
+export const EMPTY_ORDERS: Order[] = [];
 
 interface OrdersState {
-  orders: ClinicalOrder[];
-  addOrder: (patientId: string, kind: OrderKind, name: string, priority?: Priority) => string;
-  advanceOrder: (orderId: string) => void;
-  rejectOrder: (orderId: string) => void;
-}
+  /** Mirror of `lists[GLOBAL_LIST_KEY]` — the top-level orders queue reads
+   * this the same way patients-store's own top-level mirror works. */
+  orders: Order[];
+  listOptions: ListOptions | null;
+  /** Every `fetchOrders(...)` result this session, keyed by
+   * `coreParamsKey(params)` — one entry per distinct filter (a patient's
+   * orders tab, a department/status-filtered queue tab, ...). */
+  lists: Record<string, { data: Order[]; options: ListOptions | null }>;
 
-const NOW = Date.now();
+  fetchOrders: (params?: QueryParams) => Promise<Result<ListResponse<Order>>>;
+  getOrder: (id: number) => Promise<Result<Order>>;
+  createOrder: (body: CreateOrderRequest) => Promise<Result<Order>>;
+  updateOrder: (id: number, body: UpdateOrderRequest) => Promise<Result<Order>>;
+  voidOrder: (id: number) => Promise<Result<void>>;
 
-const SEED_ORDERS: ClinicalOrder[] = [
-  { id: "o-1", patientId: "p-10487", kind: "lab", name: "Complete blood count", orderNumber: "ORD-1110", status: "in_progress", priority: "not_urgent", createdAt: NOW - 47 * 60000 },
-  { id: "o-2", patientId: "p-10482", kind: "lab", name: "Basic metabolic panel", orderNumber: "ORD-1108", status: "ordered", priority: "not_urgent", createdAt: NOW - 120 * 60000 },
-  { id: "o-3", patientId: "p-10483", kind: "imaging", name: "Shoulder X-ray (left)", orderNumber: "ORD-1107", status: "completed", priority: "not_urgent", createdAt: NOW - 1440 * 60000 },
-  { id: "o-4", patientId: "p-10483", kind: "drug", name: "Ibuprofen 400mg — 1 tab TDS", orderNumber: "RX-2204", status: "ordered", priority: "not_urgent", createdAt: NOW - 30 * 60000 },
-  { id: "o-5", patientId: "p-10486", kind: "drug", name: "Paracetamol 1g — 1 tab QDS", orderNumber: "RX-2203", status: "in_progress", priority: "urgent", createdAt: NOW - 75 * 60000 },
-];
-
-let _seq = 10488;
-
-function nextOrderStatus(status: OrderStatus): OrderStatus {
-  const i = ORDER_STATUS_ORDER.indexOf(status);
-  return ORDER_STATUS_ORDER[Math.min(i + 1, ORDER_STATUS_ORDER.length - 1)];
+  listOrderables: (
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<Orderable>>>;
+  listDrugs: (params?: QueryParams) => Promise<Result<ListResponse<Drug>>>;
 }
 
 export const useOrdersStore = create<OrdersState>((set) => ({
-  orders: SEED_ORDERS,
+  orders: [],
+  listOptions: null,
+  lists: { [GLOBAL_LIST_KEY]: { data: [], options: null } },
 
-  addOrder: (patientId, kind, name, priority = "not_urgent") => {
-    _seq += 1;
-    const id = `o-${_seq}`;
-    const prefix = kind === "drug" ? "RX" : "ORD";
-    set((s) => ({
-      orders: [
-        {
-          id,
-          patientId,
-          kind,
-          name,
-          orderNumber: `${prefix}-${_seq}`,
-          status: "ordered",
-          priority,
-          createdAt: Date.now(),
-        },
-        ...s.orders,
-      ],
-    }));
-    return id;
+  fetchOrders: async (params) => {
+    try {
+      const page = await ordersApi.listOrders(getClient(), params);
+      const key = coreParamsKey(params);
+      set((s) => {
+        const lists = {
+          ...s.lists,
+          [key]: { data: page.data, options: page.options },
+        };
+        return key === GLOBAL_LIST_KEY
+          ? { lists, orders: page.data, listOptions: page.options }
+          : { lists };
+      });
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
   },
 
-  advanceOrder: (orderId) =>
-    set((s) => ({
-      orders: s.orders.map((o) =>
-        o.id === orderId ? { ...o, status: nextOrderStatus(o.status) } : o,
-      ),
-    })),
+  getOrder: async (id) => {
+    try {
+      const order = await ordersApi.getOrder(getClient(), id);
+      return { ok: true, data: order };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
 
-  rejectOrder: (orderId) =>
-    set((s) => ({
-      orders: s.orders.map((o) =>
-        o.id === orderId ? { ...o, status: "cancelled" } : o,
-      ),
-    })),
+  createOrder: async (body) => {
+    try {
+      const order = await ordersApi.createOrder(getClient(), body);
+      return { ok: true, data: order };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  updateOrder: async (id, body) => {
+    try {
+      const order = await ordersApi.updateOrder(getClient(), id, body);
+      return { ok: true, data: order };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  voidOrder: async (id) => {
+    try {
+      await ordersApi.voidOrder(getClient(), id);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  listOrderables: async (params) => {
+    try {
+      const page = await ordersApi.listOrderables(getClient(), params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  listDrugs: async (params) => {
+    try {
+      const page = await ordersApi.listDrugs(getClient(), params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
 }));

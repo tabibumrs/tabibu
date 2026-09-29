@@ -1,7 +1,6 @@
-import { View, StyleSheet } from "react-native";
-import { ThemedText } from "@/components/ui/themed-text/themed-text";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
+import { EmptyState } from "@/components/ui/empty-state";
 
 const REPORTS_CONFIG: ScreenLayoutConfig = {
   module: "reports",
@@ -47,17 +46,14 @@ const REPORTS_CONFIG: ScreenLayoutConfig = {
 export default function ReportsScreen() {
   return (
     <ScreenLayout config={REPORTS_CONFIG}>
-      <View style={styles.placeholder}>
-        <ThemedText type="subtitle">Analytics & Reports</ThemedText>
-        <ThemedText type="default" style={styles.sub}>
-          Charts, exports, and summaries will appear here.
-        </ThemedText>
-      </View>
+      <EmptyState size="sm">
+        <EmptyState.Header>
+          <EmptyState.Title>Analytics & Reports</EmptyState.Title>
+          <EmptyState.Description>
+            Charts, exports, and summaries will appear here.
+          </EmptyState.Description>
+        </EmptyState.Header>
+      </EmptyState>
     </ScreenLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  placeholder: { gap: 6, paddingTop: 8 },
-  sub: { color: "#6b7280" },
-});

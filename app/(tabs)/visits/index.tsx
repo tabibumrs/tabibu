@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text } from "react-native";
 import { router } from "expo-router";
 import {
   ScreenLayoutTabs,
@@ -15,6 +14,7 @@ import {
   DataRow,
   DataFooter,
   DataSkeletonRow,
+  DataEmptyState,
   type DataRowConfig,
   DataAction,
 } from "@/components/ui/data";
@@ -24,6 +24,7 @@ import { forms } from "@/lib/forms/runtime";
 import { useVisitsStore } from "@/store/visits-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { useTheme } from "@/hooks/use-theme";
 import type { Visit } from "@/types/visits";
 import type { Patient } from "@/types/patients";
 import type { ListOptions } from "@/types/api";
@@ -52,6 +53,7 @@ export default function VisitsScreen() {
   const [listOptions, setListOptions] = useState<ListOptions | null>(null);
   const departments = useReferenceStore((s) => s.departments);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
+  const { theme } = useTheme();
 
   // status is driven by the tabs above, not the filter sheet — hidden here
   // the same way patients/index.tsx hides visit_type_id on its own
@@ -111,6 +113,7 @@ export default function VisitsScreen() {
       module: "visits",
       title: "Visits",
       subtitle: "Every patient visit",
+      backgroundColor: theme === "dark" ? "#000000" : "#FFFFFF",
       maxVisibleActions: 2,
       actions: [
         {
@@ -237,6 +240,19 @@ function Visits({
   const visitTypes = useReferenceStore((s) => s.visitTypes);
   const departments = useReferenceStore((s) => s.departments);
   const { md } = useBreakpoint();
+
+  // See patients/index.tsx's Patients() for why this reads tabFilterValues
+  // directly rather than appliedFilters (which also carries the tab's own
+  // presetParams, always non-empty).
+  const filtersApplied = Object.keys(tabFilterValues ?? {}).length > 0;
+  function clearFilters() {
+    const keys = Object.keys(tabFilterValues ?? {});
+    if (keys.length === 0) return;
+    ctx.setFilterValues(tabId, {});
+    const routerParams: Record<string, undefined> = {};
+    for (const key of keys) routerParams[key] = undefined;
+    router.setParams(routerParams);
+  }
 
   const [visits, setVisits] = useState<Visit[]>([]);
   const [patients, setPatients] = useState<Record<string, Patient>>({});
@@ -368,11 +384,13 @@ function Visits({
       }
       ListEmptyComponent={
         loading ? null : (
-          <View className="items-center py-10">
-            <Text className="text-sm text-muted-foreground">
-              No visits found.
-            </Text>
-          </View>
+          <DataEmptyState
+            filtered={filtersApplied}
+            onClearFilters={clearFilters}
+            icon="doc.text"
+            title="No visits yet"
+            description="Visits will appear here as patients are seen."
+          />
         )
       }
       ListFooterComponent={

@@ -216,6 +216,10 @@
     "components/ui/text-animation.tsx": {
       "item": "text-animation",
       "digest": "sha256:d7a36bc1126c71e93b889c9e1532904fef41cf10cc8561ac429c3c253873566e"
+    },
+    "components/ui/empty-state.tsx": {
+      "item": "empty-state",
+      "digest": "sha256:6790310281a63d07dd6a9438a98a724375176a468a99f500f0b5504b53aac075"
     }
   },
   "roots": {
@@ -415,6 +419,11 @@
     "text-animation": [
       "text-animation",
       "cn",
+      "text",
+      "use-direction"
+    ],
+    "empty-state": [
+      "empty-state",
       "text",
       "use-direction"
     ]

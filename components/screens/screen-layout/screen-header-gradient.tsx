@@ -5,9 +5,19 @@ import { BlurView } from "expo-blur";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
-export function ScreenHeaderGradient() {
+export interface ScreenHeaderGradientProps {
+  /** Fades to this color instead of the global theme background — pass
+   * `ScreenLayoutConfig.backgroundColor` through so the gradient matches a
+   * screen with a custom backdrop instead of leaving a visible seam. */
+  backgroundColor?: string;
+}
+
+export function ScreenHeaderGradient({
+  backgroundColor: backgroundColorProp,
+}: ScreenHeaderGradientProps) {
   const scheme = useColorScheme();
-  const backgroundColor = useThemeColor("background");
+  const themeBackground = useThemeColor("background");
+  const backgroundColor = backgroundColorProp ?? themeBackground;
   const isDark = scheme === "dark";
   const IsAndroid = Platform.OS === "android";
   // Always plain BlurView here, never Glass/GlassView — real Liquid Glass's
@@ -45,8 +55,7 @@ export function ScreenHeaderGradient() {
             />
           ) : (
             <View
-              style={StyleSheet.absoluteFill}
-              className="bg-background"
+              style={[StyleSheet.absoluteFill, { backgroundColor }]}
             />
           )}
         </MaskedView>

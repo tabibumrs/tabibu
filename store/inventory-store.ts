@@ -1,12 +1,26 @@
 /**
- * Inventory store — stock items by department.
- * Mirrors the backend `inventory` module. Scaffold only; implement when the
- * inventory API endpoints are built.
+ * Inventory store — real backend calls for `modules/inventory`.
+ *
+ * Follows `store/patients-store.ts`'s cache shape (`lists`/coreParamsKey),
+ * same reasoning as `store/orders-store.ts` — inventory items get browsed
+ * and re-browsed across the list and detail screens repeatedly.
  */
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
-import { SDKError } from "@/lib/api/http-client";
+import { SDKError, type QueryParams } from "@/lib/api/http-client";
+import * as inventoryApi from "@/lib/api/inventory";
+import type { Result } from "@/store/patients-store";
+import type { ListOptions, ListResponse } from "@/types/api";
+import type {
+  InventoryItem,
+  InventoryItemWithStock,
+  CreateInventoryItemRequest,
+  CreateBatchRequest,
+  AdjustStockRequest,
+  CreateDispenseRequest,
+} from "@/types/inventory";
+import { coreParamsKey, GLOBAL_LIST_KEY } from "@/lib/api/utils";
 
 function getClient() {
   const { activeProfileId, profiles } = useSessionStore.getState();
@@ -22,7 +36,92 @@ function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-interface InventoryState {}
+interface InventoryState {
+  items: InventoryItem[];
+  listOptions: ListOptions | null;
+  lists: Record<string, { data: InventoryItem[]; options: ListOptions | null }>;
 
-export const useInventoryStore = create<InventoryState>()(() => ({}));
+  fetchInventoryItems: (
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<InventoryItem>>>;
+  getInventoryItem: (id: string) => Promise<Result<InventoryItemWithStock>>;
+  createInventoryItem: (
+    body: CreateInventoryItemRequest,
+  ) => Promise<Result<InventoryItem>>;
+  createBatch: (
+    itemId: string,
+    body: CreateBatchRequest,
+  ) => Promise<Result<void>>;
+  adjustStock: (itemId: string, body: AdjustStockRequest) => Promise<Result<void>>;
+  createDispense: (body: CreateDispenseRequest) => Promise<Result<void>>;
+}
+
+export const useInventoryStore = create<InventoryState>((set) => ({
+  items: [],
+  listOptions: null,
+  lists: { [GLOBAL_LIST_KEY]: { data: [], options: null } },
+
+  fetchInventoryItems: async (params) => {
+    try {
+      const page = await inventoryApi.listInventoryItems(getClient(), params);
+      const key = coreParamsKey(params);
+      set((s) => {
+        const lists = {
+          ...s.lists,
+          [key]: { data: page.data, options: page.options },
+        };
+        return key === GLOBAL_LIST_KEY
+          ? { lists, items: page.data, listOptions: page.options }
+          : { lists };
+      });
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  getInventoryItem: async (id) => {
+    try {
+      const item = await inventoryApi.getInventoryItem(getClient(), id);
+      return { ok: true, data: item };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createInventoryItem: async (body) => {
+    try {
+      const item = await inventoryApi.createInventoryItem(getClient(), body);
+      return { ok: true, data: item };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createBatch: async (itemId, body) => {
+    try {
+      await inventoryApi.createBatch(getClient(), itemId, body);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  adjustStock: async (itemId, body) => {
+    try {
+      await inventoryApi.adjustStock(getClient(), itemId, body);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createDispense: async (body) => {
+    try {
+      await inventoryApi.createDispense(getClient(), body);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+}));

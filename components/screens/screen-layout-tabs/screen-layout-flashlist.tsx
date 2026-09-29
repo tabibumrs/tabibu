@@ -114,7 +114,6 @@ export function ScreenLayoutFlashList<T>({
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: md && 16,
-          backgroundColor: (md || showBg) && cardBgColor,
           borderRadius: radius,
           paddingBottom: paddingBottom,
         }}

@@ -31,6 +31,12 @@ type Props = PropsWithChildren<{
    */
   headerBackgroundColor?: { dark: string; light: string };
   /**
+   * Solid fill behind the scrollable content itself (distinct from
+   * headerBackgroundColor above, which is the header box only). Defaults
+   * to the global theme "background" token.
+   */
+  backgroundColor?: string;
+  /**
    * When true the header sticks to the top and collapses as the user scrolls,
    * rather than scrolling away with the content.
    */
@@ -52,12 +58,14 @@ export default function ParallaxScrollView({
   children,
   headerImage,
   headerBackgroundColor,
+  backgroundColor: backgroundColorProp,
   sticky = false,
   expandedHeight = DEFAULT_expandedHeight,
   collapsedHeight = DEFAULT_COLLAPSED_HEIGHT,
   className,
 }: Props) {
-  const backgroundColor = useThemeColor("background");
+  const themeBackground = useThemeColor("background");
+  const backgroundColor = backgroundColorProp ?? themeBackground;
   const colorScheme = useColorScheme() ?? "light";
 
   const scrollY = useSharedValue(0);

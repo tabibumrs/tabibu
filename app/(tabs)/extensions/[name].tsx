@@ -227,26 +227,24 @@ function OverviewTab({ ext }: { ext: Extension }) {
 
       <BottomSheet
         ref={removeSheetRef}
-        snapPoints={["35%"]}
-        footer={
-          <View className="flex-row gap-3 px-6 pb-2">
-            <Button
-              variant="outline"
-              className="flex-1 rounded-2xl border-continuous"
-              onPress={() => removeSheetRef.current?.dismiss()}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              className="flex-1 rounded-2xl border-continuous"
-              onPress={handleRemove}
-              disabled={removing}
-            >
-              {removing ? "Removing…" : "Remove"}
-            </Button>
-          </View>
-        }
+        snapPoints={[0.35]}
+        actions={[
+          {
+            key: "cancel",
+            label: "Cancel",
+            icon: "xmark",
+            onPress: () => removeSheetRef.current?.dismiss(),
+          },
+          {
+            key: "remove",
+            label: "Remove",
+            icon: "trash",
+            onPress: handleRemove,
+            primary: true,
+            tint: "danger",
+            loading: removing,
+          },
+        ]}
       >
         <View className="px-6 pt-4 pb-6 gap-2">
           <Text className="text-lg font-semibold text-foreground">

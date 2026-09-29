@@ -9,6 +9,7 @@ export {
   type FieldType,
   type FieldParserType,
   type FormValues,
+  type FormPresentation,
   type DynamicFormProps,
   type DynamicFormHandle,
 } from "./dynamic-form";

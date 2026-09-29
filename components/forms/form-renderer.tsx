@@ -6,11 +6,13 @@ import {
   DynamicForm,
   type FieldConfig,
   type FormValues,
+  type FormPresentation,
 } from "@/components/ui/dynamic-form";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { StepProgress } from "@/components/ui/step-progress";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import type { FormContext, FormDefinition, FormDraft } from "@/types/forms";
+import { cn } from "@/lib/cn";
 
 /**
  * The pieces a FormDefinition renders through, kept presentation-agnostic
@@ -31,6 +33,7 @@ interface FormHeaderProps<TDraft extends FormDraft> {
   context: FormContext;
   draft: TDraft;
   onDismiss: () => void;
+  presentation: "sheet" | "screen";
 }
 
 export function FormHeader<TDraft extends FormDraft>({
@@ -38,12 +41,18 @@ export function FormHeader<TDraft extends FormDraft>({
   context,
   draft,
   onDismiss,
+  presentation,
 }: FormHeaderProps<TDraft>) {
   const subtitle = definition.describeContext?.(context);
   const isMultiStep = definition.steps.length > 1;
   return (
     <View className="overflow-hidden">
-      <View className="gap-3 px-4 py-3 w-full">
+      <View
+        className={cn(
+          "gap-3 px-4 py-3 w-full",
+          presentation === "sheet" && "mt-4",
+        )}
+      >
         <View className="flex-row items-center gap-3 w-full">
           <View className="flex-1">
             <Text className="text-base font-bold text-foreground text-center">
@@ -73,12 +82,27 @@ interface FormBodyProps {
   fields: FieldConfig[];
   values: FormValues;
   onFieldChange: (key: string, value: unknown) => void;
+  /** Forwarded to DynamicForm — leave unset to let it default from
+   * useInsideBottomSheet() (see DynamicForm's own doc comment). */
+  presentation?: FormPresentation;
 }
 
-export function FormBody({ fields, values, onFieldChange }: FormBodyProps) {
+export function FormBody({
+  fields,
+  values,
+  onFieldChange,
+  presentation,
+}: FormBodyProps) {
   return (
-    <View className="gap-4 p-4">
-      <DynamicForm fields={fields} values={values} onChange={onFieldChange} />
+    // No padding of its own — FormStepBody pads the whole step in sheets,
+    // and FormScreen's card already pads it on screens.
+    <View className="gap-4">
+      <DynamicForm
+        fields={fields}
+        values={values}
+        onChange={onFieldChange}
+        presentation={presentation}
+      />
     </View>
   );
 }
@@ -95,6 +119,9 @@ interface FormFooterProps {
   isLast: boolean;
 }
 
+/** FormScreen's footer strip. Sheet forms don't use this — they declare
+ * BottomSheet `actions` instead (see global-form-sheet-host.tsx). */
+
 export function FormFooter({
   onBack,
   onNext,
@@ -102,38 +129,40 @@ export function FormFooter({
   isLast,
 }: FormFooterProps) {
   const primaryForeground = useThemeColor("primary-foreground");
+  const buttons = (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        onPress={onBack}
+        disabled={saving}
+        className="h-10 min-h-0 rounded-full px-4"
+        textClassName="text-sm"
+      >
+        Back
+      </Button>
+      <Button
+        size="sm"
+        onPress={onNext}
+        loading={saving}
+        className="h-10 min-h-0 rounded-full px-6"
+        textClassName="text-sm"
+        haptic={isLast}
+        icon={
+          isLast ? (
+            <IconSymbol name="checkmark" size={15} color={primaryForeground} />
+          ) : undefined
+        }
+      >
+        {isLast ? "Submit" : "Next"}
+      </Button>
+    </>
+  );
+
   return (
     <View className="overflow-hidden">
       <View className="flex-row items-center justify-between gap-3 px-4 py-3">
-        <Button
-          size="sm"
-          variant="ghost"
-          onPress={onBack}
-          disabled={saving}
-          className="h-10 min-h-0 rounded-full px-4"
-          textClassName="text-sm"
-        >
-          Back
-        </Button>
-        <Button
-          size="sm"
-          onPress={onNext}
-          loading={saving}
-          className="h-10 min-h-0 rounded-full px-6"
-          textClassName="text-sm"
-          haptic={isLast}
-          icon={
-            isLast ? (
-              <IconSymbol
-                name="checkmark"
-                size={15}
-                color={primaryForeground}
-              />
-            ) : undefined
-          }
-        >
-          {isLast ? "Submit" : "Next"}
-        </Button>
+        {buttons}
       </View>
     </View>
   );
@@ -169,15 +198,14 @@ export function FormStepBody<TDraft extends FormDraft>({
 }: FormStepBodyProps<TDraft>) {
   const CurrentFields = definition.steps[draft.step].Fields;
   const isMultiStep = definition.steps.length > 1;
-  // Sheet mode already sits inside BottomSheet's own elevated surface — Screen mode gets
-  // register.tsx's exact card treatment.
+  // Screen mode gets register.tsx's exact card treatment (its own padding).
+  // Sheet mode sits on BottomSheet's own surface, so the step pads itself —
+  // here, once, rather than per step: steps that render DynamicForm directly
+  // (not through FormBody) otherwise sat flush against the sheet's edges.
   const cardClassName =
     presentation === "screen"
       ? "gap-5 rounded-2xl bg-card border border-border p-5 border-continuous"
-      : isMultiStep
-        ? "gap-5 p-5"
-        : "gap-5";
-
+      : "gap-5 px-4";
   return (
     <Animated.View
       key={draft.step}
@@ -193,7 +221,11 @@ export function FormStepBody<TDraft extends FormDraft>({
       }
       className={cardClassName}
     >
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error ? (
+        <Text className="text-sm text-danger">
+          {error}
+        </Text>
+      ) : null}
       {isMultiStep ? (
         <Text className="text-lg font-bold text-foreground">
           {definition.steps[draft.step].label}

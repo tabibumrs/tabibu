@@ -5,10 +5,7 @@ import { enumOptions } from "@/lib/forms";
 import { toast } from "@/components/ui/toast";
 import { useReferenceStore } from "@/store/reference-store";
 import { useClinicalStore } from "@/store/clinical-store";
-import {
-  searchConcepts,
-  DIAGNOSIS_CONCEPT_CLASS_NAME,
-} from "./concept-search";
+import { searchConcepts, DIAGNOSIS_CONCEPT_CLASS_NAME } from "./concept-search";
 import type { FieldConfig, FormValues } from "@/components/ui/dynamic-form";
 import type { FormDefinition, FormDraft } from "@/types/forms";
 import type { CreatePatientConditionRequest } from "@/types/clinical";

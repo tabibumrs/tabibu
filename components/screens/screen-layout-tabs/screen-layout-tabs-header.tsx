@@ -64,7 +64,7 @@ export function ScreenLayoutTabsHeader({
 
   return (
     <>
-      <ScreenHeaderGradient />
+      <ScreenHeaderGradient backgroundColor={config.backgroundColor} />
       <Animated.View style={[contentStyle, { zIndex: 3 }]}>
         <ScreenHeaderRow
           config={config}

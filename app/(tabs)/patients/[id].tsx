@@ -20,6 +20,7 @@ import { AllergiesTab } from "@/components/patients/tabs/allergies-tab";
 import { ConditionsTab } from "@/components/patients/tabs/conditions-tab";
 import { DiagnosesTab } from "@/components/patients/tabs/diagnoses-tab";
 import { VisitsTab } from "@/components/patients/tabs/visits-tab";
+import { OrdersTab } from "@/components/patients/tabs/orders-tab";
 import { EncountersTab } from "@/components/patients/tabs/encounters-tab";
 import { NotFound } from "@/components/shared/not-found";
 import { EmptyTab } from "@/components/shared/empty-tab";
@@ -162,6 +163,9 @@ function PatientDetailContent({
   // Same pattern for the Encounters tab's own GET /encounters catalog.
   const [encountersListOptions, setEncountersListOptions] =
     useState<ListOptions | null>(null);
+  // Same pattern for the Orders tab's own GET /orders catalog.
+  const [ordersListOptions, setOrdersListOptions] =
+    useState<ListOptions | null>(null);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
   const encounterTypes = useReferenceStore((s) => s.encounterTypes);
   const departments = useReferenceStore((s) => s.departments);
@@ -277,6 +281,32 @@ function PatientDetailContent({
     [encountersListOptions, encountersFilterOverrides],
   );
 
+  // patient_id hidden (implied by this patient's Orders tab) — unlike
+  // visitsFilterOverrides/encountersFilterOverrides, `query` is NOT hidden
+  // here: this tab needs search (the backend's GET /orders declares a real
+  // "query" filter field, see models.ListOrdersFilterOptions).
+  const ordersFilterOverrides = useMemo(
+    () => ({
+      patient_id: { hidden: true },
+      department_id: {
+        type: "select" as const,
+        options: departments.map((d) => ({
+          label: d.name,
+          value: String(d.id),
+        })),
+      },
+    }),
+    [departments],
+  );
+  const ordersFilterConfig: ScreenFilterConfig = useMemo(
+    () => ({
+      options: ordersListOptions?.filters,
+      sortFields: ordersListOptions?.sort_fields,
+      fieldOverrides: ordersFilterOverrides,
+    }),
+    [ordersListOptions, ordersFilterOverrides],
+  );
+
   const refreshFns = useRef<Record<string, () => Promise<void>>>({});
   const registerRefresh = useCallback(
     (tabId: string, fn: () => Promise<void>) => {
@@ -361,7 +391,11 @@ function PatientDetailContent({
       },
     ],
     tabs: TABS,
-    filters: { visits: visitsFilterConfig, encounters: encountersFilterConfig },
+    filters: {
+      visits: visitsFilterConfig,
+      encounters: encountersFilterConfig,
+      orders: ordersFilterConfig,
+    },
   };
 
   const recordVitalsItem: ActionButtonItem | null = patient
@@ -451,6 +485,34 @@ function PatientDetailContent({
       }
     : null;
 
+  // Needs an active visit, same gate as recordVitalsItem/recordDiagnosisItem
+  // — orders.CreateOrderRequest requires encounter_id, which the form
+  // itself resolves from visitId (reusing the visit's most recent
+  // encounter, or creating one if none exists yet) — see
+  // lib/forms/orders/create-order.tsx's own save() for why this stays a
+  // single-step form rather than record-diagnosis's own two-step
+  // create-encounter-then-record pattern.
+  const createOrderItem: ActionButtonItem | null = patient
+    ? {
+        icon: (
+          <IconSymbol name="cross.case" size={20} color={primaryForeground} />
+        ),
+        systemImage: "cross.case",
+        label: "New order",
+        onPress: () => {
+          if (!activeVisit) {
+            toast.error("Start a visit before creating an order");
+            return;
+          }
+          forms.open("orders.create-order", {
+            patientId: patient.id,
+            visitId: String(activeVisit.id),
+            departmentId: activeVisit.department_id ? String(activeVisit.department_id) : undefined,
+          });
+        },
+      }
+    : null;
+
   return (
     <View style={{ flex: 1 }}>
       <ScreenLayoutTabs config={config}>
@@ -507,9 +569,15 @@ function PatientDetailContent({
           </ScreenLayoutScrollView>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="orders">
-          <ScreenLayoutScrollView>
-            <EmptyTab label="Orders" />
-          </ScreenLayoutScrollView>
+          <RequireData data={patient}>
+            {(p) => (
+              <OrdersTab
+                patient={p}
+                onListOptions={setOrdersListOptions}
+                onRegisterRefresh={registerRefresh}
+              />
+            )}
+          </RequireData>
         </ScreenTabs.Tab>
         <ScreenTabs.Tab name="results">
           <ScreenLayoutScrollView>
@@ -567,6 +635,7 @@ function PatientDetailContent({
           recordAllergyItem,
           recordConditionItem,
           recordDiagnosisItem,
+          createOrderItem,
         ].filter((item): item is ActionButtonItem => item !== null)}
       />
     </View>

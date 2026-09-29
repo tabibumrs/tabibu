@@ -2,10 +2,9 @@ import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
-import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { FullWindowOverlay } from "react-native-screens";
+import { TrueSheetProvider } from "@lodev09/react-native-true-sheet";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useSyncActiveModule } from "@/hooks/use-sync-active-module";
 import { useAppActive } from "@/hooks/use-app-active";
@@ -18,6 +17,7 @@ import { PortalHost } from "@rn-primitives/portal";
 import {
   PortalProvider,
   PortalHost as PanelPortalHost,
+  OverlayHost,
 } from "@/components/ui/portal";
 import { Toaster } from "@/components/ui/toast";
 import { AlertHost } from "@/components/ui/alert";
@@ -109,61 +109,59 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <PortalProvider>
-          <ThemeProvider
-            value={activeScheme === "dark" ? DarkTheme : DefaultTheme}
-          >
-            <Stack
-              screenOptions={{
-                fullScreenGestureEnabled: true,
-                gestureDirection: "horizontal",
-                headerShown: false,
-              }}
+      <TrueSheetProvider>
+        <SafeAreaProvider>
+          <PortalProvider>
+            <ThemeProvider
+              value={activeScheme === "dark" ? DarkTheme : DefaultTheme}
             >
-              <Stack.Protected guard={isAuthenticated}>
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack
+                screenOptions={{
+                  fullScreenGestureEnabled: true,
+                  gestureDirection: "horizontal",
+                  headerShown: false,
+                }}
+              >
+                <Stack.Protected guard={isAuthenticated}>
+                  <Stack.Screen
+                    name="(tabs)"
+                    options={{ headerShown: false }}
+                  />
+                  <Stack.Screen
+                    name="new-form"
+                    options={{ presentation: "modal", headerShown: false }}
+                  />
+                </Stack.Protected>
+
+                <Stack.Protected guard={!isAuthenticated}>
+                  <Stack.Screen name="auth" options={{ headerShown: false }} />
+                </Stack.Protected>
+
                 <Stack.Screen
-                  name="new-form"
+                  name="add-profile"
                   options={{ presentation: "modal", headerShown: false }}
                 />
-              </Stack.Protected>
+                <Stack.Screen
+                  name="change-url"
+                  options={{ presentation: "modal", headerShown: false }}
+                />
+              </Stack>
+              <StatusBar style="auto" />
+              <RefreshIndicatorHost />
+              <Toaster />
+              <GlobalFormSheetHost />
+              <AlertHost />
+            </ThemeProvider>
+            <PortalHost />
 
-              <Stack.Protected guard={!isAuthenticated}>
-                <Stack.Screen name="auth" options={{ headerShown: false }} />
-              </Stack.Protected>
-
-              <Stack.Screen
-                name="add-profile"
-                options={{ presentation: "modal", headerShown: false }}
-              />
-              <Stack.Screen
-                name="change-url"
-                options={{ presentation: "modal", headerShown: false }}
-              />
-            </Stack>
-            <StatusBar style="auto" />
-            <RefreshIndicatorHost />
-            <Toaster />
-            <GlobalFormSheetHost />
-            <AlertHost />
-          </ThemeProvider>
-          <PortalHost />
-          {/*
-              iOS modals present in a separate native UIViewController layer,
-              above React's own z-order — so PanelPortalHost (Popover/Menu/
-              Select content) needs FullWindowOverlay to render above them,
-              same as @gorhom/bottom-sheet. Android has no such layer.
-            */}
-          {Platform.OS === "ios" ? (
-            <FullWindowOverlay>
+            {/* Draws portaled content above native sheets/modals — one
+                variant per platform, see components/ui/portal/overlay-host. */}
+            <OverlayHost>
               <PanelPortalHost />
-            </FullWindowOverlay>
-          ) : (
-            <PanelPortalHost />
-          )}
-        </PortalProvider>
-      </SafeAreaProvider>
+            </OverlayHost>
+          </PortalProvider>
+        </SafeAreaProvider>
+      </TrueSheetProvider>
     </GestureHandlerRootView>
   );
 }

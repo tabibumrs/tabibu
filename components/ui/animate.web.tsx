@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import {
   Easing,
   FadeIn,
+  LinearTransition,
   FadeOut,
   FadeInUp,
   FadeInDown,
@@ -63,6 +64,13 @@ export const exiting = {
   zoomOut: ZoomOut.duration(200),
   popOut: ZoomOut.duration(100),
 };
+
+// ── Layout Transition Presets ─────────────────────────────────
+// Web: no springify() on layout animations — duration-only.
+export const layout = {
+  snappy: LinearTransition.duration(250),
+};
+
 
 export const duration = {
   fast: 150,

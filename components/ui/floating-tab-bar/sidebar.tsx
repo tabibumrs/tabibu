@@ -236,6 +236,7 @@ export function Sidebar() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "center",
+              marginHorizontal: 6,
             }}
             accessibilityRole="button"
             accessibilityLabel="Search"

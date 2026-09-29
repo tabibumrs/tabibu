@@ -43,7 +43,8 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   const { select, md } = useBreakpoint();
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
-  const backgroundColor = useThemeColor("background");
+  const themeBackground = useThemeColor("background");
+  const backgroundColor = config.backgroundColor ?? themeBackground;
 
   const params = useLocalSearchParams<Record<string, string>>();
   const [activeTabName, setActiveTabName] = useState(

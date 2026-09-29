@@ -173,7 +173,8 @@ export interface GlassProps extends ViewProps {
    * material; `clear` is thinner, for something over its own artwork.
    */
   variant?: GlassVariant;
-  /** Tints the material. Takes a colour, not a token name. */
+  /** Tints the material — or, where only the blur/fallback surface can be
+   * drawn, lays this colour over it. Takes a colour, not a token name. */
   tint?: string;
   /**
    * Corner radius in points. The material rounds itself to this, so give it
@@ -288,6 +289,17 @@ export function Glass({
           intensity={blurIntensity}
           tint={mode === "dark" ? "dark" : "light"}
           style={[StyleSheet.absoluteFill, shape]}
+        />
+      ) : null}
+      {/*
+       * `tint` without the material: GlassView takes it natively, but the
+       * blur and fallback surfaces have no tint of their own — so it's laid
+       * over them as a colour layer instead of being silently dropped.
+       */}
+      {tint && !material ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, shape, { backgroundColor: tint }]}
         />
       ) : null}
       {children}

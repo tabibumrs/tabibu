@@ -1,193 +1,210 @@
 import {
   forwardRef,
-  useCallback,
   useImperativeHandle,
-  useMemo,
   useRef,
-  useState,
   type ReactElement,
   type ReactNode,
 } from "react";
-import { ScrollView } from "react-native";
-import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { Drawer } from "@/components/ui/drawer";
+import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import {
-  BottomSheet as PanelBottomSheet,
-  type BottomSheetProps as PanelBottomSheetProps,
-} from "./panelui-bottom-sheet";
+  TrueSheet,
+  type SheetDetent,
+  BackgroundBlur,
+} from "@lodev09/react-native-true-sheet";
+import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import { InsideBottomSheetProvider } from "./bottom-sheet-context";
+import {
+  SheetActions,
+  SHEET_ACTIONS_CLEARANCE,
+  type SheetAction,
+} from "./sheet-actions";
+import { useSheetScroll } from "./use-sheet-scroll";
+import { useSheetBackground } from "./use-sheet-background";
 
 export interface BottomSheetMethods {
-  present: () => void;
-  dismiss: () => void;
+  present: () => Promise<void>;
+  dismiss: () => Promise<void>;
+}
+
+export interface SheetBackground {
+  backgroundColor?: string;
+  backgroundBlur?: BackgroundBlur;
 }
 
 export interface BottomSheetProps {
   children?: ReactNode;
-  /** Percentage strings ("60%") — the same shape every current caller
-   * passes — or a bare number, treated as a pixel height. Converted to
-   * PanelUI's snapPoints shape internally (see toPanelSnapPoints). */
-  snapPoints?: (string | number)[];
+  snapPoints?: SheetDetent[];
   header?: ReactElement;
-  footer?: ReactElement;
+  /**
+   * Footer actions, rendered as a floating glass pill (SheetActions) — never
+   * free-form footer JSX. Mark one `primary` to have it expand once the
+   * sheet is scrolled to the bottom.
+   */
+  actions?: SheetAction[];
   onDismiss?: () => void;
-  /** Confine the drag gesture to the grabber handle instead of the whole
-   * sheet, so content stays a plain scrollable surface. Off by default
-   * (whole sheet drags via scroll-vs-drag handoff); turn on if that
-   * handoff proves unreliable against the body's own scrolling. */
-  dragHandleOnly?: boolean;
+  /**
+   * `false` disables interactive dismissal (swipe-down, backdrop tap) at
+   * the native level — TrueSheet's own `dismissible` prop — and swaps in a
+   * glass X button, absolutely positioned top-left over `header`, as the
+   * one remaining way to close the sheet. There's no cancellable
+   * "about to dismiss" event on TrueSheet to intercept (see
+   * useUnsavedChangesGuard's own doc comment for why), so this is the real
+   * mechanism for guarding a sheet against an accidental swipe-away —
+   * pair it with `onRequestClose` to run a confirm prompt before the X
+   * itself dismisses. Defaults to `true` (normal swipe/backdrop dismissal,
+   * no X button), matching TrueSheet's own default.
+   */
+  dismissable?: boolean;
+  /**
+   * Called when the `dismissable={false}` X button is pressed, in place of
+   * dismissing immediately — the caller decides whether to prompt (e.g. via
+   * useUnsavedChangesGuard's `requestDismiss`) and dismiss via its own
+   * `sheetRef`. Omit to make the X a plain close button with no guard.
+   * Meaningless (never rendered) when `dismissable` isn't `false`.
+   */
+  onRequestClose?: () => void;
 }
 
-/** "60%" -> { fraction: 0.6 }; a bare number -> { height: n } (pixels) — no
- * current caller passes one, but the previous (gorhom-backed) prop type
- * allowed it, so it's kept for parity. */
-function toPanelSnapPoints(
-  points: (string | number)[] | undefined,
-): NonNullable<PanelBottomSheetProps["snapPoints"]> | undefined {
-  if (!points || points.length === 0) return undefined;
-  return points.map((p) =>
-    typeof p === "string" && p.endsWith("%")
-      ? { fraction: parseFloat(p) / 100 }
-      : { height: typeof p === "string" ? parseFloat(p) : p },
-  );
-}
-
-/** The root `snapPoints` prop only reaches PanelBottomSheet's native branch,
- * not the styled/JS one this wrapper uses — that one needs its own
- * `Content.detents`, without which the sheet falls back to `size="auto"`
- * (content-sized, no scroll clamping, one rest position). Converts the same
- * percentages to the fractions `detents` expects. */
-function toDetents(
-  points: (string | number)[] | undefined,
-): number[] | undefined {
-  const fractions = points
-    ?.filter((p): p is string => typeof p === "string" && p.endsWith("%"))
-    .map((p) => parseFloat(p) / 100);
-  // No current caller passes a bare pixel height (see toPanelSnapPoints'
-  // own note) — dropped rather than guessed at, since Content.detents needs
-  // a fraction of screen height, not a fixed pixel count.
-  return fractions && fractions.length > 0 ? fractions : undefined;
-}
-
+/**
+ * Native (iOS/Android) BottomSheet — a real native sheet via TrueSheet, not a
+ * hand-rolled one. See bottom-sheet.web.tsx for the web twin (a genuinely
+ * different API there: TrueSheetProvider/Radix-backed, `detached` is a
+ * web-only prop).
+ *
+ * `anchor="right"` + `maxContentWidth` turn this into a right-edge side
+ * sheet on wide/landscape layouts — TrueSheet's own responsive behavior
+ * (https://sheet.lodev09.com/guides/side-sheets), ignored automatically on a
+ * phone in portrait, so no breakpoint branching is needed here at all. This
+ * replaces the old md+ Drawer branch entirely.
+ *
+ * Always `scrollable`, with `children` wrapped in a plain ScrollView —
+ * matching https://sheet.lodev09.com/guides/scrolling — so every caller's
+ * body scrolls correctly without each one remembering to bring its own
+ * ScrollView. Keyboard handling needs nothing from us: TrueSheet's is
+ * automatic (https://sheet.lodev09.com/guides/keyboard).
+ *
+ * Background comes from useSheetBackground (see its own doc comment) —
+ * Liquid Glass on iOS when available, `system-material` blur when not, a
+ * flat `card` surface on Android — live-tracking which detent this sheet
+ * is currently sitting at (via `onDetentChange`), since the default
+ * `["auto", 0.98]` spans both a small and a tall one in one instance.
+ */
 export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
   function BottomSheet(
     {
       children,
-      snapPoints = ["90%"],
+      snapPoints = ["auto", 0.98],
       header,
-      footer,
+      actions,
       onDismiss,
-      dragHandleOnly = false,
+      dismissable = true,
+      onRequestClose,
     },
     ref,
   ) {
-    const { md } = useBreakpoint();
-    // Keyed on the joined values, not `snapPoints` itself — callers passing
-    // an inline array literal produce a new reference every render, which
-    // made Content.detents look "changed" and re-run the open/rest effect,
-    // snapping the sheet back to its first detent on every keystroke.
-    const snapPointsKey = snapPoints.join("|");
-    const resolvedSnapPoints = useMemo(
-      () => toPanelSnapPoints(snapPoints),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [snapPointsKey],
-    );
-    const resolvedDetents = useMemo(
-      () => toDetents(snapPoints),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [snapPointsKey],
-    );
-    const [isPresented, setIsPresented] = useState(false);
-    // onOpenChange(false) fires both for user-initiated closes and our own
-    // dismiss() call; forward onDismiss only for the former, matching the
-    // contract callers already rely on.
-    const dismissingProgrammaticallyRef = useRef(false);
+    const { onDetentChange: handleDetentChange, ...background } =
+      useSheetBackground();
+    const foreground = useThemeColor("foreground");
 
-    // md+ only — Drawer is a plain controlled `open` boolean, no
-    // programmatic-vs-gesture double-fire hazard to guard against like the
-    // bottom sheet above.
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    const closeDrawer = useCallback(() => {
-      setDrawerOpen(false);
-      onDismiss?.();
-    }, [onDismiss]);
+    const sheetRef = useRef<TrueSheet>(null);
+    const scroll = useSheetScroll();
+    const hasActions = !!actions?.length;
 
     useImperativeHandle(
       ref,
       () => ({
-        present() {
-          if (md) {
-            setDrawerOpen(true);
-            return;
-          }
-          setIsPresented(true);
-        },
-        dismiss() {
-          if (md) {
-            closeDrawer();
-            return;
-          }
-          dismissingProgrammaticallyRef.current = true;
-          setIsPresented(false);
-        },
+        present: () => sheetRef.current?.present() ?? Promise.resolve(),
+        dismiss: () => sheetRef.current?.dismiss() ?? Promise.resolve(),
       }),
-      [md, closeDrawer],
+      [],
     );
 
-    const handleOpenChange = useCallback(
-      (open: boolean) => {
-        setIsPresented(open);
-        if (open) return;
-        const programmatic = dismissingProgrammaticallyRef.current;
-        dismissingProgrammaticallyRef.current = false;
-        if (!programmatic) {
-          onDismiss?.();
-        }
-      },
-      [onDismiss],
-    );
-
-    // md+: a side Drawer reads better than a sheet sliding up from the
-    // bottom of a wide screen — same header/scrollable-body/footer slots,
-    // just laid out in a fixed-width side panel instead.
-    if (md) {
-      return (
-        <Drawer
-          open={drawerOpen}
-          onOpenChange={(v) => (v ? setDrawerOpen(true) : closeDrawer())}
-        >
-          <Drawer.Content side="end" size="lg" className="flex-1 gap-0 p-0">
-            {header}
-            <ScrollView
-              contentContainerStyle={{ flexGrow: 1 }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {children}
-            </ScrollView>
-            {footer}
-          </Drawer.Content>
-        </Drawer>
-      );
+    function handleClosePress() {
+      if (onRequestClose) {
+        onRequestClose();
+        return;
+      }
+      void sheetRef.current?.dismiss();
     }
 
+    const resolvedHeader =
+      dismissable === false ? (
+        // minHeight is unconditional, not `header ? undefined : 56` — this
+        // View's own height is what TrueSheetHeaderViewNativeComponent
+        // measures and sizes its native container to (see
+        // TrueSheetHeaderView.mm/.kt: `headerViewDidChangeSize`), and a
+        // child positioned via `position: absolute` doesn't contribute to
+        // that measurement at all. Leaving this `undefined` whenever a real
+        // `header` is passed let the button's own bounds (top:12 + 40 tall
+        // = 52px) extend past a short header's actual measured height —
+        // past the header's real native bounds, the tap never reaches our
+        // Pressable; it lands on the sheet's own chrome/backdrop instead,
+        // which is why the X looked pressable but silently did nothing.
+        <View style={{ minHeight: 56 }}>
+          {header}
+          <View
+            pointerEvents="box-none"
+            style={{ position: "absolute", top: 12, left: 16, zIndex: 10 }}
+          >
+            <HapticPressable
+              glass
+              interactive
+              radius={20}
+              onPress={handleClosePress}
+              style={{
+                width: 40,
+                height: 40,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <IconSymbol name="xmark" size={16} color={foreground} />
+            </HapticPressable>
+          </View>
+        </View>
+      ) : (
+        header
+      );
+
     return (
-      <PanelBottomSheet
-        open={isPresented}
-        onOpenChange={handleOpenChange}
-        snapPoints={resolvedSnapPoints}
+      <TrueSheet
+        ref={sheetRef}
+        detents={snapPoints}
+        anchor="right"
+        maxContentWidth={400}
+        scrollable
+        detached
+        dismissible={dismissable}
+        header={resolvedHeader}
+        footer={
+          hasActions ? (
+            <SheetActions actions={actions!} atBottom={scroll.atBottom} />
+          ) : undefined
+        }
+        {...background}
+        onDidDismiss={onDismiss}
+        onDetentChange={handleDetentChange}
       >
-        <PanelBottomSheet.Content
-          detents={resolvedDetents}
-          dragHandleOnly={dragHandleOnly}
-        >
-          {header ? (
-            <PanelBottomSheet.Header>{header}</PanelBottomSheet.Header>
-          ) : null}
-          <PanelBottomSheet.Body>{children}</PanelBottomSheet.Body>
-          {footer ? (
-            <PanelBottomSheet.Footer>{footer}</PanelBottomSheet.Footer>
-          ) : null}
-        </PanelBottomSheet.Content>
-      </PanelBottomSheet>
+        <InsideBottomSheetProvider value={true}>
+          <Animated.ScrollView
+            showsVerticalScrollIndicator={false}
+            onScroll={scroll.onScroll}
+            scrollEventThrottle={16}
+            onLayout={scroll.onLayout}
+            onContentSizeChange={scroll.onContentSizeChange}
+            contentContainerStyle={
+              hasActions
+                ? { paddingBottom: SHEET_ACTIONS_CLEARANCE }
+                : undefined
+            }
+          >
+            {children}
+          </Animated.ScrollView>
+        </InsideBottomSheetProvider>
+      </TrueSheet>
     );
   },
 );
