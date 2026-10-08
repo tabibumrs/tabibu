@@ -167,8 +167,7 @@ function ProfileRow({
         <Avatar
           given={profile.person?.given_name ?? ""}
           family={profile.person?.family_name ?? ""}
-          dimensions={40}
-          size="sm"
+          size={40}
         />
         <View className="flex-1">
           <Text

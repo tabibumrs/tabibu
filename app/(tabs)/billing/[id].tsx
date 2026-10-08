@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { ScreenLayout } from "@/components/screens/screen-layout";
-import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { ScreenLayoutScrollView } from "@/components/screens/screen-layout-tabs";
+import {
+  ScreenLayout,
+  ScreenLayoutContent,
+  type ScreenLayoutConfig,
+} from "@/components/screens/screen-layout";
 import { DataRow, DataInfoCard, type DataRowConfig } from "@/components/ui/data";
 import { NotFound } from "@/components/shared/not-found";
 import { useBillingStore } from "@/store/billing-store";
@@ -78,7 +80,7 @@ export default function BillDetailScreen() {
 
   return (
     <ScreenLayout config={config}>
-      <ScreenLayoutScrollView>
+      <ScreenLayoutContent>
         {bill ? (
           <View className="gap-3 pt-2">
             {bill.items.length > 0 ? (
@@ -99,7 +101,7 @@ export default function BillDetailScreen() {
             <DataInfoCard title="Details" data={bill} config={billDetailsConfig} />
           </View>
         ) : null}
-      </ScreenLayoutScrollView>
+      </ScreenLayoutContent>
     </ScreenLayout>
   );
 }

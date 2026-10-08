@@ -1,0 +1,78 @@
+diff --git a/node_modules/react-native-collapsible-tab-view/lib/typescript/src/types.d.ts b/node_modules/react-native-collapsible-tab-view/lib/typescript/src/types.d.ts
+index 38df065..ec4f1b0 100644
+--- a/node_modules/react-native-collapsible-tab-view/lib/typescript/src/types.d.ts
++++ b/node_modules/react-native-collapsible-tab-view/lib/typescript/src/types.d.ts
+@@ -60,6 +60,15 @@ export type CollapsibleProps = {
+     snapThreshold?: number | null;
+     children: TabReactElement<TabName>[] | TabReactElement<TabName>;
+     renderHeader?: (props: TabBarProps<TabName>) => React.ReactElement | null;
++    /**
++     * Rendered absolutely-filled behind both renderHeader's and renderTabBar's
++     * own output, inside the same collapsible topContainer (so it sits above
++     * the pager content but below the header row and tab bar's own content) —
++     * for a single continuous decoration (e.g. a blur) spanning both without a
++     * seam between them, which neither renderHeader nor renderTabBar alone can
++     * do since they're two separately-stacked boxes.
++     */
++    renderHeaderBackground?: (props: TabBarProps<TabName>) => React.ReactElement | null;
+     renderTabBar?: (props: TabBarProps<TabName>) => React.ReactElement | null;
+     headerContainerStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
+     containerStyle?: StyleProp<ViewStyle>;
+diff --git a/node_modules/react-native-collapsible-tab-view/src/Container.tsx b/node_modules/react-native-collapsible-tab-view/src/Container.tsx
+index 9ec4cfe..4dae5b0 100644
+--- a/node_modules/react-native-collapsible-tab-view/src/Container.tsx
++++ b/node_modules/react-native-collapsible-tab-view/src/Container.tsx
+@@ -66,6 +66,7 @@ export const Container = React.memo(
+         snapThreshold,
+         children,
+         renderHeader,
++        renderHeaderBackground,
+         renderTabBar = (props) => <MaterialTabBar {...props} />,
+         headerContainerStyle,
+         cancelTranslation,
+@@ -391,6 +392,22 @@ export const Container = React.memo(
+                 !cancelTranslation && stylez,
+               ]}
+             >
++              {renderHeaderBackground && (
++                <View
++                  pointerEvents="none"
++                  style={StyleSheet.absoluteFill}
++                >
++                  {renderHeaderBackground({
++                    containerRef,
++                    index,
++                    tabNames: tabNamesArray,
++                    focusedTab,
++                    indexDecimal,
++                    onTabPress,
++                    tabProps,
++                  })}
++                </View>
++              )}
+               <View
+                 style={[styles.container, styles.headerContainer]}
+                 onLayout={getHeaderHeight}
+diff --git a/node_modules/react-native-collapsible-tab-view/src/types.ts b/node_modules/react-native-collapsible-tab-view/src/types.ts
+index 00fbafc..51109ea 100644
+--- a/node_modules/react-native-collapsible-tab-view/src/types.ts
++++ b/node_modules/react-native-collapsible-tab-view/src/types.ts
+@@ -94,6 +94,18 @@ export type CollapsibleProps = {
+ 
+   renderHeader?: (props: TabBarProps<TabName>) => React.ReactElement | null
+ 
++  /**
++   * Rendered absolutely-filled behind both renderHeader's and renderTabBar's
++   * own output, inside the same collapsible topContainer (so it sits above
++   * the pager content but below the header row and tab bar's own content) —
++   * for a single continuous decoration (e.g. a blur) spanning both without a
++   * seam between them, which neither renderHeader nor renderTabBar alone can
++   * do since they're two separately-stacked boxes.
++   */
++  renderHeaderBackground?: (
++    props: TabBarProps<TabName>
++  ) => React.ReactElement | null
++
+   renderTabBar?: (props: TabBarProps<TabName>) => React.ReactElement | null
+ 
+   headerContainerStyle?: StyleProp<AnimatedStyle<ViewStyle>>

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { ScreenLayout } from "@/components/screens/screen-layout";
-import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { ScreenLayoutScrollView } from "@/components/screens/screen-layout-tabs";
+import {
+  ScreenLayout,
+  ScreenLayoutContent,
+  type ScreenLayoutConfig,
+} from "@/components/screens/screen-layout";
 import { DataRow, DataInfoCard, type DataRowConfig } from "@/components/ui/data";
 import { NotFound } from "@/components/shared/not-found";
 import { forms } from "@/lib/forms/runtime";
@@ -106,7 +108,7 @@ export default function InventoryItemDetailScreen() {
 
   return (
     <ScreenLayout config={config}>
-      <ScreenLayoutScrollView>
+      <ScreenLayoutContent>
         {item ? (
           <View className="gap-3 pt-2">
             <DataInfoCard title="Details" data={item} config={detailsConfig} />
@@ -132,7 +134,7 @@ export default function InventoryItemDetailScreen() {
             ) : null}
           </View>
         ) : null}
-      </ScreenLayoutScrollView>
+      </ScreenLayoutContent>
     </ScreenLayout>
   );
 }

@@ -138,6 +138,7 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
         detached
         scrollable
         dismissible={dismissable}
+        grabber={dismissable}
         header={resolvedHeader}
         footer={
           hasActions ? (

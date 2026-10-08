@@ -8,7 +8,6 @@ import { useHeaderMeasurements } from "react-native-collapsible-tab-view";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
 import { duration } from "@/components/ui/animate";
-import { ScreenHeaderGradient } from "@/components/screens/screen-layout/screen-header-gradient";
 import { ScreenHeaderRow } from "@/components/screens/screen-layout/screen-header-row";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 
@@ -50,7 +49,13 @@ export function ScreenLayoutTabsHeader({
   // Sidebar left-padding animation — unrelated to header collapse, tracks
   // the desktop rail's expand/pin state. Same pattern as screen-layout.tsx.
   const extraPaddingLeft = md ? 16 : 0;
-  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 16;
+  const targetPaddingLeft = config.ignoreSidebarInset
+    ? 16
+    : md
+      ? pinned
+        ? 260
+        : 72
+      : 16;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
     paddingLeftSV.value = withTiming(targetPaddingLeft, {
@@ -64,7 +69,6 @@ export function ScreenLayoutTabsHeader({
 
   return (
     <>
-      <ScreenHeaderGradient backgroundColor={config.backgroundColor} />
       <Animated.View style={[contentStyle, { zIndex: 3 }]}>
         <ScreenHeaderRow
           config={config}

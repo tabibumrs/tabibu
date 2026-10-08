@@ -330,6 +330,15 @@ export interface FabProps
   haptics?: boolean;
   /** Required for an icon-only button. A lone glyph reads out as nothing. */
   accessibilityLabel?: string;
+  /**
+   * Passed straight to `Glass`'s own `tint` — lays this colour over the
+   * surface (real material, its blur fallback, or the flat `FAB_FALLBACK_CLASS`
+   * card) instead of leaving it neutral. Unset by default: `variant` already
+   * carries the glyph's colour, and most Fabs read fine as the platform's own
+   * neutral glass. Reach for it when one trigger should read as *the*
+   * primary action — e.g. `useThemeColor("primary")`.
+   */
+  tintColor?: string;
 }
 
 const FabRoot = forwardRef<View, FabProps>(
@@ -348,6 +357,7 @@ const FabRoot = forwardRef<View, FabProps>(
       onPress,
       style,
       accessibilityState,
+      tintColor,
       ...props
     },
     ref,
@@ -434,6 +444,7 @@ const FabRoot = forwardRef<View, FabProps>(
         <Glass
           interactive
           variant="regular"
+          tint={tintColor}
           radius={diameter / 2}
           fallbackClassName={cn(
             FAB_FALLBACK_CLASS[resolvedVariant],
@@ -557,6 +568,10 @@ export interface FabGroupProps extends Omit<ViewProps, "children"> {
    * into a cross for free. Turn off for a glyph that means something at one
    * angle only. On by default. */
   rotateOnOpen?: boolean;
+  /** Forwarded to the *trigger*'s own `Fab` only (see `FabProps.tintColor`)
+   * — never the dial/menu's `Fab.Action` rows, which keep reading as
+   * neutral/destructive regardless. */
+  tintColor?: string;
 }
 
 // Close-catcher and dial are two absolutely positioned siblings in the
@@ -588,6 +603,7 @@ const FabGroup = forwardRef<View, FabGroupProps>(
       rotateOnOpen = true,
       accessibilityLabel,
       style,
+      tintColor,
       ...props
     },
     ref,
@@ -723,6 +739,7 @@ const FabGroup = forwardRef<View, FabGroupProps>(
           size={size}
           variant={variant}
           disabled={disabled}
+          tintColor={tintColor}
           accessibilityLabel={accessibilityLabel}
           accessibilityState={{ disabled, expanded: open }}
           onPress={composeMenu ? toggle : undefined}
@@ -966,6 +983,7 @@ const FabGroup = forwardRef<View, FabGroupProps>(
               size={size}
               variant={variant}
               disabled={disabled}
+              tintColor={tintColor}
               accessibilityLabel={accessibilityLabel}
               accessibilityState={{ disabled, expanded: open }}
               onPress={toggle}
@@ -1193,6 +1211,14 @@ export interface FabActionProps extends Omit<ViewProps, "children"> {
   destructive?: boolean;
   /** Extra classes for the label — the chip in a dial, the row's text in a menu. */
   labelClassName?: string;
+  /**
+   * Tints this action's own icon background (see `FabProps.tintColor`) —
+   * `layout="dial"` only. A menu row has no icon well of its own to tint,
+   * and a native row isn't drawn by this component at all (SwiftUI/Compose
+   * reads `systemImage`/`label` directly), so this is ignored everywhere
+   * but the dial.
+   */
+  tintColor?: string;
 }
 
 // One choice in an open dial. Label is its own chip (not plain text) since
@@ -1211,6 +1237,7 @@ const FabAction = forwardRef<View, FabActionProps>(
       disabled = false,
       destructive = false,
       labelClassName,
+      tintColor,
       ...props
     },
     ref,
@@ -1367,6 +1394,7 @@ const FabAction = forwardRef<View, FabActionProps>(
             // leads even while the dial it opened is on screen.
             size={actionSize}
             variant={destructive ? "destructive" : "surface"}
+            tintColor={tintColor}
             disabled={disabled}
             accessibilityLabel={label}
             onPress={handlePress}

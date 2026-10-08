@@ -196,6 +196,7 @@ export function formatFieldValue<T>(
         <Price
           amount={typeof field.value === "number" ? field.value : 0}
           currency={field.currency}
+          textClassName="text-sm"
         />
       );
     case "status":

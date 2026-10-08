@@ -42,6 +42,19 @@ type Props = PropsWithChildren<{
    */
   sticky?: boolean;
   /**
+   * False when a child owns its own scroll instead — a VirtualizedList (e.g.
+   * FlashList) can't nest inside this component's own ScrollView, so
+   * `{children}` renders in a plain `View` instead. That child should mutate
+   * `useParallaxScrollView().scrollY.value` from its own plain (non-worklet)
+   * `onScroll` callback to keep the header-collapse animation in sync — NOT
+   * by trying to reuse this component's own internal
+   * `useAnimatedScrollHandler` result across the component boundary, which
+   * throws ("[Worklets] Cannot copy value of type `WorkletEventHandlerNative`")
+   * once it reaches a `Animated.createAnimatedComponent`-wrapped list.
+   * @default true
+   */
+  scrollable?: boolean;
+  /**
    * Height of the header when fully expanded.
    * @default 250
    */
@@ -60,6 +73,7 @@ export default function ParallaxScrollView({
   headerBackgroundColor,
   backgroundColor: backgroundColorProp,
   sticky = false,
+  scrollable = true,
   expandedHeight = DEFAULT_expandedHeight,
   collapsedHeight = DEFAULT_COLLAPSED_HEIGHT,
   className,
@@ -172,14 +186,40 @@ export default function ParallaxScrollView({
           >
             {headerImage}
           </Animated.View>
-          <Animated.ScrollView
-            style={{ backgroundColor, flex: 1 }}
-            contentContainerStyle={{ paddingTop: expandedHeight }}
-            scrollEventThrottle={16}
-            onScroll={scrollHandler}
-          >
-            <ThemedView style={styles.content}>{children}</ThemedView>
-          </Animated.ScrollView>
+          {scrollable ? (
+            <Animated.ScrollView
+              style={{ backgroundColor, flex: 1 }}
+              contentContainerStyle={{ paddingTop: expandedHeight }}
+              scrollEventThrottle={16}
+              onScroll={scrollHandler}
+            >
+              <ThemedView style={[styles.content, { backgroundColor }]}>
+                {children}
+              </ThemedView>
+            </Animated.ScrollView>
+          ) : (
+            // The child owns its own scroll (e.g. a FlashList mutating
+            // useParallaxScrollView().scrollY.value from its own onScroll) —
+            // no ScrollView/ThemedView content wrapper here, since that
+            // child needs the full box to itself and must apply the
+            // expandedHeight offset via its own contentContainerStyle, not
+            // one imposed on it from outside.
+            <View style={{ backgroundColor, flex: 1 }}>{children}</View>
+          )}
+        </View>
+      </ParallaxScrollViewContext.Provider>
+    );
+  }
+
+  if (!scrollable) {
+    // Classic parallax (non-sticky) has no external-scroll consumer today —
+    // the header's own translateY/scale is driven by `scrollY`, which only
+    // a wired-up child can still supply. Same contract as the sticky branch
+    // above: no ScrollView, no content wrapper, child owns the box.
+    return (
+      <ParallaxScrollViewContext.Provider value={contextValue}>
+        <View style={{ backgroundColor, flex: 1 }} className={className}>
+          {children}
         </View>
       </ParallaxScrollViewContext.Provider>
     );
@@ -207,7 +247,9 @@ export default function ParallaxScrollView({
         >
           {headerImage}
         </Animated.View>
-        <ThemedView style={styles.content}>{children}</ThemedView>
+        <ThemedView style={[styles.content, { backgroundColor }]}>
+          {children}
+        </ThemedView>
       </Animated.ScrollView>
     </ParallaxScrollViewContext.Provider>
   );

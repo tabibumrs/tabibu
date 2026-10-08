@@ -37,8 +37,7 @@ export function SettingsProfileHeader({
           given={given}
           family={family}
           photoUrl={photoUrl}
-          dimensions={AVATAR_SIZE}
-          size="xl"
+          size={AVATAR_SIZE}
         />
         {/* No functionality yet — wired up once photo upload exists. */}
         <HapticPressable

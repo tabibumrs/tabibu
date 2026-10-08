@@ -7,11 +7,19 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { View, type ViewProps } from "react-native";
+import {
+  View,
+  type ViewProps,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { Image, type ImageProps } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { tv, type VariantProps } from "tailwind-variants";
 import { Text, textChildren } from "@/components/ui/text";
+import { Glass } from "@/components/ui/glass";
 import { cn } from "@/lib/cn";
+import { useAvatarGradientColors } from "./avatar-gradient";
 import {
   AVATAR_SIZE_POINTS,
   avatarGroupCount,
@@ -19,6 +27,13 @@ import {
   type AvatarSizeName,
 } from "./avatar-group";
 import { avatarSourceIdentity } from "./avatar-source";
+
+/** A named bucket (from AVATAR_SIZE_POINTS) or an explicit pixel diameter —
+ * folds what used to be two separate props (`size` + `dimensions`) into
+ * one. Named sizes drive `avatarVariants`' own Tailwind classes (root
+ * border/rounding, fallback text size); a numeric size sets
+ * width/height/fallback font size directly, bypassing that lookup. */
+export type AvatarSize = AvatarSizeName | number;
 
 const avatarVariants = tv({
   slots: {
@@ -40,20 +55,18 @@ const avatarVariants = tv({
 });
 
 export interface AvatarProps
-  extends ViewProps, VariantProps<typeof avatarVariants> {
+  extends
+    Omit<ViewProps, "style">,
+    Omit<VariantProps<typeof avatarVariants>, "size"> {
   className?: string;
+  style?: StyleProp<ViewStyle>;
   /** Image source; falls back to initials when missing or on load error. */
   source?: ImageProps["source"];
   /** Fallback text, e.g. initials ("KA"). */
   fallback?: string;
   imageProps?: Omit<ImageProps, "source">;
-  /** Explicit pixel diameter for the inner image, overriding
-   * AVATAR_SIZE_POINTS[size] — needed since the image is sized by this
-   * value directly, not by measuring its container (see the `image` slot's
-   * own comment). Only required when a caller also overrides the root's
-   * size via `style` (e.g. avatar.tsx's `dimensions` prop) to something
-   * other than AVATAR_SIZE_POINTS[size]. */
-  dimensions?: number;
+  /** @default "md" */
+  size?: AvatarSize;
   /**
    * Tabibu addition: extra classes for the inner image slot. `className`
    * alone only reaches the outer clipping container, so a non-circular
@@ -61,29 +74,128 @@ export interface AvatarProps
    * square corner shows through.
    */
   imageClassName?: string;
+  /** Theme-derived gradient fill instead of flat `bg-muted`, when there's
+   * no image to show — gated behind this variant so no other avatar's look
+   * changes; every call site opts in manually. @default "default" */
+  variant?: "default" | "people";
+  /** Renders through the app's own `Glass` material instead of a plain
+   * `View` — same convention as `HapticPressable`'s own `glass` prop. When
+   * `variant="people"` too, the material is tinted with the gradient's own
+   * representative tone (`Glass` only supports one tint color, not a
+   * multi-stop fill). @default false */
+  glass?: boolean;
 }
+
+/** Renders `face` inside whichever surface `glass`/`showGradient` call for
+ * — a plain `View` (the original, default look), a theme gradient
+ * (`variant="people"`, no photo, not glass), or the app's own `Glass`
+ * material (`glass`, tinted by the gradient when `variant="people"` too).
+ * `ref` only forwards on the plain-View path — `Glass` isn't a forwardRef
+ * component and no existing call site needs a ref into the glass/gradient
+ * paths. */
+const AvatarSurface = forwardRef<
+  View,
+  {
+    glass: boolean;
+    showGradient: boolean;
+    rootClassName: string;
+    style?: StyleProp<ViewStyle>;
+    face: ReactNode;
+    viewProps: Record<string, unknown>;
+    /** The avatar's actual rendered diameter — Glass's `radius` prop needs a
+     * real point value (it shapes the native material's own corners
+     * directly, independent of `className`'s "rounded-full"; see Glass's own
+     * doc comment: an un-rounded material clipped to a rounded parent loses
+     * its lit edge). Half of this makes the material a perfect circle. */
+    pixelSize: number;
+  }
+>(
+  (
+    { glass, showGradient, rootClassName, style, face, viewProps, pixelSize },
+    ref,
+  ) => {
+    const gradientColors = useAvatarGradientColors();
+
+    if (glass) {
+      return (
+        <Glass
+          interactive
+          radius={pixelSize / 2}
+          fallbackClassName="bg-card border border-border"
+          className={cn(rootClassName, "bg-transparent border-0")}
+          style={style}
+          {...viewProps}
+        >
+          {face}
+        </Glass>
+      );
+    }
+    if (showGradient) {
+      return (
+        <LinearGradient
+          colors={gradientColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[{ borderRadius: 999, overflow: "hidden" }, style]}
+          {...viewProps}
+        >
+          <View className="flex-1 items-center justify-center">{face}</View>
+        </LinearGradient>
+      );
+    }
+    return (
+      <View
+        ref={ref}
+        accessibilityRole="image"
+        className={rootClassName}
+        style={style}
+        {...viewProps}
+      >
+        {face}
+      </View>
+    );
+  },
+);
+AvatarSurface.displayName = "AvatarSurface";
 
 const AvatarRoot = forwardRef<View, AvatarProps>(
   (
     {
       className,
-      size,
+      size = "md",
       source,
       fallback,
       imageProps,
       imageClassName,
-      dimensions,
+      variant = "default",
+      glass = false,
       children,
+      style,
       ...props
     },
     ref,
   ) => {
     const [failedSource, setFailedSource] = useState<string>();
-    const { root, image, fallback: fallbackSlot } = avatarVariants({ size });
+    const namedSize = typeof size === "number" ? undefined : size;
+    const {
+      root,
+      image,
+      fallback: fallbackSlot,
+    } = avatarVariants({
+      size: namedSize,
+    });
     const sourceIdentity = avatarSourceIdentity(source);
     const showImage = !!source && failedSource !== sourceIdentity;
-    const pixelSize = dimensions ?? AVATAR_SIZE_POINTS[size ?? "md"];
+    const pixelSize =
+      typeof size === "number" ? size : AVATAR_SIZE_POINTS[size];
+    const showGradient = variant === "people" && !showImage;
     const { style: imagePropsStyle, ...restImageProps } = imageProps ?? {};
+
+    const fallbackStyle =
+      typeof size === "number"
+        ? { fontSize: Math.round(size * 0.4) }
+        : undefined;
+
     const face = showImage ? (
       <Image
         className={image({ className: imageClassName })}
@@ -96,20 +208,32 @@ const AvatarRoot = forwardRef<View, AvatarProps>(
         }}
       />
     ) : (
-      <Text className={fallbackSlot()}>{fallback ?? "?"}</Text>
+      <Text
+        className={fallbackSlot({
+          className: showGradient ? "text-white" : undefined,
+        })}
+        style={fallbackStyle}
+      >
+        {fallback ?? "?"}
+      </Text>
     );
+
+    const rootStyle: StyleProp<ViewStyle> =
+      typeof size === "number" ? [{ width: size, height: size }, style] : style;
 
     // The plain avatar is a single clipped node.
     if (!children) {
       return (
-        <View
+        <AvatarSurface
           ref={ref}
-          accessibilityRole="image"
-          className={root({ className })}
-          {...props}
-        >
-          {face}
-        </View>
+          glass={glass}
+          showGradient={showGradient}
+          rootClassName={root({ className })}
+          style={rootStyle}
+          face={face}
+          viewProps={props}
+          pixelSize={pixelSize}
+        />
       );
     }
 
@@ -118,9 +242,17 @@ const AvatarRoot = forwardRef<View, AvatarProps>(
     // overlay hangs off an unclipped wrapper around it.
     return (
       <View ref={ref} className={cn("self-start", className)} {...props}>
-        <View accessibilityRole="image" className={root()}>
-          {face}
-        </View>
+        <AvatarSurface
+          glass={glass}
+          showGradient={showGradient}
+          rootClassName={root()}
+          style={
+            typeof size === "number" ? { width: size, height: size } : undefined
+          }
+          face={face}
+          viewProps={{}}
+          pixelSize={pixelSize}
+        />
         {textChildren(children)}
       </View>
     );

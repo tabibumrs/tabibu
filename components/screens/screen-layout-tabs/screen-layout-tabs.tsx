@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type ReactElement } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,6 +19,7 @@ import {
   HEADER_TOP_EXTRA,
   TAB_STRIP_H,
 } from "@/components/screens/screen-layout/constants";
+import { ProgressBlurView } from "@/components/ui/progress-blur-view";
 import { ScreenTabStrip } from "@/components/screens/screen-layout/screen-tab-strip";
 import { ScreenSearchOverflowPills } from "@/components/screens/screen-layout/screen-search-overflow-pills";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -44,7 +45,10 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
   const themeBackground = useThemeColor("background");
-  const backgroundColor = config.backgroundColor ?? themeBackground;
+  const Background = config.background;
+  const backgroundColor = Background
+    ? "transparent"
+    : (config.backgroundColor ?? themeBackground);
 
   const params = useLocalSearchParams<Record<string, string>>();
   const [activeTabName, setActiveTabName] = useState(
@@ -73,6 +77,36 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     setFilterValues: setFilterValuesState,
   });
 
+  // react-native-collapsible-tab-view's own onTabPress (tabBarProps.onTabPress
+  // below) jumps via the pager's *animated* setPage, which sweeps
+  // continuously through every page between the current one and the
+  // target — and its onTabChange fires once per integer index that sweep
+  // crosses, not just once at the destination. Tapping a tab several pages
+  // away would otherwise flash through every tab in between as "active"
+  // (each one re-triggering ScreenTabStrip's own scroll-to-index) before
+  // settling on the one actually tapped.
+  //
+  // Rather than patch the library's pager-jump animation, track what we
+  // ourselves just asked it to jump to, and ignore every onTabChange call
+  // that doesn't match it — only the first one that does (the real
+  // destination) is treated as a real change. A genuine swipe (no pending
+  // target) is untouched and still updates immediately, one page at a time.
+  const pendingTabTarget = useRef<string | null>(null);
+  const handleTabPress = (
+    libraryOnTabPress: (name: string) => void,
+    id: string,
+  ) => {
+    pendingTabTarget.current = id;
+    libraryOnTabPress(id);
+  };
+  const handleLibraryTabChange = (tabName: string) => {
+    if (pendingTabTarget.current && tabName !== pendingTabTarget.current) {
+      return;
+    }
+    pendingTabTarget.current = null;
+    handleTabChange(tabName);
+  };
+
   const cardCount = config.summaryCards?.length ?? 0;
   const columns = select({ xs: 2, md: 4 }) ?? 2;
   const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
@@ -92,7 +126,13 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     (config.headerExtraHeight ?? 0);
   const collapsedHeight = TOP_BAR_H + insets.top;
 
-  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
+  const targetPaddingLeft = config.ignoreSidebarInset
+    ? 0
+    : md
+      ? pinned
+        ? 260
+        : 72
+      : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
     paddingLeftSV.value = withTiming(targetPaddingLeft, {
@@ -116,6 +156,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     filterSheetRef,
     filterValues,
     setFilterValues,
+    ignoreSidebarInset: config.ignoreSidebarInset ?? false,
   };
 
   const showOverflowPills =
@@ -127,17 +168,29 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   return (
     <ScreenLayoutContext.Provider value={ctx}>
       <View style={{ flex: 1 }}>
+        {Background ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Background />
+          </View>
+        ) : null}
         <Tabs.Container
           headerHeight={expandedHeight}
           minHeaderHeight={collapsedHeight}
           allowHeaderOverscroll
-          onTabChange={({ tabName }) => handleTabChange(tabName)}
+          onTabChange={({ tabName }) => handleLibraryTabChange(tabName)}
           headerContainerStyle={{
             backgroundColor: "transparent",
             shadowOpacity: 0,
             elevation: 0,
           }}
           containerStyle={{ backgroundColor }}
+          renderHeaderBackground={() => (
+            <ProgressBlurView
+              edge="top"
+              tintColor={config.blurTintColor ?? themeBackground}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
           renderHeader={(tabBarProps) => (
             <ScreenLayoutTabsHeader
               config={config}
@@ -145,14 +198,17 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
               expandedHeight={expandedHeight}
               collapsedHeight={collapsedHeight}
               activeTab={activeTabName}
-              onTabPress={tabBarProps.onTabPress}
+              onTabPress={(id) => handleTabPress(tabBarProps.onTabPress, id)}
               onSearchChange={setSearchQuery}
             />
           )}
           renderTabBar={(tabBarProps) => {
             if (md) return null;
             return (
-              <Animated.View style={padStyle} className="self-center">
+              <Animated.View
+                style={[padStyle, { zIndex: 1000 }]}
+                className="self-center"
+              >
                 <Glass
                   interactive
                   radius={999}
@@ -167,7 +223,9 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
                   <ScreenTabStrip
                     tabs={config.tabs!}
                     activeTab={activeTabName}
-                    onTabChange={tabBarProps.onTabPress}
+                    onTabChange={(id) =>
+                      handleTabPress(tabBarProps.onTabPress, id)
+                    }
                   />
                 </Glass>
               </Animated.View>
@@ -176,6 +234,19 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
         >
           {children as any}
         </Tabs.Container>
+        {!md ? (
+          <ProgressBlurView
+            edge="bottom"
+            tintColor={config.blurTintColor ?? themeBackground}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 72,
+            }}
+          />
+        ) : null}
         {showOverflowPills ? (
           <ScreenSearchOverflowPills
             actions={config.actions!}

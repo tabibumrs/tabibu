@@ -23,9 +23,14 @@ function Fields({
 }) {
   const fields: FieldConfig[] = useMemo(
     () => [
-      { key: "batch_number", label: "Batch number", half: true },
-      { key: "quantity", label: "Quantity received", type: "number", half: true },
-      { key: "expiry_date", label: "Expiry date", type: "date", half: true },
+      { key: "batch_number", label: "Batch number", half: false },
+      {
+        key: "quantity",
+        label: "Quantity received",
+        type: "number",
+        half: false,
+      },
+      { key: "expiry_date", label: "Expiry date", type: "date", half: false },
     ],
     [],
   );
@@ -52,7 +57,13 @@ const createBatchForm: FormDefinition<CreateBatchDraft> = {
   label: "Receive Stock",
   presentation: "sheet",
   initialDraft: () =>
-    ({ step: 0, savedStep: -1, batch_number: "", quantity: "", expiry_date: undefined }) as CreateBatchDraft,
+    ({
+      step: 0,
+      savedStep: -1,
+      batch_number: "",
+      quantity: "",
+      expiry_date: undefined,
+    }) as CreateBatchDraft,
   steps: [
     {
       id: "fields",
@@ -62,16 +73,25 @@ const createBatchForm: FormDefinition<CreateBatchDraft> = {
       save: async (draft, _setDraft, context) => {
         const itemId = context.inventoryItemId;
         if (!itemId) {
-          return { ok: false, draft, error: "Item not found — go back and try again." };
+          return {
+            ok: false,
+            draft,
+            error: "Item not found — go back and try again.",
+          };
         }
         const res = await useInventoryStore.getState().createBatch(itemId, {
           inventory_item_id: itemId,
           batch_number: draft.batch_number.trim(),
           quantity: Number(draft.quantity),
-          expiry_date: draft.expiry_date ? draft.expiry_date.toISOString().slice(0, 10) : undefined,
+          expiry_date: draft.expiry_date
+            ? draft.expiry_date.toISOString().slice(0, 10)
+            : undefined,
         });
         if (!res.ok) {
-          toast.error("Couldn't receive stock", { description: res.error, duration: 8000 });
+          toast.error("Couldn't receive stock", {
+            description: res.error,
+            duration: 8000,
+          });
           return { ok: false, draft, error: res.error };
         }
         return { ok: true, draft };

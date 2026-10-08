@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { ImageSourcePropType } from "react-native";
 import type { ScreenModule } from "@/lib/modules";
 import type { FilterOption, SortOption } from "@/types/api";
@@ -85,8 +85,25 @@ export interface ScreenLayoutConfig {
   /** The screen's own backdrop — the scroll content area, the tab
    * container (tabbed screens), and the header's fade-to-background
    * gradient all paint this color. Defaults to the global theme
-   * "background" token when omitted. */
+   * "background" token when omitted. Ignored (treated as transparent) at
+   * every one of those sites when `background` below is set, so that shows
+   * through instead. */
   backgroundColor?: string;
+  /**
+   * Custom textured/patterned backdrop — e.g. a tiled wallpaper image or a
+   * repeating SVG pattern, like Telegram's chat background — rendered
+   * full-bleed behind the header and scroll content, underneath where
+   * `backgroundColor` would otherwise paint. A component rather than a
+   * static image/element so the pattern can be authored as ordinary React
+   * (reading theme tokens, animating, tiling an `Image`, drawing an SVG,
+   * ...) instead of being limited to one static asset. Rendered with
+   * `pointerEvents="none"` inside an absolutely-filled box this layout
+   * owns — size and tile your own content to fill it; nothing here assumes
+   * a point size or resizeMode.
+   * @default none (flat backgroundColor only, the original look)
+   */
+  background?: ComponentType<Record<string, never>>;
+  blurTintColor?: string;
   /** Background image behind the header. Defaults to partial-react-logo.png. */
   headerImage?: ImageSourcePropType;
   /** expo-image blurRadius applied to headerImage. @default 20 */
@@ -114,4 +131,15 @@ export interface ScreenLayoutConfig {
   showBack?: boolean;
   /** Label for the back button. @default "Back" */
   backLabel?: string;
+  /**
+   * True when this ScreenLayout/ScreenLayoutTabs instance is rendered as a
+   * pane inside `<ScreenLayoutSplitView>`. The floating sidebar's gutter
+   * (`targetPaddingLeft`, reserved by md+ screens so content doesn't sit
+   * under the rail) is reserved once by the split-view's own outer frame —
+   * a pane must not also reserve it, which would either double the gap or
+   * reserve it somewhere nowhere near the sidebar's actual edge (e.g. the
+   * detail pane). Set explicitly per pane, not auto-injected.
+   * @default false
+   */
+  ignoreSidebarInset?: boolean;
 }

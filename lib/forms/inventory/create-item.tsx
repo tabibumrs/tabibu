@@ -4,7 +4,7 @@ import { registerForm } from "@/lib/forms/registry";
 import { toast } from "@/components/ui/toast";
 import { useReferenceStore } from "@/store/reference-store";
 import { useInventoryStore } from "@/store/inventory-store";
-import { searchDrugs } from "@/lib/forms/orders/drug-search";
+import { searchDrugs } from "@/lib/forms/inventory/drug-search";
 import type { FieldConfig, FormValues } from "@/components/ui/dynamic-form";
 import type { FormDefinition, FormDraft } from "@/types/forms";
 import type { CreateInventoryItemRequest } from "@/types/inventory";
@@ -22,8 +22,19 @@ interface CreateItemValues extends FormValues {
   category: string;
   unit_of_measure: string;
   reorder_level: string;
+  /** "link" (search an existing Drug, today's only path) vs "new" (create
+   * one in the same request via CreateInventoryItemRequest.drug) — only
+   * read/shown when category === "drug". */
+  drug_mode: string;
   drug_id: string;
   drug_name: string;
+  drug_concept_id: string;
+  drug_generic_name: string;
+  drug_strength: string;
+  drug_dosage_form: string;
+  drug_therapeutic_class: string;
+  drug_schedule_class: string;
+  drug_is_controlled: boolean;
   initial_quantity: string;
   initial_batch_number: string;
   initial_expiry_date: Date | undefined;
@@ -85,32 +96,87 @@ function Fields({
       },
     ];
 
-    // Only "drug" category items get a linked-catalog field this pass —
-    // drug_id resolves via searchDrugs to the same uuid inventory_items.
-    // drug_id expects. A "linked concept" field for supply/equipment items
-    // would need a concept search resolving to the numeric concepts.id PK
-    // (not the uuid every existing concept-search helper in this codebase
-    // resolves to, used for *_concept_uuid string fields elsewhere) — no
-    // such helper exists yet, so it's left out rather than submitting a
-    // mismatched value.
-    const drugLinkField: FieldConfig | null =
-      draft.category === "drug"
-        ? {
-            key: "drug_id",
-            label: "Linked drug",
-            type: "async-select",
-            half: false,
-            placeholder: "Search drugs…",
-            onSearch: searchDrugs,
-            selectedLabel: draft.drug_name,
-            onSelect: (value, label) =>
-              setDraft({ ...draft, drug_id: value, drug_name: label }),
-          }
-        : null;
+    // Only "drug" category items get the drug-catalog fields this pass. A
+    // "linked concept" field for supply/equipment items would need a concept
+    // search resolving to the numeric concepts.id PK (not the uuid every
+    // existing concept-search helper in this codebase resolves to, used for
+    // *_concept_uuid string fields elsewhere) — no such helper exists yet,
+    // so it's left out rather than submitting a mismatched value.
+    const drugFields: FieldConfig[] =
+      draft.category !== "drug"
+        ? []
+        : [
+            {
+              key: "drug_mode",
+              label: "Drug",
+              type: "toggle-group",
+              half: false,
+              options: [
+                { label: "Link existing", value: "link" },
+                { label: "Create new", value: "new" },
+              ],
+            },
+            ...(draft.drug_mode === "new"
+              ? [
+                  {
+                    key: "drug_generic_name",
+                    label: "Generic name",
+                    half: false,
+                  } as FieldConfig,
+                  {
+                    key: "drug_concept_id",
+                    label: "Concept ID",
+                    type: "number",
+                    half: false,
+                  } as FieldConfig,
+                  {
+                    key: "drug_strength",
+                    label: "Strength",
+                    half: false,
+                    placeholder: "e.g. 500mg",
+                  } as FieldConfig,
+                  {
+                    key: "drug_dosage_form",
+                    label: "Dosage form",
+                    half: false,
+                    placeholder: "e.g. tablet, syrup",
+                  } as FieldConfig,
+                  {
+                    key: "drug_therapeutic_class",
+                    label: "Therapeutic class",
+                    half: false,
+                    placeholder: "e.g. Analgesic",
+                  } as FieldConfig,
+                  {
+                    key: "drug_schedule_class",
+                    label: "Schedule class",
+                    half: false,
+                    placeholder: "e.g. Schedule II",
+                  } as FieldConfig,
+                  {
+                    key: "drug_is_controlled",
+                    label: "Controlled substance",
+                    type: "boolean",
+                  } as FieldConfig,
+                ]
+              : [
+                  {
+                    key: "drug_id",
+                    label: "Linked drug",
+                    type: "async-select",
+                    half: false,
+                    placeholder: "Search drugs…",
+                    onSearch: searchDrugs,
+                    selectedLabel: draft.drug_name,
+                    onSelect: (value, label) =>
+                      setDraft({ ...draft, drug_id: value, drug_name: label }),
+                  } as FieldConfig,
+                ]),
+          ];
 
     return [
       ...base,
-      ...(drugLinkField ? [drugLinkField] : []),
+      ...drugFields,
       {
         key: "initial_quantity",
         label: "Initial stock (optional)",
@@ -153,6 +219,15 @@ function validate(draft: CreateItemDraft): string | null {
   const reorder = Number(draft.reorder_level);
   if (!reorder || reorder <= 0)
     return "Reorder level must be greater than zero.";
+  if (draft.category === "drug") {
+    if (draft.drug_mode === "new") {
+      if (!draft.drug_generic_name.trim() || !draft.drug_concept_id) {
+        return "Enter the new drug's generic name and concept ID, or switch to linking an existing one.";
+      }
+    } else if (!draft.drug_id) {
+      return "Search for and select a drug, or switch to creating a new one.";
+    }
+  }
   return null;
 }
 
@@ -171,8 +246,16 @@ const createItemForm: FormDefinition<CreateItemDraft> = {
       category: "supply",
       unit_of_measure: "",
       reorder_level: "",
+      drug_mode: "link",
       drug_id: "",
       drug_name: "",
+      drug_concept_id: "",
+      drug_generic_name: "",
+      drug_strength: "",
+      drug_dosage_form: "",
+      drug_therapeutic_class: "",
+      drug_schedule_class: "",
+      drug_is_controlled: false,
       initial_quantity: "",
       initial_batch_number: "",
       initial_expiry_date: undefined,
@@ -184,6 +267,8 @@ const createItemForm: FormDefinition<CreateItemDraft> = {
       Fields,
       validate,
       save: async (draft) => {
+        const isDrug = draft.category === "drug";
+        const isNewDrug = isDrug && draft.drug_mode === "new";
         const body: CreateInventoryItemRequest = {
           item_name: draft.item_name.trim(),
           item_code: draft.item_code.trim(),
@@ -192,7 +277,19 @@ const createItemForm: FormDefinition<CreateItemDraft> = {
           unit_of_measure: draft.unit_of_measure.trim() || undefined,
           reorder_level: Number(draft.reorder_level),
           drug_id:
-            draft.category === "drug" ? draft.drug_id || undefined : undefined,
+            isDrug && !isNewDrug ? draft.drug_id || undefined : undefined,
+          drug: isNewDrug
+            ? {
+                concept_id: Number(draft.drug_concept_id),
+                generic_name: draft.drug_generic_name.trim(),
+                strength: draft.drug_strength.trim() || undefined,
+                dosage_form: draft.drug_dosage_form.trim() || undefined,
+                therapeutic_class:
+                  draft.drug_therapeutic_class.trim() || undefined,
+                schedule_class: draft.drug_schedule_class.trim() || undefined,
+                is_controlled: draft.drug_is_controlled,
+              }
+            : undefined,
           initial_quantity: draft.initial_quantity
             ? Number(draft.initial_quantity)
             : undefined,

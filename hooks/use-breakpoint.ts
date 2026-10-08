@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import { useWindowDimensions } from "react-native";
+import { ContainerWidthContext } from "./container-width-context";
 
 // Matches Tailwind v4 / Uniwind default breakpoints.
 export const BREAKPOINTS = {
@@ -20,7 +22,11 @@ export type BreakpointOrBase = "xs" | Breakpoint;
  * @example const columns = select({ xs: 1, md: 2, lg: 3 });
  */
 export function useBreakpoint() {
-  const { width } = useWindowDimensions();
+  const containerWidth = useContext(ContainerWidthContext);
+  const { width: windowWidth } = useWindowDimensions();
+  // A ScreenLayoutSplitView pane's measured width wins when present —
+  // see container-width-context.ts's own doc comment.
+  const width = containerWidth ?? windowWidth;
 
   const current: BreakpointOrBase =
     width >= BREAKPOINTS["2xl"]

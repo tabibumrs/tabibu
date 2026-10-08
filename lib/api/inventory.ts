@@ -9,6 +9,10 @@ import type {
   CreateBatchRequest,
   AdjustStockRequest,
   CreateDispenseRequest,
+  Orderable,
+  Drug,
+  CreateDrugRequest,
+  CreateOrderableRequest,
 } from "@/types/inventory";
 export type { HttpClient } from "./http-client";
 
@@ -63,4 +67,50 @@ export async function createDispense(
   body: CreateDispenseRequest,
 ): Promise<InventoryDispense> {
   return client.post("/v1/inventory/dispenses", body);
+}
+
+/** GET /inventory/orderables — backs the create-order form's service-catalog
+ * async-select. Moved here from lib/api/orders.ts alongside the backend's own
+ * catalog-ownership move. */
+export async function listOrderables(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<Orderable>> {
+  return client.get("/v1/inventory/orderables", { params });
+}
+
+/** GET /inventory/orderables/:id. */
+export async function getOrderable(client: HttpClient, id: number): Promise<Orderable> {
+  const res = await client.get<{ data: Orderable }>(`/v1/inventory/orderables/${id}`);
+  return res.data;
+}
+
+/** POST /inventory/orderables. */
+export async function createOrderable(
+  client: HttpClient,
+  body: CreateOrderableRequest,
+): Promise<Orderable> {
+  return client.post("/v1/inventory/orderables", body);
+}
+
+/** GET /inventory/drugs — backs both the create-order form's drug
+ * async-select and a future pharmacy department screen's own drug search. */
+export async function listDrugs(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<Drug>> {
+  return client.get("/v1/inventory/drugs", { params });
+}
+
+/** GET /inventory/drugs/:id. */
+export async function getDrug(client: HttpClient, id: string): Promise<Drug> {
+  const res = await client.get<{ data: Drug }>(`/v1/inventory/drugs/${id}`);
+  return res.data;
+}
+
+/** POST /inventory/drugs — catalogs a drug into the formulary with no stock
+ * yet; the common case (new drug + initial stock together) goes through
+ * `createInventoryItem`'s own `drug` field instead. */
+export async function createDrug(client: HttpClient, body: CreateDrugRequest): Promise<Drug> {
+  return client.post("/v1/inventory/drugs", body);
 }

@@ -1,18 +1,16 @@
 import { useEffect, useRef } from "react";
 import {
-  ScrollView,
   Pressable,
   Text,
   StyleSheet,
   useWindowDimensions,
   type LayoutChangeEvent,
-  type NativeSyntheticEvent,
-  type NativeScrollEvent,
 } from "react-native";
+import { FlatList } from "react-native-gesture-handler";
 import { PILL_MARGIN } from "@/components/ui/floating-tab-bar";
 import { cn } from "@/lib/utils";
 import type { ScreenTabConfig } from "@/types/screen-layout";
-import { MD_MAX_WIDTH, SCROLL_MARGIN } from "./constants";
+import { MD_MAX_WIDTH } from "./constants";
 
 interface ScreenTabStripProps {
   tabs: ScreenTabConfig[];
@@ -30,6 +28,12 @@ interface ScreenTabStripProps {
   maxWidth?: number;
 }
 
+const GAP = 4;
+// A rough guess for a tab's width before it's actually been laid out and
+// measured — only ever used for the very first scrollToIndex, before any
+// entry in `widths` below is populated.
+const FALLBACK_WIDTH = 80;
+
 export function ScreenTabStrip({
   tabs,
   activeTab,
@@ -46,62 +50,79 @@ export function ScreenTabStrip({
     ? (maxWidthProp ?? MD_MAX_WIDTH)
     : width - PILL_MARGIN * 3.5;
 
-  const scrollRef = useRef<ScrollView>(null);
-  // Plain refs, not state — these only ever feed an imperative scrollTo
-  // call, so there's nothing worth re-rendering for.
-  const tabLayouts = useRef<Record<string, { x: number; width: number }>>({});
-  const scrollX = useRef(0);
-  const viewportWidth = useRef(0);
+  const listRef = useRef<FlatList<ScreenTabConfig>>(null);
+  // Each tab's measured width, by id — feeds getItemLayout so
+  // `scrollToIndex` can jump straight to any tab in one O(1) calculation.
+  // Without this, FlatList has to fall back to rendering (and visibly
+  // scrolling through) every tab between the current position and the
+  // target just to measure them on the way — which is exactly the bug
+  // this replaces (see conversation: two different scrollTo-based
+  // approaches on a plain ScrollView both still crawled past every tab).
+  const widths = useRef<Record<string, number>>({});
+
+  const getItemLayout = (
+    data: ArrayLike<ScreenTabConfig> | null | undefined,
+    index: number,
+  ) => {
+    let offset = 0;
+    for (let i = 0; i < index; i++) {
+      const id = data?.[i]?.id;
+      offset +=
+        (id ? (widths.current[id] ?? FALLBACK_WIDTH) : FALLBACK_WIDTH) + GAP;
+    }
+    const id = data?.[index]?.id;
+    const length = id ? (widths.current[id] ?? FALLBACK_WIDTH) : FALLBACK_WIDTH;
+    return { length, offset, index };
+  };
 
   useEffect(() => {
-    const layout = tabLayouts.current[activeTab];
-    if (!layout || viewportWidth.current === 0) return;
-    const viewStart = scrollX.current;
-    const viewEnd = viewStart + viewportWidth.current;
-    if (layout.x < viewStart + SCROLL_MARGIN) {
-      scrollRef.current?.scrollTo({
-        x: Math.max(0, layout.x - SCROLL_MARGIN),
-        animated: true,
-      });
-    } else if (layout.x + layout.width > viewEnd - SCROLL_MARGIN) {
-      scrollRef.current?.scrollTo({
-        x: layout.x + layout.width - viewportWidth.current + SCROLL_MARGIN,
-        animated: true,
-      });
-    }
-  }, [activeTab]);
+    const index = tabs.findIndex((t) => t.id === activeTab);
+    if (index < 0) return;
+    listRef.current?.scrollToIndex({
+      index,
+      animated: false,
+      viewPosition: 0.5,
+    });
+  }, [activeTab, tabs]);
 
   return (
-    <ScrollView
-      ref={scrollRef}
+    <FlatList
+      ref={listRef}
+      data={tabs}
+      keyExtractor={(tab) => tab.id}
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="always"
+      // Short lists (a handful of tabs) — mount every pill up front so
+      // every width lands in `widths` before the first scrollToIndex,
+      // rather than relying on FlatList's default windowed rendering.
+      initialNumToRender={tabs.length}
+      getItemLayout={getItemLayout}
+      onScrollToIndexFailed={({ index }) => {
+        // Only possible on the very first jump, before any width has been
+        // measured yet — retry next frame, by which point onLayout below
+        // has populated `widths` for the initial render pass.
+        requestAnimationFrame(() => {
+          listRef.current?.scrollToIndex({
+            index,
+            animated: false,
+            viewPosition: 0.5,
+          });
+        });
+      }}
       className="self-center overflow-hidden grow-0 rounded-full h-8"
       style={{
         maxWidth,
         marginHorizontal: wide ? 0 : 4,
       }}
       contentContainerStyle={styles.content}
-      onLayout={(e: LayoutChangeEvent) => {
-        viewportWidth.current = e.nativeEvent.layout.width;
-      }}
-      onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        scrollX.current = e.nativeEvent.contentOffset.x;
-      }}
-      scrollEventThrottle={16}
-    >
-      {tabs.map((tab) => {
+      renderItem={({ item: tab }) => {
         const isActive = tab.id === activeTab;
         return (
           <Pressable
-            key={tab.id}
             onPress={() => onTabChange(tab.id)}
             onLayout={(e: LayoutChangeEvent) => {
-              tabLayouts.current[tab.id] = {
-                x: e.nativeEvent.layout.x,
-                width: e.nativeEvent.layout.width,
-              };
+              widths.current[tab.id] = e.nativeEvent.layout.width;
             }}
             className={cn(
               "h-8 items-center justify-center rounded-full px-4",
@@ -118,11 +139,11 @@ export function ScreenTabStrip({
             </Text>
           </Pressable>
         );
-      })}
-    </ScrollView>
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 4, alignItems: "center" },
+  content: { gap: GAP, alignItems: "center" },
 });

@@ -1,4 +1,5 @@
-import type { HttpClient } from "./http-client";
+import type { HttpClient, QueryParams } from "./http-client";
+import type { DataResponse, ListResponse } from "@/types/api";
 import type {
   PersonAddress,
   CreateAddressRequest,
@@ -6,14 +7,69 @@ import type {
   NextOfKinRequest,
   NextOfKinResult,
   Relationship,
+  RelationshipWithPerson,
+  RelationshipDirection,
   UpdateRelationshipRequest,
   Person,
+  CreatePersonRequest,
   UpdatePersonRequest,
   PersonAttribute,
   CreateAttributeRequest,
   UpdateAttributeRequest,
 } from "@/types/persons";
 export type { HttpClient } from "./http-client";
+
+/** GET /persons — `params` is a bare `QueryParams` bag, not a hand-maintained
+ * type — same convention as `lib/api/patients.ts`'s own `listPatients`. */
+export async function listPersons(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<Person>> {
+  return client.get("/v1/persons", { params });
+}
+
+/** GET /persons/:id — returns the full `{data, meta}` envelope, same
+ * convention as `getPatient`. */
+export async function getPerson(
+  client: HttpClient,
+  id: string,
+): Promise<DataResponse<Person>> {
+  return client.get(`/v1/persons/${id}`);
+}
+
+/** POST /persons — registers a standalone person. */
+export async function createPerson(
+  client: HttpClient,
+  body: CreatePersonRequest,
+): Promise<Person> {
+  return client.post("/v1/persons", body);
+}
+
+/** DELETE /persons/:id. No `reason` param — `HttpClient.delete` doesn't
+ * append `opts.params` to the URL (only `get` does; see
+ * lib/api/http-client.ts), so accepting one here without a real query-string
+ * builder would silently do nothing, same as `voidAllergy`'s already-broken
+ * `reason` in clinical.ts. Not wired to any UI action yet either way — see
+ * PersonDetailContent's own chrome-actions comment. */
+export async function voidPerson(
+  client: HttpClient,
+  id: string,
+): Promise<void> {
+  return client.delete(`/v1/persons/${id}`);
+}
+
+/** GET /persons/:id/relationships?direction= — see
+ * `RelationshipDirection`'s own doc comment. */
+export async function listRelationships(
+  client: HttpClient,
+  personId: string,
+  direction: RelationshipDirection,
+  params?: QueryParams,
+): Promise<ListResponse<RelationshipWithPerson>> {
+  return client.get(`/v1/persons/${personId}/relationships`, {
+    params: { ...params, direction },
+  });
+}
 
 /** POST /persons/:id/address — journey §1b home address, all fields optional. */
 export async function createAddress(

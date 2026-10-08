@@ -13,6 +13,7 @@ import { useDraftsStore } from "@/store/drafts-store";
 import { PILL_MARGIN } from "@/components/ui/floating-tab-bar";
 import { duration } from "@/components/ui/animate";
 import { reportPullProgress } from "@/components/ui/morphing-activity-indicator/pull-progress";
+import { useScreenLayout } from "@/components/screens/screen-layout/screen-layout-context";
 
 interface ScreenLayoutScrollViewProps {
   children: ReactNode;
@@ -39,8 +40,15 @@ export function ScreenLayoutScrollView({
 }: ScreenLayoutScrollViewProps) {
   const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
+  const { ignoreSidebarInset } = useScreenLayout();
   const totalCount = useDraftsStore((s) => s.totalCount);
-  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
+  const targetPaddingLeft = ignoreSidebarInset
+    ? 0
+    : md
+      ? pinned
+        ? 260
+        : 72
+      : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
     paddingLeftSV.value = withTiming(targetPaddingLeft, {

@@ -1,12 +1,6 @@
 import type { HttpClient, QueryParams } from "./http-client";
 import type { ListResponse } from "@/types/api";
-import type {
-  Order,
-  CreateOrderRequest,
-  UpdateOrderRequest,
-  Orderable,
-  Drug,
-} from "@/types/orders";
+import type { Order, CreateOrderRequest, UpdateOrderRequest } from "@/types/orders";
 export type { HttpClient } from "./http-client";
 
 /** GET /orders — `params` is a bare `QueryParams` bag, same convention as
@@ -47,22 +41,4 @@ export async function updateOrder(
 /** DELETE /orders/:id — soft delete. */
 export async function voidOrder(client: HttpClient, id: number): Promise<void> {
   return client.delete(`/v1/orders/${id}`);
-}
-
-/** GET /orders/orderables — backs the create-order form's service-catalog
- * async-select. */
-export async function listOrderables(
-  client: HttpClient,
-  params?: QueryParams,
-): Promise<ListResponse<Orderable>> {
-  return client.get("/v1/orders/orderables", { params });
-}
-
-/** GET /orders/drugs — backs both the create-order form's drug
- * async-select and a future pharmacy department screen's own drug search. */
-export async function listDrugs(
-  client: HttpClient,
-  params?: QueryParams,
-): Promise<ListResponse<Drug>> {
-  return client.get("/v1/orders/drugs", { params });
 }

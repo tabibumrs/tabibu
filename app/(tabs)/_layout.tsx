@@ -17,6 +17,10 @@ export default function TabLayout() {
         <Tabs.Screen name="patients" />
         <Tabs.Screen name="triage" />
         <Tabs.Screen name="visits" />
+        {/* persons/_layout.tsx owns a nested Stack — [id] pushes onto it on
+            phones; a wide screen renders both via ScreenLayoutSplitView
+            instead, inside persons/index.tsx itself */}
+        <Tabs.Screen name="persons" />
         <Tabs.Screen name="orders" />
 
         {/* Diagnostics */}

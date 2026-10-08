@@ -1,0 +1,210 @@
+diff --git a/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/BlurViewModule.kt b/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/BlurViewModule.kt
+index 117c2e0..4c40a95 100644
+--- a/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/BlurViewModule.kt
++++ b/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/BlurViewModule.kt
+@@ -150,6 +150,10 @@ class BlurViewModule : Module() {
+       Prop("fallbackColor") { view: ProgressiveBlurView, color: Color? ->
+         view.fallbackColor = color?.let { ColorCompat.toArgb(it) }
+       }
++
++      Prop("alwaysVisible") { view: ProgressiveBlurView, enabled: Boolean? ->
++        view.alwaysVisible = enabled ?: false
++      }
+     }
+   }
+ }
+diff --git a/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/views/ProgressiveBlurView.kt b/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/views/ProgressiveBlurView.kt
+index 6c977a5..7306bc0 100644
+--- a/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/views/ProgressiveBlurView.kt
++++ b/node_modules/expo-backdrop/android/src/main/java/expo/modules/blurview/views/ProgressiveBlurView.kt
+@@ -79,6 +79,22 @@ class ProgressiveBlurView(context: Context, appContext: AppContext) : ExpoView(c
+       updateLayerVisibility()
+     }
+ 
++  // Bypasses both the scroll-position coverage fade and the scroll-speed
++  // fallback swap below — for a caller that wants a fixed legibility blur
++  // rather than this component's own default "reveal as content scrolls
++  // under the edge" behavior. Needed because some scroll containers (e.g.
++  // react-native-collapsible-tab-view's Tabs.ScrollView/FlashList/FlatList,
++  // which pairs an initial `contentOffset.y = -contentInset` with
++  // `contentInset.top = contentInset`) make `contentCoverage()` read 0 at
++  // rest by construction, for reasons unrelated to how much has actually
++  // scrolled — there's no way to distinguish that from genuine "nothing
++  // scrolled yet" from this view's own vantage point.
++  var alwaysVisible: Boolean = false
++    set(value) {
++      field = value
++      updateLayerVisibility()
++    }
++
+   var fallbackColor: Int? = null
+     set(value) {
+       field = value
+@@ -168,8 +184,8 @@ class ProgressiveBlurView(context: Context, appContext: AppContext) : ExpoView(c
+   }
+ 
+   private fun updateLayerVisibility() {
+-    val coverage = contentCoverage()
+-    val blurAmount = if (scrollFallback) liveBlurAmount else 1f
++    val coverage = if (alwaysVisible) 1f else contentCoverage()
++    val blurAmount = if (alwaysVisible) 1f else if (scrollFallback) liveBlurAmount else 1f
+ 
+     val blurAlpha = blurAmount * coverage
+     blurLayer.showWith(blurAlpha, blurAlpha > 0f && strength > 0f)
+@@ -232,7 +248,14 @@ class ProgressiveBlurView(context: Context, appContext: AppContext) : ExpoView(c
+ 
+     while (container != null) {
+       val index = container.indexOfChild(child)
+-      for (i in index - 1 downTo 0) {
++      // React Native's zIndex reorders DRAWING order on Android (via
++      // getChildDrawingOrder) without reordering indexOfChild/getChildAt, so
++      // a sibling declared *after* this view in JSX (e.g. a Tabs.Container's
++      // AnimatedPagerView, rendered after its header) can still be visually
++      // behind it. Checking every other sibling, not just lower-index ones,
++      // keeps this in sync with what's actually drawn behind us.
++      for (i in container.childCount - 1 downTo 0) {
++        if (i == index) continue
+         scrollView(container.getChildAt(i), frame)?.let { return it }
+       }
+       child = container
+@@ -243,14 +266,19 @@ class ProgressiveBlurView(context: Context, appContext: AppContext) : ExpoView(c
+ 
+   private fun scrollView(view: View, frame: Rect): ViewGroup? {
+     if (view.visibility != VISIBLE || !Rect.intersects(rectInWindow(view), frame)) return null
+-    if (view is ScrollView || view is HorizontalScrollView) {
+-      return view as ViewGroup
+-    }
++    // Check children first: a paging/list container that's itself a
++    // ScrollView-like ViewGroup can wrap the real scrolling content behind
++    // it. Preferring the innermost match finds that real content scroll
++    // view instead of an outer transport view whose own offset may never
++    // reflect the content actually scrolling under the blurred edge.
+     if (view is ViewGroup) {
+       for (i in view.childCount - 1 downTo 0) {
+         scrollView(view.getChildAt(i), frame)?.let { return it }
+       }
+     }
++    if (view is ScrollView || view is HorizontalScrollView) {
++      return view as ViewGroup
++    }
+     return null
+   }
+ 
+diff --git a/node_modules/expo-backdrop/build/interfaces/progressive-blur-view.interface.d.ts b/node_modules/expo-backdrop/build/interfaces/progressive-blur-view.interface.d.ts
+index a1ec1e8..26fdbf0 100644
+--- a/node_modules/expo-backdrop/build/interfaces/progressive-blur-view.interface.d.ts
++++ b/node_modules/expo-backdrop/build/interfaces/progressive-blur-view.interface.d.ts
+@@ -47,6 +47,16 @@ interface IProgressiveBlurViewProps extends IBlurSurfaceProps {
+      * fading into the page.
+      */
+     fallbackColor?: ColorValue;
++    /**
++     * Forces full blur strength regardless of the scroll view found behind this view, bypassing
++     * both the scroll-position coverage fade and the scroll-speed fallback swap — for a fixed
++     * legibility blur rather than this component's default scroll-reveal behavior. Needed e.g.
++     * inside react-native-collapsible-tab-view's Tabs.ScrollView/FlashList/FlatList, whose own
++     * `contentInset`/`contentOffset` pairing makes the scroll-position reading 0 at rest
++     * regardless of genuine scroll.
++     * @default false
++     */
++    alwaysVisible?: boolean;
+ }
+ export type { IProgressiveBlurViewProps };
+ //# sourceMappingURL=progressive-blur-view.interface.d.ts.map
+\ No newline at end of file
+diff --git a/node_modules/expo-backdrop/ios/BlurViewModule.swift b/node_modules/expo-backdrop/ios/BlurViewModule.swift
+index a787632..ee18606 100644
+--- a/node_modules/expo-backdrop/ios/BlurViewModule.swift
++++ b/node_modules/expo-backdrop/ios/BlurViewModule.swift
+@@ -80,6 +80,10 @@ public class BlurViewModule: Module {
+       Prop("fallbackColor") { (view: ProgressiveBlurView, color: UIColor?) in
+         view.fallbackColor = color
+       }
++
++      Prop("alwaysVisible") { (view: ProgressiveBlurView, enabled: Bool?) in
++        view.alwaysVisible = enabled ?? false
++      }
+     }
+   }
+ }
+diff --git a/node_modules/expo-backdrop/ios/Views/ProgressiveBlurView.swift b/node_modules/expo-backdrop/ios/Views/ProgressiveBlurView.swift
+index d72ea94..7ebf250 100644
+--- a/node_modules/expo-backdrop/ios/Views/ProgressiveBlurView.swift
++++ b/node_modules/expo-backdrop/ios/Views/ProgressiveBlurView.swift
+@@ -52,6 +52,20 @@ class ProgressiveBlurView: ExpoView {
+     }
+   }
+ 
++  // Bypasses both the scroll-position coverage fade and the scroll-speed
++  // fallback swap below — for a caller that wants a fixed legibility blur
++  // rather than this component's own default "reveal as content scrolls
++  // under the edge" behavior. Needed because some scroll containers (e.g.
++  // react-native-collapsible-tab-view's Tabs.ScrollView/FlashList/FlatList,
++  // which pairs an initial `contentOffset.y = -contentInset` with
++  // `contentInset.top = contentInset`) make `contentCoverage()` read 0 at
++  // rest by construction, for reasons unrelated to how much has actually
++  // scrolled — there's no way to distinguish that from genuine "nothing
++  // scrolled yet" from this view's own vantage point.
++  var alwaysVisible: Bool = false {
++    didSet { updateLayerVisibility() }
++  }
++
+   var fallbackColor: UIColor? {
+     didSet { updateGradients() }
+   }
+@@ -189,8 +203,8 @@ class ProgressiveBlurView: ExpoView {
+   }
+ 
+   private func updateLayerVisibility() {
+-    let coverage = contentCoverage()
+-    let blurAmount = scrollFallback ? liveBlurAmount : 1
++    let coverage = alwaysVisible ? 1 : contentCoverage()
++    let blurAmount = alwaysVisible ? 1 : (scrollFallback ? liveBlurAmount : 1)
+ 
+     let blurAlpha = blurAmount * coverage
+     if blurContainer.alpha != blurAlpha {
+@@ -266,14 +280,20 @@ class ProgressiveBlurView: ExpoView {
+ 
+   private static func scrollView(in view: UIView, overlapping frame: CGRect) -> UIScrollView? {
+     guard !view.isHidden, view.convert(view.bounds, to: nil).intersects(frame) else { return nil }
+-    if let scrollView = view as? UIScrollView {
+-      return scrollView
+-    }
++    // Check children first: a paging container (e.g. react-native-pager-view's
++    // UICollectionView, which is itself a UIScrollView) can wrap the real
++    // scrolling content we care about. Its own vertical offset never moves
++    // during a vertical scroll inside one of its pages, so blindly matching
++    // it here would starve the blur of real scroll data. Preferring the
++    // innermost match finds the actual content scroll view behind it instead.
+     for subview in view.subviews.reversed() {
+       if let scrollView = scrollView(in: subview, overlapping: frame) {
+         return scrollView
+       }
+     }
++    if let scrollView = view as? UIScrollView {
++      return scrollView
++    }
+     return nil
+   }
+ }
+diff --git a/node_modules/expo-backdrop/src/interfaces/progressive-blur-view.interface.ts b/node_modules/expo-backdrop/src/interfaces/progressive-blur-view.interface.ts
+index a68d816..95ce9f6 100644
+--- a/node_modules/expo-backdrop/src/interfaces/progressive-blur-view.interface.ts
++++ b/node_modules/expo-backdrop/src/interfaces/progressive-blur-view.interface.ts
+@@ -49,6 +49,16 @@ interface IProgressiveBlurViewProps extends IBlurSurfaceProps {
+    * fading into the page.
+    */
+   fallbackColor?: ColorValue;
++  /**
++   * Forces full blur strength regardless of the scroll view found behind this view, bypassing
++   * both the scroll-position coverage fade and the scroll-speed fallback swap — for a fixed
++   * legibility blur rather than this component's default scroll-reveal behavior. Needed e.g.
++   * inside react-native-collapsible-tab-view's Tabs.ScrollView/FlashList/FlatList, whose own
++   * `contentInset`/`contentOffset` pairing makes the scroll-position reading 0 at rest
++   * regardless of genuine scroll.
++   * @default false
++   */
++  alwaysVisible?: boolean;
+ }
+ 
+ export type { IProgressiveBlurViewProps };

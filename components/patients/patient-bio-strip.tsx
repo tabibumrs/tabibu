@@ -29,8 +29,7 @@ export function PatientBioStrip({ patient }: { patient: Patient }) {
       <Avatar
         given={person.given_name}
         family={person.family_name}
-        dimensions={36}
-        size="md"
+        size={36}
       />
       <View className="flex-1 min-w-0">
         <View className="flex flex-col md:flex-row flex-wrap gap-x-2 gap-y-0.5">

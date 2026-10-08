@@ -1,15 +1,6 @@
-/** Mirrors `modules/orders/models.Drug` exactly. */
-export interface Drug {
-  id: string;
-  concept_id: number;
-  generic_name: string;
-  strength?: string;
-  dosage_form?: string;
-  therapeutic_class?: string;
-  schedule_class?: string;
-  is_controlled: boolean;
-  is_active: boolean;
-}
+// Drug/Orderable moved to types/inventory.ts — inventory now owns the full
+// catalog (what exists, pricing, codes) as well as stock; orders references
+// them only by id.
 
 /** Mirrors `modules/orders/models.DrugOrder` — full field set, captured in
  * full at creation time so a future pharmacy screen has everything it
@@ -29,22 +20,6 @@ export interface DrugOrder {
   num_refills?: number;
   as_needed: boolean;
   dosing_instructions?: string;
-}
-
-/** Mirrors `modules/orders/models.Orderable` — the department-scoped
- * service/billing catalog entry. */
-export interface Orderable {
-  id: number;
-  concept_id: number;
-  department_id: number;
-  code: string;
-  price: number;
-  quantity: number;
-  is_panel: boolean;
-  is_active: boolean;
-  created_at: string;
-  updated_at?: string;
-  retired: boolean;
 }
 
 /** Mirrors `modules/orders/models.Order` — `drug_order` is only present
@@ -80,7 +55,17 @@ export interface Order {
   voided_by?: string;
   date_voided?: string;
   void_reason?: string;
+  /** Optionally narrows department_id to one of its stations —
+   * unvalidated passthrough, same convention as visits.Encounter's own
+   * station_id. No station-based routing logic reads this yet. */
+  station_id?: number;
   drug_order?: DrugOrder;
+  /** The linked inventory item's (via orderable_id, or the drug's own
+   * linked item) current_quantity at the moment this order was created —
+   * purely informational, set once by CreateOrder. Order creation is
+   * never blocked by low/zero stock; this is what a form uses to decide
+   * whether to warn the clinician before submitting. */
+  available_stock_at_order?: number;
 }
 
 /** POST /orders body — mirrors `models.CreateDrugOrderRequest`. Every field
@@ -114,6 +99,7 @@ export interface CreateOrderRequest {
   instructions?: string;
   order_reason_concept_id?: number;
   scheduled_date?: string;
+  station_id?: number;
   drug_order?: CreateDrugOrderRequest;
 }
 

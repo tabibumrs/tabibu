@@ -12,11 +12,12 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
 import { duration } from "@/components/ui/animate";
+import { ProgressBlurView } from "@/components/ui/progress-blur-view";
 import { ScreenTabStrip } from "@/components/screens/screen-layout/screen-tab-strip";
 import { ScreenHeaderRow } from "@/components/screens/screen-layout/screen-header-row";
 import {
@@ -84,7 +85,14 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   const collapse = useSharedValue(0);
 
   const hPad = md ? 32 : 16;
-  const targetPaddingLeft = (md ? (pinned ? 260 : 72) : 0) + hPad;
+  const sidebarInset = config.ignoreSidebarInset
+    ? 0
+    : md
+      ? pinned
+        ? 260
+        : 72
+      : 0;
+  const targetPaddingLeft = sidebarInset + hPad;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
     paddingLeftSV.value = withTiming(targetPaddingLeft, {
@@ -109,6 +117,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     filterSheetRef,
     filterValues,
     setFilterValues,
+    ignoreSidebarInset: config.ignoreSidebarInset ?? false,
   };
 
   // Find active tab content by matching the `name` prop on each child.
@@ -121,9 +130,16 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     }
   });
 
+  const Background = config.background;
+
   return (
     <ScreenLayoutContext.Provider value={ctx}>
       <View style={{ flex: 1 }}>
+        {Background ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Background />
+          </View>
+        ) : null}
         <Animated.View style={padStyle}>
           <ScreenHeaderRow
             config={config}
@@ -160,6 +176,15 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
 
         {/* Active tab content */}
         <View style={{ flex: 1 }}>{activeContent}</View>
+        {/* Mobile-width only — md+ has no floating pill tab bar at the
+         * bottom edge for content to fade under. */}
+        {!md ? (
+          <ProgressBlurView
+            edge="bottom"
+            tintColor="transparent"
+            style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 92 }}
+          />
+        ) : null}
         <ScreenFilterSheet config={config} />
       </View>
     </ScreenLayoutContext.Provider>

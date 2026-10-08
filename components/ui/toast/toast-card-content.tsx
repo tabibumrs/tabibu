@@ -327,8 +327,7 @@ function LeadingVisual({
           given={given}
           family={rest.join(" ")}
           photoUrl={image.url}
-          dimensions={SQUIRCLE_SIZE}
-          size="md"
+          size={SQUIRCLE_SIZE}
           borderRadius={SQUIRCLE_RADIUS}
         />
       );

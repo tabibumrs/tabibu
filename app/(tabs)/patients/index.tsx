@@ -33,7 +33,7 @@ import type { QueryParams } from "@/lib/api/http-client";
 import { coreParamsKey } from "@/lib/api/utils";
 import { ageFromBirthdate, listName } from "@/lib/format";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { useTheme } from "@/hooks/use-theme";
+import { useThemeMode } from "@/hooks/use-theme";
 
 export default function PatientsScreen() {
   // fetchPatients only writes the store's listOptions for an unfiltered
@@ -46,7 +46,7 @@ export default function PatientsScreen() {
   const departments = useReferenceStore((s) => s.departments);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
   const identifierTypes = useReferenceStore((s) => s.identifierTypes);
-  const { theme } = useTheme();
+  const { mode } = useThemeMode();
   const activeVisitTypes = useMemo(
     () => visitTypes.filter((vt) => !vt.retired),
     [visitTypes],
@@ -146,7 +146,7 @@ export default function PatientsScreen() {
       title: "Patients",
       subtitle: "Manage patient records",
       maxVisibleActions: 3,
-      backgroundColor: theme === "dark" ? "#000000" : "#FFFFFF",
+      backgroundColor: mode === "dark" ? "#000000" : "#FFFFFF",
       actions: [
         {
           label: "Refresh",
@@ -176,7 +176,7 @@ export default function PatientsScreen() {
       ],
       filters: filtersByTab,
     }),
-    [activeVisitTypes, filtersByTab, refreshIcon],
+    [activeVisitTypes, filtersByTab, refreshIcon, mode],
   );
 
   // Memoized on activeVisitTypes only so these elements (and each tab's
@@ -306,6 +306,7 @@ function PatientListRow({ item, onPress, actions }: PatientListRowProps) {
       config={patientRowConfig}
       onPress={onPress}
       actions={actions}
+      avatarVariant="people"
     />
   ) : null;
 

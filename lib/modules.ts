@@ -28,7 +28,7 @@ interface DepartmentLike {
 
 /** Sidebar grouping — modules cluster under these headings in the expanded rail. */
 export type ModuleGroup =
-  "Clinical" | "Diagnostics" | "Insights" | "System" | "Finance";
+  "Clinical" | "Diagnostics" | "Insights" | "System" | "Finance" | "Orders" | "Administration";
 
 export type ModuleEntry = {
   readonly id: string;
@@ -105,13 +105,21 @@ export const MODULE_REGISTRY = {
     requiredPrivilege: "visits:read",
     group: "Clinical",
   },
+  persons: {
+    id: "persons",
+    label: "Persons",
+    caslSubject: "Persons",
+    sfSymbol: "person.crop.circle.fill",
+    requiredPrivilege: "persons:read",
+    group: "Administration",
+  },
   orders: {
     id: "orders",
     label: "Orders",
     caslSubject: "Orders",
     sfSymbol: "list.clipboard",
     requiredPrivilege: "orders:read",
-    group: "Clinical",
+    group: "Orders",
     quickAction: {
       label: "New Order",
       sfSymbol: "plus",
@@ -169,7 +177,7 @@ export const MODULE_REGISTRY = {
     caslSubject: "Inventory",
     sfSymbol: "shippingbox.fill",
     requiredPrivilege: "inventory:read",
-    group: "System",
+    group: "Orders",
   },
   notifications: {
     id: "notifications",
@@ -185,7 +193,7 @@ export const MODULE_REGISTRY = {
     caslSubject: "Admin",
     sfSymbol: "shield.fill",
     requiredPrivilege: "admin:users:manage",
-    group: "System",
+    group: "Administration",
   },
   settings: {
     id: "settings",

@@ -7,6 +7,7 @@ import {
   SettingsSection,
   SettingsRow,
 } from "@/components/settings";
+import { useReferenceStore } from "@/store/reference-store";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 
 const CONFIG: ScreenLayoutConfig = {
@@ -53,6 +54,36 @@ async function openSupportEmail() {
   }
 }
 
+/** Read-only — this install's facility identity (name, location, currency)
+ * is set once by an administrator (today via `tabibu admin installation
+ * update`; a future admin-module screen will replace that), never editable
+ * from here. Renders nothing until reference-store's fetchAll() resolves,
+ * and omits any field the admin hasn't set yet rather than showing a wall
+ * of blank rows. */
+function FacilitySection() {
+  const installation = useReferenceStore((s) => s.installation);
+  if (!installation) return null;
+
+  const rows: { label: string; value: string }[] = [
+    { label: "Facility Name", value: installation.facility_name },
+    { label: "KMHFL Code", value: installation.kmhfl_code },
+    { label: "County", value: installation.county },
+    { label: "Sub-county", value: installation.sub_county },
+    { label: "Country", value: installation.country },
+    { label: "Currency", value: installation.currency_code },
+  ].filter((r): r is { label: string; value: string } => !!r.value);
+
+  if (rows.length === 0) return null;
+
+  return (
+    <SettingsSection title="Facility">
+      {rows.map((r) => (
+        <SettingsRow key={r.label} label={r.label} rightLabel={r.value} />
+      ))}
+    </SettingsSection>
+  );
+}
+
 export default function GeneralScreen() {
   return (
     <SettingsScreen config={CONFIG}>
@@ -81,8 +112,11 @@ export default function GeneralScreen() {
           label="Terms of Service"
           externalHref="https://tabibu.health/terms"
         />
+      </SettingsSection>
+      <SettingsSection title="App">
         <SettingsRow label="Version" rightLabel={VERSION} />
       </SettingsSection>
+      <FacilitySection />
     </SettingsScreen>
   );
 }

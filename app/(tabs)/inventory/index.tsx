@@ -85,6 +85,7 @@ export default function InventoryScreen() {
     title: "Inventory",
     subtitle: "Stock levels and supplies",
     backgroundColor: theme === "dark" ? "#000000" : "#FFFFFF",
+    maxVisibleActions: 3,
     actions: [
       {
         label: "Refresh",
@@ -102,6 +103,16 @@ export default function InventoryScreen() {
         label: "New item",
         icon: "shippingbox.fill",
         onPress: () => forms.open("inventory.create-item"),
+      },
+      {
+        label: "New drug",
+        icon: "pills.fill",
+        onPress: () => forms.open("inventory.create-drug"),
+      },
+      {
+        label: "New orderable",
+        icon: "list.clipboard",
+        onPress: () => forms.open("inventory.create-orderable"),
       },
     ],
     tabs: CATEGORY_TABS.map((t) => ({

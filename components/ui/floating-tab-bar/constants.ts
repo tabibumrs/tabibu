@@ -22,9 +22,11 @@ export const isWeb = Platform.OS === "web";
 
 export const GROUP_ORDER: ModuleGroup[] = [
   "Clinical",
+  "Orders",
   "Diagnostics",
   "Finance",
   "Insights",
+  "Administration",
   "System",
 ];
 

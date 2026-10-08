@@ -7,6 +7,7 @@ import { useThemeColor } from "@/hooks/use-theme-color";
 import { usePressAnimation } from "@/components/ui/animate";
 import { cn } from "@/lib/utils";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { parseHsl, hsl } from "@/lib/color";
 import type { UISettings } from "@/types/ui-settings";
 
 type PreviewMode = UISettings["colorSchemePreference"];
@@ -37,22 +38,6 @@ const DARK_CONTENT = {
   chip: "#28282D",
   border: "#333338",
 };
-
-/** useThemeColor("primary") resolves global.css's modern `hsl(h s% l%)`
- * syntax, not hex — so alpha/lightness variants are built by parsing the
- * components rather than string-concatenating a hex suffix onto it. */
-function parseHsl(hsl: string): { h: number; s: number; l: number } {
-  const m = hsl.match(/hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/);
-  return m
-    ? { h: Number(m[1]), s: Number(m[2]), l: Number(m[3]) }
-    : { h: 262, s: 83, l: 58 }; // brand violet fallback
-}
-
-function hsl(h: number, s: number, l: number, a = 1): string {
-  return a < 1
-    ? `hsl(${h} ${s}% ${l}% / ${a})`
-    : `hsl(${h} ${s}% ${Math.max(0, Math.min(100, l))}%)`;
-}
 
 export function ThemePreviewCard({
   mode,

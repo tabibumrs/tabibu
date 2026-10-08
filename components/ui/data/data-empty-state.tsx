@@ -123,7 +123,7 @@ export function DataEmptyState({
               radius={10}
               onPress={onClearFilters}
               style={buttonRowStyle}
-              fallbackClassName="bg-card border border-border"
+              fallbackClassName="bg-card border border-border3"
             >
               <IconSymbol name="xmark.circle" size={16} color={foreground} />
               <Text weight="medium">{clearFiltersLabel}</Text>

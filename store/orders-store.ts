@@ -21,13 +21,7 @@ import { SDKError, type QueryParams } from "@/lib/api/http-client";
 import * as ordersApi from "@/lib/api/orders";
 import type { Result } from "@/store/patients-store";
 import type { ListOptions, ListResponse } from "@/types/api";
-import type {
-  Order,
-  CreateOrderRequest,
-  UpdateOrderRequest,
-  Orderable,
-  Drug,
-} from "@/types/orders";
+import type { Order, CreateOrderRequest, UpdateOrderRequest } from "@/types/orders";
 import { coreParamsKey, GLOBAL_LIST_KEY } from "@/lib/api/utils";
 
 function getClient() {
@@ -61,11 +55,6 @@ interface OrdersState {
   createOrder: (body: CreateOrderRequest) => Promise<Result<Order>>;
   updateOrder: (id: number, body: UpdateOrderRequest) => Promise<Result<Order>>;
   voidOrder: (id: number) => Promise<Result<void>>;
-
-  listOrderables: (
-    params?: QueryParams,
-  ) => Promise<Result<ListResponse<Orderable>>>;
-  listDrugs: (params?: QueryParams) => Promise<Result<ListResponse<Drug>>>;
 }
 
 export const useOrdersStore = create<OrdersState>((set) => ({
@@ -123,24 +112,6 @@ export const useOrdersStore = create<OrdersState>((set) => ({
     try {
       await ordersApi.voidOrder(getClient(), id);
       return { ok: true, data: undefined };
-    } catch (err) {
-      return { ok: false, error: errorMessage(err) };
-    }
-  },
-
-  listOrderables: async (params) => {
-    try {
-      const page = await ordersApi.listOrderables(getClient(), params);
-      return { ok: true, data: page };
-    } catch (err) {
-      return { ok: false, error: errorMessage(err) };
-    }
-  },
-
-  listDrugs: async (params) => {
-    try {
-      const page = await ordersApi.listDrugs(getClient(), params);
-      return { ok: true, data: page };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
     }

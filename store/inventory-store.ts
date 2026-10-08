@@ -19,6 +19,10 @@ import type {
   CreateBatchRequest,
   AdjustStockRequest,
   CreateDispenseRequest,
+  Orderable,
+  Drug,
+  CreateDrugRequest,
+  CreateOrderableRequest,
 } from "@/types/inventory";
 import { coreParamsKey, GLOBAL_LIST_KEY } from "@/lib/api/utils";
 
@@ -54,6 +58,15 @@ interface InventoryState {
   ) => Promise<Result<void>>;
   adjustStock: (itemId: string, body: AdjustStockRequest) => Promise<Result<void>>;
   createDispense: (body: CreateDispenseRequest) => Promise<Result<void>>;
+
+  listOrderables: (
+    params?: QueryParams,
+  ) => Promise<Result<ListResponse<Orderable>>>;
+  getOrderable: (id: number) => Promise<Result<Orderable>>;
+  createOrderable: (body: CreateOrderableRequest) => Promise<Result<Orderable>>;
+  listDrugs: (params?: QueryParams) => Promise<Result<ListResponse<Drug>>>;
+  getDrug: (id: string) => Promise<Result<Drug>>;
+  createDrug: (body: CreateDrugRequest) => Promise<Result<Drug>>;
 }
 
 export const useInventoryStore = create<InventoryState>((set) => ({
@@ -120,6 +133,60 @@ export const useInventoryStore = create<InventoryState>((set) => ({
     try {
       await inventoryApi.createDispense(getClient(), body);
       return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  listOrderables: async (params) => {
+    try {
+      const page = await inventoryApi.listOrderables(getClient(), params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  getOrderable: async (id) => {
+    try {
+      const orderable = await inventoryApi.getOrderable(getClient(), id);
+      return { ok: true, data: orderable };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createOrderable: async (body) => {
+    try {
+      const orderable = await inventoryApi.createOrderable(getClient(), body);
+      return { ok: true, data: orderable };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  listDrugs: async (params) => {
+    try {
+      const page = await inventoryApi.listDrugs(getClient(), params);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  getDrug: async (id) => {
+    try {
+      const drug = await inventoryApi.getDrug(getClient(), id);
+      return { ok: true, data: drug };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createDrug: async (body) => {
+    try {
+      const drug = await inventoryApi.createDrug(getClient(), body);
+      return { ok: true, data: drug };
     } catch (err) {
       return { ok: false, error: errorMessage(err) };
     }

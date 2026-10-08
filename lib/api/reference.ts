@@ -3,7 +3,7 @@ import type { ListResponse } from "@/types/api";
 import type { VisitType, EncounterType } from "@/types/visits";
 import type { PatientIdentifierType } from "@/types/patients";
 import type { PersonAttributeType, RelationshipType } from "@/types/persons";
-import type { Department } from "@/types/admin";
+import type { Department, Installation } from "@/types/admin";
 export type { HttpClient } from "./http-client";
 
 /**
@@ -58,4 +58,9 @@ export async function listRelationshipTypes(
   client: HttpClient,
 ): Promise<ListResponse<RelationshipType>> {
   return client.get("/v1/persons/relationship-types");
+}
+
+export async function getInstallation(client: HttpClient): Promise<Installation> {
+  const res = await client.get<{ data: Installation }>("/v1/admin/installation");
+  return res.data;
 }

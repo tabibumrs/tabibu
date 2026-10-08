@@ -1,16 +1,31 @@
 import { useMemo } from "react";
+import { Alert } from "react-native";
 import { FormBody } from "@/components/forms/form-renderer";
 import { registerForm } from "@/lib/forms/registry";
 import { enumOptions } from "@/lib/forms";
 import { toast } from "@/components/ui/toast";
 import { useReferenceStore } from "@/store/reference-store";
 import { useOrdersStore } from "@/store/orders-store";
+import { useInventoryStore } from "@/store/inventory-store";
 import { useVisitsStore } from "@/store/visits-store";
-import { searchOrderables } from "./orderable-search";
-import { searchDrugs } from "./drug-search";
+import { searchOrderables } from "@/lib/forms/inventory/orderable-search";
+import { searchDrugs } from "@/lib/forms/inventory/drug-search";
 import type { FieldConfig, FormValues } from "@/components/ui/dynamic-form";
 import type { FormDefinition, FormDraft } from "@/types/forms";
 import type { CreateOrderRequest } from "@/types/orders";
+
+/** Promise-wraps Alert.alert's two-button confirm — same callback shape
+ * `orders-tab.tsx`'s void-order confirm already uses, just awaited instead
+ * of fire-and-forget, since `save()` needs to block on the user's choice
+ * before (not) calling createOrder. */
+function confirmAsync(title: string, message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+      { text: "Proceed anyway", style: "destructive", onPress: () => resolve(true) },
+    ]);
+  });
+}
 
 interface CreateOrderValues extends FormValues {
   orderable_id: string;
@@ -30,6 +45,21 @@ interface CreateOrderValues extends FormValues {
   num_refills: string;
   as_needed: boolean;
   dosing_instructions: string;
+  /** Stashed from whichever of orderable_id/drug_id resolved to a linked
+   * inventory item (never rendered as a field) — read by save()'s
+   * stock/equipment-status confirm, never sent to the server. Empty
+   * stock_item_id means "no linked item to check against". */
+  stock_item_id: string;
+  stock_quantity: string;
+  stock_is_active: boolean;
+  stock_retired: boolean;
+  /** Each selection's own concept_id (never rendered as a field) — orders
+   * requires a concept_id of its own (NOT NULL + FK to concepts), and
+   * neither the orderable nor the drug async-selects return more than
+   * {value, label}, so onSelect below fetches the full record once to
+   * capture it. save() reads whichever of these is actually populated. */
+  orderable_concept_id: string;
+  drug_concept_id: string;
 }
 
 interface CreateOrderDraft extends FormDraft, CreateOrderValues {}
@@ -45,17 +75,75 @@ function Fields({
   const departments = useReferenceStore((s) => s.departments);
 
   const fields: FieldConfig[] = useMemo(() => {
+    // Asked first — it changes what the next field even means: a plain
+    // order's orderable_id is the primary (required) selection, while a
+    // drug order's is an optional billing-code link alongside the drug
+    // itself (see the conditional label/placeholder/required below).
     const base: FieldConfig[] = [
       {
+        key: "is_drug_order",
+        label: "This is a drug order",
+        type: "boolean",
+      },
+      {
         key: "orderable_id",
-        label: "Service / test",
+        label: draft.is_drug_order
+          ? "Linked service / billing code (optional)"
+          : "Service / test",
         type: "async-select",
         half: false,
-        placeholder: "Search the service catalog…",
+        required: !draft.is_drug_order,
+        placeholder: draft.is_drug_order
+          ? "Optional — link a billable service…"
+          : "Search the service catalog…",
         onSearch: searchOrderables,
         selectedLabel: draft.orderable_name,
-        onSelect: (value, label) =>
-          setDraft({ ...draft, orderable_id: value, orderable_name: label }),
+        onSelect: (value, label) => {
+          setDraft({
+            ...draft,
+            orderable_id: value,
+            orderable_name: label,
+            orderable_concept_id: "",
+            stock_item_id: "",
+            stock_quantity: "",
+            stock_is_active: true,
+            stock_retired: false,
+          });
+          if (!value) return;
+          useInventoryStore
+            .getState()
+            .getOrderable(Number(value))
+            .then((res) => {
+              if (!res.ok) return;
+              const orderableConceptId = String(res.data.concept_id);
+              if (!res.data.inventory_item_id) {
+                setDraft({
+                  ...draft,
+                  orderable_id: value,
+                  orderable_name: label,
+                  orderable_concept_id: orderableConceptId,
+                });
+                return;
+              }
+              useInventoryStore
+                .getState()
+                .getInventoryItem(res.data.inventory_item_id)
+                .then((itemRes) => {
+                  setDraft({
+                    ...draft,
+                    orderable_id: value,
+                    orderable_name: label,
+                    orderable_concept_id: orderableConceptId,
+                    stock_item_id: itemRes.ok ? itemRes.data.id : "",
+                    stock_quantity: itemRes.ok
+                      ? String(itemRes.data.current_quantity)
+                      : "",
+                    stock_is_active: itemRes.ok ? itemRes.data.is_active : true,
+                    stock_retired: itemRes.ok ? itemRes.data.retired : false,
+                  });
+                });
+            });
+        },
       },
       {
         key: "department_id",
@@ -90,11 +178,6 @@ function Fields({
         type: "textarea",
         placeholder: "Notes for whoever fulfils this order",
       },
-      {
-        key: "is_drug_order",
-        label: "This is a drug order",
-        type: "boolean",
-      },
     ];
 
     if (!draft.is_drug_order) return base;
@@ -118,13 +201,39 @@ function Fields({
         placeholder: "Search drugs…",
         onSearch: searchDrugs,
         selectedLabel: draft.drug_name,
-        onSelect: (value, label) =>
+        onSelect: (value, label) => {
           setDraft({
             ...draft,
             drug_id: value,
             drug_name: label,
             drug_non_coded: "",
-          }),
+            drug_concept_id: "",
+            stock_item_id: "",
+            stock_quantity: "",
+            stock_is_active: true,
+            stock_retired: false,
+          });
+          if (!value) return;
+          Promise.all([
+            useInventoryStore.getState().getDrug(value),
+            useInventoryStore
+              .getState()
+              .fetchInventoryItems({ drug_id: value, category: "drug", per_page: 1 }),
+          ]).then(([drugRes, itemsRes]) => {
+            const item = itemsRes.ok ? itemsRes.data.data[0] : undefined;
+            setDraft({
+              ...draft,
+              drug_id: value,
+              drug_name: label,
+              drug_non_coded: "",
+              drug_concept_id: drugRes.ok ? String(drugRes.data.concept_id) : "",
+              stock_item_id: item?.id ?? "",
+              stock_quantity: item ? String(item.current_quantity) : "",
+              stock_is_active: item ? item.is_active : true,
+              stock_retired: item ? item.retired : false,
+            });
+          });
+        },
       },
       {
         key: "drug_non_coded",
@@ -184,14 +293,23 @@ function Fields({
 }
 
 function validate(draft: CreateOrderDraft): string | null {
-  if (!draft.orderable_id) {
-    return "Search for and select a service or test.";
-  }
   if (!draft.department_id) {
     return "Select a department.";
   }
-  if (draft.is_drug_order && !draft.drug_id && !draft.drug_non_coded.trim()) {
+  if (!draft.is_drug_order) {
+    if (!draft.orderable_id) {
+      return "Search for and select a service or test.";
+    }
+    return null;
+  }
+  if (!draft.drug_id && !draft.drug_non_coded.trim()) {
     return "Search for a drug or specify one.";
+  }
+  // A free-text (non-coded) drug has no catalog concept of its own — orders
+  // requires one, so it has to come from a linked billable service instead.
+  // A cataloged drug (drug_id set) always supplies its own.
+  if (!draft.drug_id && !draft.orderable_id) {
+    return "A non-coded drug needs a linked service/billing code too (it has no catalog concept of its own).";
   }
   return null;
 }
@@ -222,6 +340,12 @@ const createOrderForm: FormDefinition<CreateOrderDraft> = {
       num_refills: "",
       as_needed: false,
       dosing_instructions: "",
+      stock_item_id: "",
+      stock_quantity: "",
+      stock_is_active: true,
+      stock_retired: false,
+      orderable_concept_id: "",
+      drug_concept_id: "",
     }) as CreateOrderDraft,
   steps: [
     {
@@ -274,10 +398,19 @@ const createOrderForm: FormDefinition<CreateOrderDraft> = {
         }
 
         const departmentId = Number(draft.department_id) || 0;
+        // A cataloged drug's own concept_id wins when present (it's the
+        // more specific classification); otherwise falls back to the
+        // linked orderable's — validate() guarantees at least one of these
+        // is populated for whichever combination the clinician submitted.
+        const conceptId =
+          draft.drug_id && draft.drug_concept_id
+            ? Number(draft.drug_concept_id)
+            : Number(draft.orderable_concept_id);
         const body: CreateOrderRequest = {
           patient_id: patientId,
           encounter_id: encounterId,
           orderable_id: Number(draft.orderable_id) || undefined,
+          concept_id: conceptId,
           department_id: departmentId,
           care_setting: draft.care_setting || undefined,
           priority: draft.priority || undefined,
@@ -301,6 +434,37 @@ const createOrderForm: FormDefinition<CreateOrderDraft> = {
               }
             : undefined,
         };
+
+        // Informational stock/equipment-status check — never blocks the
+        // order outright (an expected backorder is a normal day-to-day
+        // occurrence), just confirms the clinician saw it. Only runs when
+        // an onSelect above actually resolved a linked inventory item.
+        if (draft.stock_item_id) {
+          const requestedQuantity =
+            draft.is_drug_order && draft.quantity ? Number(draft.quantity) : undefined;
+          const currentQuantity = Number(draft.stock_quantity);
+          const overStock =
+            requestedQuantity != null && requestedQuantity > currentQuantity;
+          const inactiveEquipment = !draft.stock_is_active || draft.stock_retired;
+          if (overStock || inactiveEquipment) {
+            const messages: string[] = [];
+            if (overStock) {
+              messages.push(
+                `Only ${currentQuantity} unit(s) in stock (requested ${requestedQuantity}).`,
+              );
+            }
+            if (inactiveEquipment) {
+              messages.push("The linked equipment/item is not currently active.");
+            }
+            const proceed = await confirmAsync(
+              "Stock warning",
+              messages.join("\n\n"),
+            );
+            if (!proceed) {
+              return { ok: false, draft, error: "Order not submitted." };
+            }
+          }
+        }
 
         const res = await useOrdersStore.getState().createOrder(body);
         if (!res.ok) {

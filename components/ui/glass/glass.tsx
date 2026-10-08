@@ -135,6 +135,7 @@ interface BlurViewProps {
   tint?: BlurTint;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
+  pointerEvents?: ViewProps["pointerEvents"];
 }
 
 /**
@@ -288,6 +289,7 @@ export function Glass({
         <BlurView
           intensity={blurIntensity}
           tint={mode === "dark" ? "dark" : "light"}
+          pointerEvents="none"
           style={[StyleSheet.absoluteFill, shape]}
         />
       ) : null}

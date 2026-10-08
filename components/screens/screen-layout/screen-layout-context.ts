@@ -46,6 +46,11 @@ export interface ScreenLayoutContextValue {
    */
   filterValues: Record<string, QueryParams>;
   setFilterValues: (key: string, values: QueryParams) => void;
+  /** See ScreenLayoutConfig.ignoreSidebarInset's own doc comment — set from
+   * `config.ignoreSidebarInset ?? false` by whichever component owns this
+   * provider, read by every downstream `targetPaddingLeft` computation. */
+  ignoreSidebarInset: boolean;
+  blurTintColor?: string;
 }
 
 export const ScreenLayoutContext =

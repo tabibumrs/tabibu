@@ -41,6 +41,9 @@ const MAPPING = {
   "person.2.fill": "group",
   "waveform.path.ecg": "timeline",
   "cross.case.fill": "medical-services",
+  // No outline variant of this glyph in MaterialIcons — same "fall back to
+  // the filled one" reasoning as `house` above.
+  "cross.case": "medical-services",
   "pills.fill": "local-pharmacy",
   "testtube.2": "science",
   "chart.xyaxis.line": "show-chart",
@@ -99,6 +102,8 @@ const MAPPING = {
   "calendar.badge.plus": "event-available",
   "creditcard.fill": "credit-card",
   "shippingbox.fill": "inventory",
+  "tray.and.arrow.down": "move-to-inbox",
+  "slider.horizontal.3": "tune",
   "bell.fill": "notifications",
   "puzzlepiece.extension.fill": "extension",
   // Settings screens
@@ -113,6 +118,7 @@ const MAPPING = {
   // Toast variant icons
   "checkmark.circle.fill": "check-circle",
   "info.circle.fill": "info",
+  "info.circle": "info-outline",
   "pause.fill": "pause",
   "play.fill": "play-arrow",
   "arrow.up.circle.fill": "cloud-upload",

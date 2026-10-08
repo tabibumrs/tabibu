@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
 import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { ProgressBlurView } from "@/components/ui/progress-blur-view";
 import { ScreenHeader } from "./screen-header";
 import { ScreenSearchOverflowPills } from "./screen-search-overflow-pills";
 import { ScreenFilterSheet } from "./screen-filter-sheet";
@@ -27,13 +28,31 @@ import {
   CARDS_PADDING,
   HEADER_TOP_EXTRA,
 } from "./constants";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 interface ScreenLayoutProps {
   config: ScreenLayoutConfig;
   children: ReactNode;
+  /**
+   * False when `children` is a `ScreenLayoutFlashList` (or any other child
+   * that owns its own virtualized scroll) instead of plain scrollable
+   * content — a FlashList can't nest inside this layout's own ScrollView
+   * (RN's "VirtualizedLists inside plain ScrollViews" problem). The child
+   * then wires its own `onScroll` onto `useParallaxScrollView().scrollHandler`
+   * to keep the header collapse animation in sync, and owns its own
+   * paddingLeft/paddingBottom/header-offset paddingTop entirely itself
+   * (see ScreenLayoutFlashList's standalone branch) — this layout applies
+   * none of its usual content padding in that case, to avoid doubling it.
+   * @default true
+   */
+  scrollable?: boolean;
 }
 
-export function ScreenLayout({ config, children }: ScreenLayoutProps) {
+export function ScreenLayout({
+  config,
+  children,
+  scrollable = true,
+}: ScreenLayoutProps) {
   const { select, md } = useBreakpoint();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -47,6 +66,7 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
     setFilterValuesState((s) => ({ ...s, [key]: values }));
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
+  const backgroundColor = useThemeColor("background");
 
   const cardCount = config.summaryCards?.length ?? 0;
   const columns = select({ xs: 2, md: 4 }) ?? 2;
@@ -65,7 +85,13 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
     (config.headerExtraHeight ?? 0);
   const collapsedHeight = TOP_BAR_H + insets.top + HEADER_TOP_EXTRA;
 
-  const targetPaddingLeft = md ? (pinned ? 260 : 72) : 0;
+  const targetPaddingLeft = config.ignoreSidebarInset
+    ? 0
+    : md
+      ? pinned
+        ? 260
+        : 72
+      : 0;
   const paddingLeftSV = useSharedValue(targetPaddingLeft);
   useEffect(() => {
     paddingLeftSV.value = withTiming(targetPaddingLeft, {
@@ -90,36 +116,78 @@ export function ScreenLayout({ config, children }: ScreenLayoutProps) {
     filterSheetRef,
     filterValues,
     setFilterValues,
+    ignoreSidebarInset: config.ignoreSidebarInset ?? false,
   };
 
   const showOverflowPills =
-    !md && isSearchExpanded && config.search != null && (config.actions?.length ?? 0) > 0;
+    !md &&
+    isSearchExpanded &&
+    config.search != null &&
+    (config.actions?.length ?? 0) > 0;
+
+  const Background = config.background;
 
   return (
     <ScreenLayoutContext.Provider value={ctx}>
       <View style={{ flex: 1 }}>
+        {Background ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Background />
+          </View>
+        ) : null}
         <ParallaxScrollView
           sticky
-          backgroundColor={config.backgroundColor}
+          scrollable={scrollable}
+          backgroundColor={Background ? "transparent" : config.backgroundColor}
           expandedHeight={expandedHeight}
           collapsedHeight={collapsedHeight}
           headerImage={
-            <ScreenHeader
-              config={config}
-              cardsAreaHeight={cardsAreaHeight}
-              onSearchChange={setSearchQuery}
-              style={contentStyle}
-            />
+            <>
+              <ProgressBlurView
+                edge="top"
+                tintColor={config.blurTintColor ?? backgroundColor}
+                style={StyleSheet.absoluteFill}
+              />
+              <ScreenHeader
+                config={config}
+                cardsAreaHeight={cardsAreaHeight}
+                onSearchChange={setSearchQuery}
+                style={contentStyle}
+              />
+            </>
           }
         >
-          <Animated.View
-            style={[{ flex: 1, paddingBottom: md ? 0 : 92 }, contentStyle]}
-          >
-            {children}
-          </Animated.View>
+          {scrollable ? (
+            <Animated.View
+              style={[{ flex: 1, paddingBottom: md ? 0 : 92 }, contentStyle]}
+            >
+              {children}
+            </Animated.View>
+          ) : (
+            children
+          )}
         </ParallaxScrollView>
+        {/* Mobile only — md+ has no floating pill tab bar at the bottom edge
+         * for content to fade under; matches the 92pt clearance the content
+         * wrapper above already reserves for it. */}
+        {!md ? (
+          <ProgressBlurView
+            edge="bottom"
+            tintColor={config.blurTintColor ?? backgroundColor}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 92,
+            }}
+          />
+        ) : null}
         {showOverflowPills ? (
-          <ScreenSearchOverflowPills actions={config.actions!} module={config.module} />
+          <ScreenSearchOverflowPills
+            actions={config.actions!}
+            module={config.module}
+          />
         ) : null}
         <ScreenFilterSheet config={config} />
       </View>

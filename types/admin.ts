@@ -72,3 +72,25 @@ export interface Department {
   description?: string;
   created_by?: string;
 }
+
+/** Mirrors `modules/admin/models.Installation` — the single row describing
+ * this backend's own facility identity. Fetched via GET /admin/installation
+ * (auth-only, no privilege check — same rationale as /enums and
+ * /admin/departments), cached in store/reference-store.ts. `currency_code`
+ * is an ISO 4217 code (e.g. "KES", "USD") that `components/ui/price`
+ * defaults to instead of a hardcoded "USD" — every other field here is
+ * read-only in the app; editing requires the admin module (not built yet). */
+export interface Installation {
+  id: number;
+  schema_version: string;
+  app_version: string;
+  facility_name?: string;
+  kmhfl_code?: string;
+  county?: string;
+  sub_county?: string;
+  country?: string;
+  currency_code?: string;
+  installed_at: string;
+  installed_by: string;
+  extra: Record<string, unknown>;
+}

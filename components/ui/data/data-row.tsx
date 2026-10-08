@@ -74,6 +74,20 @@ export interface DataRowProps<T extends object = Record<string, unknown>> {
    * top-of-file FlashList doc comment. */
   id?: string;
   className?: string;
+  /**
+   * "sm" (compact — pinned fields only, no persistent-field columns, no
+   * bordered card) or "md" (persistent fields fitted into the remaining
+   * width, overflow folds into a bordered/expandable card). Defaults to
+   * whichever the current breakpoint implies (`useBreakpoint()`'s own
+   * `md`), but can be forced either way — e.g. a caller embedding DataRow
+   * in a narrow column on an otherwise-md+ screen.
+   */
+  variant?: "sm" | "md";
+  /** Forwarded to the auto-rendered leading Avatar (a config field marked
+   * `avatar: true`) — `"people"` swaps its flat fill for the theme-derived
+   * gradient. Has no effect when `leading` is supplied instead (the caller
+   * owns that visual directly). @default "default" */
+  avatarVariant?: "default" | "people";
 }
 
 const FIELD_GAP = 16;
@@ -281,8 +295,14 @@ export function DataRow<T extends object = Record<string, unknown>>({
   leading,
   onPress,
   className,
+  variant,
+  avatarVariant = "default",
 }: DataRowProps<T>): React.ReactElement {
-  const { md } = useBreakpoint();
+  // `variant` overrides the breakpoint-derived default when given — every
+  // `md`-branch below stays exactly as it was, just fed by this instead of
+  // reading useBreakpoint() directly.
+  const { md: isMdBreakpoint } = useBreakpoint();
+  const md = variant ? variant === "md" : isMdBreakpoint;
   const [rowWidth, onRowLayout] = useDebouncedWidth();
   const [pinnedWidth, onPinnedLayout] = useDebouncedWidth();
 
@@ -385,8 +405,8 @@ export function DataRow<T extends object = Record<string, unknown>>({
               given={v.given}
               family={v.family}
               photoUrl={v.photoUrl}
-              dimensions={42}
-              size="sm"
+              size={42}
+              variant={avatarVariant}
             />
           );
         })()
@@ -406,20 +426,33 @@ export function DataRow<T extends object = Record<string, unknown>>({
       actionsMaxWidth={remainingWidth}
     />
   );
+  const borderOffset = md ? 32 : 12;
 
   if (!hasOverflow) {
     // Nothing to expand — render the header directly, no Collapsible at all
     // (a trigger with an empty body would still show a chevron that does
     // nothing, which is worse than no chevron).
     return (
-      <View className={cn("min-h-14", !md && "px-4", className)}>{header}</View>
+      <View
+        className={cn(
+          "min-h-14 rounded-3xl p-4",
+          md && "bg-card mb-2",
+          className,
+        )}
+      >
+        {header}
+        {!md && (
+          <RowBottomBorder
+            offSetDirection={avatarField ? "right" : undefined}
+            borderOffset={avatarField ? 42 + borderOffset : undefined}
+          />
+        )}
+      </View>
     );
   }
 
-  const borderOffset = md ? 32 : 12;
-
   return (
-    <View className={cn("px-4", md && "rounded-3xl bg-card mb-2", className)}>
+    <View className={cn("px-4 rounded-3xl", md && "bg-card mb-2", className)}>
       <Collapsible>
         <Collapsible.Trigger className="min-h-12">{header}</Collapsible.Trigger>
         <Collapsible.Content
@@ -475,7 +508,10 @@ function RowBottomBorder({
   return (
     <View
       style={[
-        { height: StyleSheet.hairlineWidth, backgroundColor: borderColor },
+        {
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: borderColor,
+        },
         offsetStyle,
       ]}
     />

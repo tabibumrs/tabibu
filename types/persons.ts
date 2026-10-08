@@ -29,6 +29,22 @@ export interface Person {
   void_reason?: string;
 }
 
+/** POST /persons body — mirrors `createPersonRequest`
+ * (`person_handlers.go`). For registering a standalone person (not through
+ * patient registration or next-of-kin creation, both of which have their
+ * own dedicated routes). `birthdate` is "YYYY-MM-DD". */
+export interface CreatePersonRequest {
+  sex: Sex;
+  given_name: string;
+  family_name: string;
+  salutation?: string;
+  middle_name?: string;
+  birthdate?: string;
+  primary_phone?: string;
+  alt_phone?: string;
+  email?: string;
+}
+
 /** POST /persons/:id/address body — mirrors `createAddressRequest`
  * (`address_handlers.go`). All fields optional per the journey doc; always
  * sent fully-populated (empty strings, not missing keys) since this is a
@@ -109,6 +125,22 @@ export interface Relationship {
   is_next_of_kin: boolean;
   voided: boolean;
 }
+
+/** GET /persons/:id/relationships response row — mirrors
+ * `models.RelationshipWithPerson`: a Relationship plus whichever of
+ * person_a/person_b isn't the one the caller asked about (see
+ * `RelationshipDirection`'s own doc comment). */
+export interface RelationshipWithPerson extends Relationship {
+  other_person_id: string;
+  other_given_name?: string;
+  other_family_name?: string;
+  other_photo_url?: string;
+}
+
+/** `"as_subject"` — this person's own next-of-kin (person_a = the person
+ * you asked about). `"as_kin"` — relationships where this person is listed
+ * as someone *else's* kin (person_b = the person you asked about). */
+export type RelationshipDirection = "as_subject" | "as_kin";
 
 /** Response of POST /persons/:id/next-of-kin — mirrors `models.NextOfKinResult`. */
 export interface NextOfKinResult {

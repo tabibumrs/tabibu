@@ -1,7 +1,6 @@
 import type { ViewStyle } from "react-native";
 import type { AnimatedStyle } from "react-native-reanimated";
 import { useParallaxScrollView } from "@/components/ui/parallax-scroll-view/context";
-import { ScreenHeaderGradient } from "./screen-header-gradient";
 import { ScreenHeaderRow } from "./screen-header-row";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 
@@ -21,7 +20,6 @@ export function ScreenHeader({
   const { progress } = useParallaxScrollView();
   return (
     <>
-      <ScreenHeaderGradient backgroundColor={config.backgroundColor} />
       <ScreenHeaderRow
         config={config}
         collapse={progress}

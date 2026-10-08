@@ -14,6 +14,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { Fab, type FabProps } from "@/components/ui/fab";
 import { springs } from "@/components/ui/animate";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 export interface ActionButtonItem {
   /** Android, web, and the `menu`/`dial` layout fallback. */
@@ -188,6 +189,8 @@ export function ActionButton({
   } = useFloatDrag(floatBounds, initialPosition, onPositionChange);
 
   const floatActive = float && !!floatBounds;
+  const primaryColor = useThemeColor("primary");
+  const destructiveColor = useThemeColor("destructive");
 
   const trigger = (
     <Fab.Group
@@ -197,6 +200,7 @@ export function ActionButton({
       accessibilityLabel="Open actions"
       className={className}
       anchored={!floatActive}
+      tintColor={primaryColor}
       onLayout={(e: LayoutChangeEvent) => {
         onLayout?.(e);
         if (float) onBoxLayout(e);
@@ -209,6 +213,9 @@ export function ActionButton({
           systemImage={item.systemImage}
           label={item.label}
           destructive={item.variant === "destructive"}
+          tintColor={
+            item.variant === "destructive" ? destructiveColor : primaryColor
+          }
           onPress={item.onPress}
         />
       ))}

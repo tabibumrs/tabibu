@@ -7,9 +7,11 @@
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
-import { SDKError } from "@/lib/api/http-client";
+import { SDKError, type QueryParams } from "@/lib/api/http-client";
 import * as personsApi from "@/lib/api/persons";
 import type { Result } from "@/store/patients-store";
+import { coreParamsKey, GLOBAL_LIST_KEY } from "@/lib/api/utils";
+import type { ListOptions, ListResponse } from "@/types/api";
 import type {
   PersonAddress,
   CreateAddressRequest,
@@ -17,8 +19,11 @@ import type {
   NextOfKinRequest,
   NextOfKinResult,
   Relationship,
+  RelationshipWithPerson,
+  RelationshipDirection,
   UpdateRelationshipRequest,
   Person,
+  CreatePersonRequest,
   UpdatePersonRequest,
   PersonAttribute,
   CreateAttributeRequest,
@@ -40,7 +45,30 @@ function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
+/** Stable empty-array reference for a `lists[key]` cache miss — same
+ * reasoning as `patients-store.ts`'s own `EMPTY_PATIENTS`. */
+export const EMPTY_PERSONS: Person[] = [];
+
 interface PersonsState {
+  /** Every `fetchPersons(...)` result this session, keyed by
+   * `coreParamsKey(params)` — same cache shape as `store/patients-store.ts`'s
+   * own `lists`, since the persons list screen pages/searches the same way. */
+  lists: Record<string, { data: Person[]; options: ListOptions | null }>;
+  /** GET /persons — the registry list. */
+  fetchPersons: (params?: QueryParams) => Promise<Result<ListResponse<Person>>>;
+  /** GET /persons/:id — standalone, not tied to the shared list cache. */
+  getPerson: (id: string) => Promise<Result<Person>>;
+  createPerson: (body: CreatePersonRequest) => Promise<Result<Person>>;
+  voidPerson: (id: string) => Promise<Result<void>>;
+  /** GET /persons/:id/relationships?direction=. Stateless passthrough — no
+   * store-level cache, same shape as `store/visits-store.ts`'s own
+   * `fetchVisits`, since only the currently-open detail screen ever needs
+   * a given person's relationships. */
+  fetchRelationships: (
+    personId: string,
+    direction: RelationshipDirection,
+  ) => Promise<Result<ListResponse<RelationshipWithPerson>>>;
+
   createAddress: (
     personId: string,
     body: CreateAddressRequest,
@@ -80,7 +108,56 @@ interface PersonsState {
   ) => Promise<Result<PersonAttribute>>;
 }
 
-export const usePersonsStore = create<PersonsState>(() => ({
+export const usePersonsStore = create<PersonsState>((set) => ({
+  lists: { [GLOBAL_LIST_KEY]: { data: [], options: null } },
+
+  fetchPersons: async (params) => {
+    try {
+      const page = await personsApi.listPersons(getClient(), params);
+      const key = coreParamsKey(params);
+      set((s) => ({ lists: { ...s.lists, [key]: { data: page.data, options: page.options } } }));
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  getPerson: async (id) => {
+    try {
+      const res = await personsApi.getPerson(getClient(), id);
+      return { ok: true, data: res.data };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createPerson: async (body) => {
+    try {
+      const person = await personsApi.createPerson(getClient(), body);
+      return { ok: true, data: person };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  voidPerson: async (id) => {
+    try {
+      await personsApi.voidPerson(getClient(), id);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  fetchRelationships: async (personId, direction) => {
+    try {
+      const page = await personsApi.listRelationships(getClient(), personId, direction);
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
   createAddress: async (personId, body) => {
     try {
       const address = await personsApi.createAddress(

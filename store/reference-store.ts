@@ -6,7 +6,7 @@ import { SDKError } from "@/lib/api/http-client";
 import type { VisitType, EncounterType } from "@/types/visits";
 import type { PatientIdentifierType } from "@/types/patients";
 import type { PersonAttributeType, RelationshipType } from "@/types/persons";
-import type { Department } from "@/types/admin";
+import type { Department, Installation } from "@/types/admin";
 import type { ListResponse } from "@/types/api";
 
 interface ReferenceState {
@@ -19,6 +19,11 @@ interface ReferenceState {
   departments: Department[];
   encounterTypes: EncounterType[];
   relationshipTypes: RelationshipType[];
+  /** No privilege gate — GET /admin/installation is auth-only, same as
+   * /enums. Read-only in the app (see settings/general.tsx); editing it
+   * requires the admin module, not built yet. Null until the first
+   * fetchAll() resolves. */
+  installation: Installation | null;
   loading: boolean;
   /** True once a fetch has completed at least once — distinct from `loading`
    * so callers can tell "never fetched yet" apart from "currently refetching". */
@@ -77,6 +82,7 @@ export const useReferenceStore = create<ReferenceState>()((set) => ({
   departments: [],
   encounterTypes: [],
   relationshipTypes: [],
+  installation: null,
   loading: false,
   loaded: false,
   error: null,
@@ -116,6 +122,7 @@ export const useReferenceStore = create<ReferenceState>()((set) => ({
         departmentsPage,
         encounterTypesPage,
         relationshipTypesPage,
+        installation,
       ] = await Promise.all([
         referenceApi.listEnums(client),
         canReadVisits
@@ -134,6 +141,7 @@ export const useReferenceStore = create<ReferenceState>()((set) => ({
         canReadPersons
           ? referenceApi.listRelationshipTypes(client)
           : Promise.resolve(EMPTY_RELATIONSHIP_TYPES_PAGE),
+        referenceApi.getInstallation(client),
       ]);
 
       set({
@@ -144,6 +152,7 @@ export const useReferenceStore = create<ReferenceState>()((set) => ({
         departments: departmentsPage.data,
         encounterTypes: encounterTypesPage.data,
         relationshipTypes: relationshipTypesPage.data,
+        installation,
         loading: false,
         loaded: true,
       });
