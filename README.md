@@ -1,50 +1,75 @@
-# Welcome to your Expo app 👋
+# Tabibu
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+<div align="center">
+  <img src="docs/screenshots/dark/desktop/dashboard.png" alt="Tabibu dashboard in dark mode" />
+</div>
 
-## Get started
+[Quickstart](#quickstart) · [Backend repository](https://github.com/tabibumrs/tabibu-server/)
 
-1. Install dependencies
+Tabibu is a self-hosted health information system for hospitals and clinics.
+Staff use it to register patients, manage visits, and share a patient record
+across triage, consultations, the lab, pharmacy, and billing. The app runs in a
+browser and on iOS and Android.
 
-   ```bash
-   npm install
-   ```
+![Tabibu patient chart in dark mode](docs/screenshots/dark/desktop/patient-chart.png)
 
-2. Start the app
+## Quickstart
 
-   ```bash
-   npx expo start
-   ```
+### Start the backend
 
-In the output, you'll find options to open the app in a
+For a new server, follow the guide to set up the database, start the server,
+and create the first admin account. [Tabibu Server fresh installation guide](https://github.com/tabibumrs/tabibu-server/blob/HEAD/docs/fresh-install.md)
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+### Start the frontend
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Run this once from the frontend repository.
 
 ```bash
-npm run reset-project
+npm ci
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+#### Web
 
-## Learn more
+Run `npm run web` and open the address Expo prints in your terminal. The browser
+version runs without a native build. Installable web app (PWA) support is planned.
 
-To learn more about developing your project with Expo, look at the following resources:
+#### Android
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Set up Android Studio and the Android SDK. Start an Android emulator or connect
+an Android device with USB debugging enabled, then run:
 
-## Join the community
+```bash
+npm run android
+```
 
-Join our community of developers creating universal apps.
+#### iOS
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Install Xcode on a Mac, then run this to build and launch Tabibu in the iOS Simulator:
+
+```bash
+npm run ios
+```
+
+For a connected iPhone, run `npm run ios -- --device` and select your device.
+
+#### Run an existing native build
+
+If the app is already installed on your device or simulator, run `npm start` and
+open Tabibu. The Android and iOS commands above build the app and start Expo
+when you need a new build. [Expo local build guide](https://docs.expo.dev/guides/local-app-development/)
+
+### Connect to your server
+
+1. On the sign-in page, select **Set up** next to **No server configured**. If
+   the app already has a server, select **Change**.
+
+   ![Tabibu sign-in page with Set up below the Sign in button](docs/screenshots/dark/desktop/sign-in.png)
+
+2. Enter your backend address in **Installation URL**. If the browser and server
+   are running on the same computer, use `http://localhost:8080` for the default
+   server port. If you're connecting from a phone, use a reachable address such
+   as the server's LAN IP and port or its HTTPS domain.
+
+   ![Server setup panel showing the Installation URL field and Connect button](docs/screenshots/dark/desktop/server-setup.png)
+
+3. Select **Connect**, then sign in with your server account.
