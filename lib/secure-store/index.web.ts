@@ -1,6 +1,6 @@
 /**
  * Web counterpart of lib/secure-store/index.ts. Tokens are sent as
- * Authorization: Bearer on every request (design.md §7 — not cookies), and
+ * Authorization: Bearer on every request (docs/architecture.md, Auth — not cookies), and
  * are deliberately kept in sessionStorage rather than localStorage: scoped
  * to the tab, so a closed or idle tab requires re-login while an active
  * refresh (e.g. a nurse reloading a slow page) keeps the session alive.

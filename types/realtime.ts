@@ -1,7 +1,7 @@
 /**
  * Mirrors the backend's realtime WebSocket wire format —
  * Backend/tabibu-server/pkg/notify/realtime/envelope.go and pkg/notify/realtime.go.
- * See design.md §15 for the connection/auth model.
+ * See docs/architecture.md, Realtime, for the connection/auth model.
  */
 
 export type EnvelopeType = "notification" | "update" | "audit_log";

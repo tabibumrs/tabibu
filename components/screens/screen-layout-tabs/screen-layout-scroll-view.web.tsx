@@ -4,7 +4,13 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { ScrollView, type StyleProp, type ViewStyle } from "react-native";
+import {
+  ScrollView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useUIStore } from "@/store/ui-store";
 import { useDraftsStore } from "@/store/drafts-store";
@@ -28,7 +34,8 @@ export function ScreenLayoutScrollView({
 }: ScreenLayoutScrollViewProps) {
   const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
-  const { ignoreSidebarInset } = useScreenLayout();
+  const { ignoreSidebarInset, scrollY, contentInsetTop = 0 } =
+    useScreenLayout();
   const totalCount = useDraftsStore((s) => s.totalCount);
 
   const targetPaddingLeft = ignoreSidebarInset
@@ -48,7 +55,9 @@ export function ScreenLayoutScrollView({
   const animatedStyle = useAnimatedStyle(() => ({
     paddingLeft: paddingLeftSV.value,
     paddingRight: md ? 32 : 16,
-    paddingTop: 16,
+    // Under web tabs' header overlay, content starts below its expanded
+    // height and scrolls up beneath it.
+    paddingTop: 16 + contentInsetTop,
     paddingBottom: md ? 16 : 92,
   }));
 
@@ -57,7 +66,18 @@ export function ScreenLayoutScrollView({
     : 0;
 
   return (
-    <ScrollView style={{ flex: 1, paddingLeft: md ? 32 : 16, paddingBottom }}>
+    <ScrollView
+      style={{ flex: 1, paddingLeft: md ? 32 : 16, paddingBottom }}
+      // Drives web tabs' header collapse (screen-layout-tabs.web.tsx).
+      scrollEventThrottle={16}
+      onScroll={
+        scrollY
+          ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+              scrollY.value = e.nativeEvent.contentOffset.y;
+            }
+          : undefined
+      }
+    >
       <Animated.View style={[animatedStyle, contentStyle]}>
         {children}
       </Animated.View>

@@ -1,5 +1,5 @@
 import { ScrollView, View } from "react-native";
-import { router } from "expo-router";
+import { nav } from "@/lib/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
@@ -37,10 +37,7 @@ export function RelationshipChipRow({
           <HapticPressable
             key={rel.id}
             onPress={() =>
-              router.push({
-                pathname: "/persons/[id]",
-                params: { id: rel.other_person_id },
-              })
+              nav.person(rel.other_person_id)
             }
             className="items-center gap-1.5"
             style={{ width: 64 }}

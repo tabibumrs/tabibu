@@ -7,6 +7,11 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import {
+  resolveSummaryCards,
+  useSummaryCardsLayout,
+  useSummaryCardsTransition,
+} from "@/components/screens/screen-layout/summary-cards-layout";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -31,10 +36,12 @@ import type { QueryParams } from "@/lib/api/http-client";
 import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
 import { Glass } from "@/components/ui/glass";
 import {
-  CARD_H,
-  CARD_GAP,
-  CARDS_PADDING,
+  PILL_ROW_H,
+  TAB_STRIP_H,
+  TOP_BAR_H,
 } from "@/components/screens/screen-layout/constants";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 interface ScreenLayoutTabsProps {
   config: ScreenLayoutConfig;
@@ -69,20 +76,46 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     setFilterValues: setFilterValuesState,
   });
 
-  const { md, select } = useBreakpoint();
+  const { md } = useBreakpoint();
   const pinned = useUIStore((s) => s.sidebarPinned);
 
-  const cardCount = config.summaryCards?.length ?? 0;
-  const columns = select({ xs: 2, md: 4 }) ?? 2;
-  const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
-  const cardsAreaHeight =
-    cardRows > 0
-      ? CARDS_PADDING + cardRows * CARD_H + (cardRows - 1) * CARD_GAP
-      : 0;
+  // The active tab's cards — `summaryCards` can differ per tab — sized by
+  // the same hook the grid renders with, so the header always fits them.
+  const summaryCards = useSummaryCardsTransition(
+    resolveSummaryCards(config, activeTabName),
+  );
+  const { height: cardsAreaHeight, collapsedHeight: cardsCollapsedHeight } =
+    useSummaryCardsLayout(summaryCards.shown);
+  const insets = useSafeAreaInsets();
+  const themeBackground = useThemeColor("background");
 
-  // No scroll-collapse mechanism on this web layout — header stays fully
-  // expanded (collapse=0) at all times, matching today's static behavior.
-  const collapse = useSharedValue(0);
+  // Scroll-driven collapse, as on native: the active tab's body reports its
+  // offset into `scrollY` (ScreenLayoutScrollView/ScreenLayoutFlashList,
+  // via context), and the header shrinks with it — headerExtra away, the
+  // summary cards down into their pill row. The header overlays the body
+  // (absolute, blurred) rather than sitting in flow: in flow, a shrinking
+  // header would grow the body's viewport, which near the end of a short
+  // list clamps its scroll offset and re-expands the header — a loop.
+  const scrollY = useSharedValue(0);
+  useEffect(() => {
+    // Only the active tab is mounted here; a new one starts at the top.
+    scrollY.value = 0;
+  }, [activeTabName, scrollY]);
+  const showMobileStrip = !md && !!config.tabs?.length;
+  const stripHeight = showMobileStrip ? TAB_STRIP_H + 8 : 0;
+  const collapseSpan = Math.max(
+    // The area itself closes to the full pill row; the tuck is a lift.
+    (config.headerExtraHeight ?? 0) +
+      cardsAreaHeight -
+      (cardsCollapsedHeight > 0 ? PILL_ROW_H : 0),
+    1,
+  );
+  const expandedHeight =
+    insets.top +
+    TOP_BAR_H +
+    (config.headerExtraHeight ?? 0) +
+    cardsAreaHeight +
+    stripHeight;
 
   const hPad = md ? 32 : 16;
   const sidebarInset = config.ignoreSidebarInset
@@ -105,6 +138,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   }));
 
   const ctx: ScreenLayoutContextValue = {
+    summaryCards,
     activeTab: activeTabName,
     onTabChange: handleTabChange,
     searchQuery,
@@ -118,6 +152,8 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     filterValues,
     setFilterValues,
     ignoreSidebarInset: config.ignoreSidebarInset ?? false,
+    scrollY,
+    contentInsetTop: expandedHeight,
   };
 
   // Find active tab content by matching the `name` prop on each child.
@@ -140,49 +176,66 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
             <Background />
           </View>
         ) : null}
-        <Animated.View style={padStyle}>
-          <ScreenHeaderRow
-            config={config}
-            collapse={collapse}
-            collapseRange={[0, 1]}
-            cardsAreaHeight={cardsAreaHeight}
-            onSearchChange={setSearchQuery}
-            tabsSlot={
-              config.tabs?.length
-                ? {
-                    tabs: config.tabs,
-                    activeTab: activeTabName,
-                    onTabPress: handleTabChange,
-                  }
-                : undefined
-            }
-          />
-        </Animated.View>
-
-        {!md && config.tabs?.length ? (
-          <Glass
-            interactive
-            radius={999}
-            fallbackClassName="bg-card border border-border"
-            className="self-center"
-          >
-            <ScreenTabStrip
-              tabs={config.tabs}
-              activeTab={activeTabName}
-              onTabChange={handleTabChange}
-            />
-          </Glass>
-        ) : null}
-
-        {/* Active tab content */}
+        {/* Active tab content — scrolls up under the header overlay; its
+            scroll content starts at contentInsetTop. */}
         <View style={{ flex: 1 }}>{activeContent}</View>
+
+        <View pointerEvents="box-none" style={styles.overlay}>
+          <ProgressBlurView
+            edge="top"
+            tintColor={config.blurTintColor ?? themeBackground}
+            style={StyleSheet.absoluteFill}
+          />
+          <Animated.View style={padStyle}>
+            <ScreenHeaderRow
+              config={config}
+              collapse={scrollY}
+              collapseRange={[0, collapseSpan]}
+              cardsAreaHeight={cardsAreaHeight}
+              onSearchChange={setSearchQuery}
+              animateHeight
+              tabsSlot={
+                config.tabs?.length
+                  ? {
+                      tabs: config.tabs,
+                      activeTab: activeTabName,
+                      onTabPress: handleTabChange,
+                    }
+                  : undefined
+              }
+            />
+          </Animated.View>
+
+          {showMobileStrip ? (
+            <Glass
+              interactive
+              radius={999}
+              fallbackClassName="bg-card border border-border"
+              className="self-center"
+              style={{ marginBottom: 8 }}
+            >
+              <ScreenTabStrip
+                tabs={config.tabs!}
+                activeTab={activeTabName}
+                onTabChange={handleTabChange}
+              />
+            </Glass>
+          ) : null}
+        </View>
+
         {/* Mobile-width only — md+ has no floating pill tab bar at the
          * bottom edge for content to fade under. */}
         {!md ? (
           <ProgressBlurView
             edge="bottom"
-            tintColor="transparent"
-            style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 92 }}
+            tintColor={config.blurTintColor ?? themeBackground}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 92,
+            }}
           />
         ) : null}
         <ScreenFilterSheet config={config} />
@@ -190,3 +243,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     </ScreenLayoutContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  overlay: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 10 },
+});

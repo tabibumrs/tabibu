@@ -19,7 +19,7 @@
     },
     "components/ui/text.tsx": {
       "item": "text",
-      "digest": "sha256:7d2ac97b2f276c5ff03f524b21cde8616cfe9217a0a0c49d39eeba620bf462de"
+      "digest": "sha256:324bcd1e21ff2471deb04798bd1af7def316f72c0cb8909cf1160e4be7850530"
     },
     "hooks/use-direction.ts": {
       "item": "use-direction",
@@ -220,6 +220,42 @@
     "components/ui/empty-state.tsx": {
       "item": "empty-state",
       "digest": "sha256:6790310281a63d07dd6a9438a98a724375176a468a99f500f0b5504b53aac075"
+    },
+    "components/ui/bar-chart.tsx": {
+      "item": "bar-chart",
+      "digest": "sha256:302a2aa10a2006d7ab0992646afb990e2b8d544eabf8f03f447081774dc7ec13"
+    },
+    "lib/chart.ts": {
+      "item": "chart",
+      "digest": "sha256:12160f7c56a4f37f117a8edfbf84c899b9043f57be97b43c13d62b5b25b80e6a"
+    },
+    "components/ui/chart-accessibility.ts": {
+      "item": "chart-accessibility",
+      "digest": "sha256:057e905c2d0c81ab3469da142152f64f9775fa2c5d3257572ea369fcb18f3970"
+    },
+    "components/ui/line-chart.tsx": {
+      "item": "line-chart",
+      "digest": "sha256:7a26b47528e2af0555d9740b361709e50b02711dfd2e871f560ff2f588eceb7e"
+    },
+    "components/ui/live-line-chart.tsx": {
+      "item": "live-line-chart",
+      "digest": "sha256:c43ebf43909f27f4512937852ff6736ec710102de90fcf83243be375dd66542f"
+    },
+    "components/ui/live-line-accessibility.ts": {
+      "item": "live-line-chart",
+      "digest": "sha256:25a33f5ef41b5c59ebe47670d3a10f17aaba1fb87c535d29a1d77b1569f626f3"
+    },
+    "components/ui/live-line-lifecycle.ts": {
+      "item": "live-line-chart",
+      "digest": "sha256:fd42325dce6320583e59ce52bffdb4565d9929e4461cef3908bd5eabc71c408c"
+    },
+    "components/ui/area-chart.tsx": {
+      "item": "area-chart",
+      "digest": "sha256:df0df1c11857ee32f74d08c8be21018234274daeccee05970f8121bfd02c77a3"
+    },
+    "components/ui/ring-chart.tsx": {
+      "item": "ring-chart",
+      "digest": "sha256:c9384d7ae68c68f111a5967b795e3febdfcb658a57b702003e01227cf524f6d3"
     }
   },
   "roots": {
@@ -424,6 +460,45 @@
     ],
     "empty-state": [
       "empty-state",
+      "text",
+      "use-direction"
+    ],
+    "bar-chart": [
+      "bar-chart",
+      "chart",
+      "chart-accessibility",
+      "cn",
+      "text",
+      "use-direction"
+    ],
+    "line-chart": [
+      "line-chart",
+      "chart",
+      "chart-accessibility",
+      "cn",
+      "text",
+      "use-direction"
+    ],
+    "live-line-chart": [
+      "live-line-chart",
+      "chart",
+      "chart-accessibility",
+      "cn",
+      "text",
+      "use-direction"
+    ],
+    "area-chart": [
+      "area-chart",
+      "chart",
+      "chart-accessibility",
+      "cn",
+      "text",
+      "use-direction"
+    ],
+    "ring-chart": [
+      "ring-chart",
+      "chart",
+      "cn",
       "text",
       "use-direction"
     ]

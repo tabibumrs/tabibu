@@ -5,6 +5,7 @@
  * same reasoning as `store/orders-store.ts` — inventory items get browsed
  * and re-browsed across the list and detail screens repeatedly.
  */
+import type { StoredFile } from "@/types/files";
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
@@ -40,10 +41,25 @@ function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
+/** `included.images` (one primary StoredFile per record id) → url by id. */
+export function coverUrls(
+  included: Record<string, unknown> | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, file] of Object.entries(included ?? {})) {
+    const url = (file as StoredFile | undefined)?.url;
+    if (url) out[id] = url;
+  }
+  return out;
+}
+
 interface InventoryState {
   items: InventoryItem[];
   listOptions: ListOptions | null;
   lists: Record<string, { data: InventoryItem[]; options: ListOptions | null }>;
+  /** Each listed item's cover photo URL, by item id — from the list's own
+   * `include=images`, so rows never fetch per-item. */
+  coverPhotos: Record<string, string>;
 
   fetchInventoryItems: (
     params?: QueryParams,
@@ -73,19 +89,25 @@ export const useInventoryStore = create<InventoryState>((set) => ({
   items: [],
   listOptions: null,
   lists: { [GLOBAL_LIST_KEY]: { data: [], options: null } },
+  coverPhotos: {},
 
   fetchInventoryItems: async (params) => {
     try {
-      const page = await inventoryApi.listInventoryItems(getClient(), params);
+      const page = await inventoryApi.listInventoryItems(getClient(), {
+        ...params,
+        include: "images",
+      });
       const key = coreParamsKey(params);
+      const covers = coverUrls(page.included?.images);
       set((s) => {
         const lists = {
           ...s.lists,
           [key]: { data: page.data, options: page.options },
         };
+        const coverPhotos = { ...s.coverPhotos, ...covers };
         return key === GLOBAL_LIST_KEY
-          ? { lists, items: page.data, listOptions: page.options }
-          : { lists };
+          ? { lists, coverPhotos, items: page.data, listOptions: page.options }
+          : { lists, coverPhotos };
       });
       return { ok: true, data: page };
     } catch (err) {

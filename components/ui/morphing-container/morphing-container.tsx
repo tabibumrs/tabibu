@@ -40,6 +40,7 @@ import {
 import { type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
+  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -77,6 +78,14 @@ interface ItemSize {
 export interface MorphingContainerItemProps {
   /** Which key this item answers to — matched against the root's `value`. */
   value: string;
+  /**
+   * Unmount this item's children once it has finished hiding, and mount them
+   * again when it becomes active. An opt-out of the never-unmount rule above,
+   * for items with no Glass inside — e.g. RequireData's loader, which would
+   * otherwise keep its spinner animating off-screen forever after the data
+   * arrives. Never set it on an item containing Glass.
+   */
+  unmountWhenHidden?: boolean;
   children?: ReactNode;
 }
 
@@ -104,6 +113,16 @@ export interface MorphingContainerProps {
   animation?: MorphingContainerAnimation;
   /** Overrides the default timing for the chosen `animation`, in ms. */
   duration?: number;
+  /**
+   * Take the parent's full width and stretch every item across it, sizing
+   * the height from the active item laid out in normal flow (no animated
+   * size). For step-style content (a form, a list) — and anything inside a
+   * sheet with an `auto` detent, which needs real content height to measure
+   * — rather than the default shrink-wrapped swap, where the container
+   * resizes in both directions to each item's natural size.
+   * @default false
+   */
+  fill?: boolean;
   className?: string;
   children?: ReactNode;
 }
@@ -112,6 +131,7 @@ function MorphingContainerRoot({
   value,
   animation = "fade-in",
   duration: durationMs,
+  fill = false,
   className,
   children,
 }: MorphingContainerProps) {
@@ -177,14 +197,19 @@ function MorphingContainerRoot({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, activeSize?.width, activeSize?.height, reducedMotion]);
 
-  const containerStyle = useAnimatedStyle(() => ({
-    width: width.value,
-    height: height.value,
-  }));
+  // `fill` sizes from the active item in normal flow (see the item view),
+  // so nothing about the container itself animates.
+  const containerStyle = useAnimatedStyle(() =>
+    fill ? {} : { width: width.value, height: height.value },
+  );
 
   return (
     <Animated.View
-      className={cn("relative overflow-hidden py-4", className)}
+      className={cn(
+        "relative overflow-hidden py-4",
+        fill && "w-full",
+        className,
+      )}
       style={containerStyle}
     >
       {ordered.map((item) => (
@@ -195,6 +220,8 @@ function MorphingContainerRoot({
           duration={durationMs}
           reducedMotion={reducedMotion}
           itemWidth={sizes[item.props.value]?.width}
+          unmountWhenHidden={item.props.unmountWhenHidden}
+          fill={fill}
           onLayout={handleLayout(item.props.value)}
         >
           {item.props.children}
@@ -211,10 +238,14 @@ function MorphingContainerItemView({
   duration: durationMs,
   reducedMotion,
   itemWidth,
+  unmountWhenHidden = false,
+  fill = false,
   onLayout,
   children,
 }: {
   active: boolean;
+  unmountWhenHidden?: boolean;
+  fill?: boolean;
   animation: MorphingContainerAnimation;
   duration?: number;
   reducedMotion: boolean;
@@ -240,6 +271,15 @@ function MorphingContainerItemView({
 
   const mounted = useRef(false);
 
+  // unmountWhenHidden only: whether children are in the tree. Set during
+  // render on activation (so they exist to animate in); cleared once a hide
+  // has finished — from the worklet below, via `release`.
+  const [rendered, setRendered] = useState(active);
+  if (active && !rendered) setRendered(true);
+  const release = useCallback(() => {
+    if (unmountWhenHidden) setRendered(false);
+  }, [unmountWhenHidden]);
+
   useEffect(() => {
     if (!mounted.current) {
       // The container's own first paint: snap straight to rest, no
@@ -256,6 +296,7 @@ function MorphingContainerItemView({
       opacity.value = 1;
       travel.value = 0;
       hidden.value = active ? 0 : 1;
+      if (!active) release();
       return;
     }
 
@@ -279,6 +320,7 @@ function MorphingContainerItemView({
             if (finished) {
               hidden.value = 1;
               opacity.value = 1;
+              runOnJS(release)();
             }
           },
         );
@@ -317,6 +359,7 @@ function MorphingContainerItemView({
               hidden.value = 1;
               travel.value = 0;
               opacity.value = 1;
+              runOnJS(release)();
             }
           },
         );
@@ -348,6 +391,7 @@ function MorphingContainerItemView({
             hidden.value = 1;
             travel.value = 0;
             opacity.value = 1;
+            runOnJS(release)();
           }
         },
       );
@@ -370,12 +414,22 @@ function MorphingContainerItemView({
   return (
     <Animated.View
       onLayout={onLayout}
-      style={[{ position: "absolute", top: 0, left: 0 }, style]}
+      style={[
+        // `fill`: the active item sits in normal flow, so the container
+        // (and anything measuring it — a sheet's `auto` detent) gets real
+        // height from its content; only items on their way out overlay it.
+        fill
+          ? active
+            ? { position: "relative" }
+            : { position: "absolute", top: 0, left: 0, right: 0 }
+          : { position: "absolute", top: 0, left: 0 },
+        style,
+      ]}
       pointerEvents={active ? "auto" : "none"}
       accessibilityElementsHidden={!active}
       importantForAccessibility={active ? "auto" : "no-hide-descendants"}
     >
-      {children}
+      {!unmountWhenHidden || rendered ? children : null}
     </Animated.View>
   );
 }

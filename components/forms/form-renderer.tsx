@@ -120,7 +120,7 @@ interface FormFooterProps {
 }
 
 /** FormScreen's footer strip. Sheet forms don't use this — they declare
- * BottomSheet `actions` instead (see global-form-sheet-host.tsx). */
+ * the sheet's footer actions instead (see components/sheets/pages/form-page.tsx). */
 
 export function FormFooter({
   onBack,

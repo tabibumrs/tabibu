@@ -1,33 +1,33 @@
 import React, { useMemo, type ReactNode } from "react";
 import {
   Pressable,
-  StyleSheet,
   Text,
   View,
   type LayoutChangeEvent,
 } from "react-native";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
-import { usePlatform } from "@/hooks/use-platform";
-import { useThemeColor } from "@/hooks/use-theme-color";
 import { formatLabel } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import { Collapsible } from "@/components/ui/collapsible";
+import { duration } from "@/components/ui/animate";
 import { Avatar } from "@/components/ui/avatar";
-import { Grid } from "@/components/ui/grid";
 import { DataActions, fitPrimaryActions, type DataAction } from "./actions";
 import {
   byOrder,
-  DataGridCell,
   DEFAULT_FIELD_WIDTH,
   fieldType,
   formatFieldValue,
-  inferType,
   isSectionType,
   resolveFields,
   type DataRowConfig,
   type ResolvedDataRowField,
 } from "./field-format";
 import { useDebouncedWidth } from "./use-debounced-width";
+import {
+  DataDetailList,
+  entryDetailItems,
+  fieldDetailItems,
+} from "./data-detail-list";
 export type {
   DataRowConfig,
   DataRowFieldConfig,
@@ -93,27 +93,17 @@ export interface DataRowProps<T extends object = Record<string, unknown>> {
 const FIELD_GAP = 16;
 const ROW_GAP = 12;
 
-/** Nested object/list entries are auto-inferred only (no `nestedConfig` in
- * this version) — a field needing a tappable link or custom formatter must
- * be modeled as a flat top-level field instead, by pre-flattening the data
- * before it reaches DataRow. */
-function NestedCell({ label, value }: { label: string; value: unknown }) {
-  const resolved: ResolvedDataRowField<unknown> = {
-    key: label,
-    value,
-    type: inferType(value),
-  };
+// ─── Sections (nested object / nested list) ───────────────────────────
+// Nested object/list entries are auto-inferred only (no `nestedConfig` in
+// this version) — a field needing a tappable link or custom formatter must
+// be modeled as a flat top-level field instead, by pre-flattening the data
+// before it reaches DataRow.
+
+function SectionTitle({ children }: { children: ReactNode }) {
   return (
-    <View className="gap-1">
-      <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </Text>
-      {formatFieldValue(resolved, undefined)}
-    </View>
+    <Text className="text-sm font-semibold text-foreground">{children}</Text>
   );
 }
-
-// ─── Sections (nested object / nested list) ───────────────────────────
 
 function ObjectSection<T extends object>({
   field,
@@ -129,20 +119,11 @@ function ObjectSection<T extends object>({
   );
   if (entries.length === 0) return null;
   return (
-    <View className="gap-2 py-2">
-      {title ? (
-        <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {title}
-        </Text>
-      ) : null}
-      <Grid
-        columns={field.columns ?? 2}
-        data={entries}
-        keyExtractor={([k]) => k}
-        renderItem={({ item: [k, v] }) => (
-          <NestedCell label={formatLabel(k)} value={v} />
-        )}
-        scrollEnabled={false}
+    <View className="gap-1">
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
+      <DataDetailList
+        items={entryDetailItems(entries)}
+        maxColumns={field.columns ?? 3}
       />
     </View>
   );
@@ -162,27 +143,18 @@ function ListSection<T extends object>({
     : [];
   if (items.length === 0) return null;
   return (
-    <View className="gap-3 py-2">
-      {title ? (
-        <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {title}
-        </Text>
-      ) : null}
+    <View className="gap-3">
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
       {items.map((item, i) => (
-        <View key={i} className="gap-2">
-          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <View key={i} className="gap-1">
+          <Text className="text-xs font-medium text-muted-foreground">
             {field.itemLabel
               ? field.itemLabel(item, i)
               : `${title ?? formatLabel(field.key)} ${i + 1}`}
           </Text>
-          <Grid
-            columns={field.columns ?? 2}
-            data={Object.entries(item)}
-            keyExtractor={([k]) => k}
-            renderItem={({ item: [k, v] }) => (
-              <NestedCell label={formatLabel(k)} value={v} />
-            )}
-            scrollEnabled={false}
+          <DataDetailList
+            items={entryDetailItems(Object.entries(item))}
+            maxColumns={field.columns ?? 3}
           />
         </View>
       ))}
@@ -223,8 +195,13 @@ function RowHeader<T extends object>({
       {leading}
       {pinnedFields.length > 0 ? (
         <View className="shrink gap-0.5">
-          {pinnedFields.map((f) => (
-            <View key={f.key}>{formatFieldValue(f, data)}</View>
+          {pinnedFields.map((f, i) => (
+            <View key={f.key}>
+              {formatFieldValue(
+                { ...f, muted: f.muted ?? (i > 0 && !f.bold) },
+                data,
+              )}
+            </View>
           ))}
         </View>
       ) : null}
@@ -426,7 +403,6 @@ export function DataRow<T extends object = Record<string, unknown>>({
       actionsMaxWidth={remainingWidth}
     />
   );
-  const borderOffset = md ? 32 : 12;
 
   if (!hasOverflow) {
     // Nothing to expand — render the header directly, no Collapsible at all
@@ -441,79 +417,36 @@ export function DataRow<T extends object = Record<string, unknown>>({
         )}
       >
         {header}
-        {!md && (
-          <RowBottomBorder
-            offSetDirection={avatarField ? "right" : undefined}
-            borderOffset={avatarField ? 42 + borderOffset : undefined}
-          />
-        )}
       </View>
     );
   }
 
   return (
     <View className={cn("px-4 rounded-3xl", md && "bg-card mb-2", className)}>
-      <Collapsible>
+      {/* Faster than Collapsible's default — rows are expanded constantly,
+          so the default length would be felt on every tap. */}
+      <Collapsible duration={duration.instant}>
         <Collapsible.Trigger className="min-h-12">{header}</Collapsible.Trigger>
-        <Collapsible.Content
-          className={cn(md && (avatarField ? "pl-[6%]" : "pl-[2.5%]"))}
-        >
-          {overflowedScalars.length > 0 ? (
-            <Grid
-              columns={2}
-              data={overflowedScalars}
-              keyExtractor={(f) => f.key}
-              renderItem={({ item }) => (
-                <DataGridCell field={item} data={data} />
-              )}
-              scrollEnabled={false}
-            />
-          ) : null}
-          {overflowedObjects.map((f) => (
-            <ObjectSection key={f.key} field={f} />
-          ))}
-          {overflowedLists.map((f) => (
-            <ListSection key={f.key} field={f} />
-          ))}
+        {/* Rows are stateless and there are many of them — don't keep every
+            closed row's overflow body rendered. */}
+        <Collapsible.Content unmountOnClose>
+          {/* Inset tray: the record's secondary fields as a key–value list,
+              sitting on its own muted surface under the row header. */}
+          <View className="gap-4 rounded-2xl bg-muted/50 px-4 py-3 border-continuous">
+            {overflowedScalars.length > 0 ? (
+              <DataDetailList
+                items={fieldDetailItems(overflowedScalars, data)}
+              />
+            ) : null}
+            {overflowedObjects.map((f) => (
+              <ObjectSection key={f.key} field={f} />
+            ))}
+            {overflowedLists.map((f) => (
+              <ListSection key={f.key} field={f} />
+            ))}
+          </View>
         </Collapsible.Content>
-        {!md && (
-          <RowBottomBorder
-            offSetDirection={avatarField ? "right" : undefined}
-            borderOffset={avatarField ? 42 + borderOffset : undefined}
-          />
-        )}
       </Collapsible>
     </View>
-  );
-}
-
-/** Bottom hairline for an expandable row (RowHeader draws its own for the
- * non-expandable case). A plain className border-b can't inset one edge
- * independently (e.g. clear a leading avatar), hence an explicit View. */
-function RowBottomBorder({
-  offSetDirection,
-  borderOffset,
-}: {
-  offSetDirection?: "left" | "right";
-  borderOffset?: number;
-}) {
-  const borderColor = useThemeColor("border");
-  const offsetStyle =
-    offSetDirection && borderOffset
-      ? offSetDirection === "right"
-        ? { marginLeft: borderOffset }
-        : { marginRight: borderOffset }
-      : null;
-
-  return (
-    <View
-      style={[
-        {
-          height: StyleSheet.hairlineWidth,
-          backgroundColor: borderColor,
-        },
-        offsetStyle,
-      ]}
-    />
   );
 }

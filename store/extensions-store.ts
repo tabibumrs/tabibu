@@ -16,6 +16,8 @@ interface ExtensionsState {
   reloadExtension: (name: string) => Promise<void>;
   removeExtension: (name: string) => Promise<void>;
   updateConfig: (name: string, config: Record<string, string>) => Promise<void>;
+  installExtension: (source: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  updateExtension: (name: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 }
 
 function getClient() {
@@ -37,6 +39,25 @@ export const useExtensionsStore = create<ExtensionsState>()((set, get) => ({
   extensions: [],
   loading: false,
   error: null,
+
+  installExtension: async (source) => {
+    try {
+      await extensionsApi.installExtension(getClient(), source);
+      await get().fetchExtensions();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+  updateExtension: async (name) => {
+    try {
+      await extensionsApi.updateExtension(getClient(), name);
+      await get().fetchExtensions();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
 
   fetchExtensions: async () => {
     set({ loading: true, error: null });

@@ -64,7 +64,9 @@ const EDGE_TO_CSS_DIRECTION: Record<ProgressiveBlurEdge, string> = {
  * same as the original, so the fallback wash (no explicit `tintColor`)
  * still reads as the same material at any intensity.
  */
-const TINT_TO_WASH: Partial<Record<BlurTint, readonly [number, number, number, number]>> = {
+const TINT_TO_WASH: Partial<
+  Record<BlurTint, readonly [number, number, number, number]>
+> = {
   systemUltraThinMaterialDark: [37, 37, 37, 0.55],
   systemUltraThinMaterialLight: [249, 249, 249, 0.78],
 };
@@ -78,11 +80,19 @@ export function ProgressBlurView({
 }: ProgressBlurViewProps) {
   const { mode } = useThemeMode();
   const resolvedTint: BlurTint =
-    tint ?? (mode === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight");
-  const maskImage = `linear-gradient(${EDGE_TO_CSS_DIRECTION[edge]}, white 0%, white 70%, transparent 100%)`;
-  const blur = `saturate(180%) blur(${Math.min(intensity, 100) * 0.2}px)`;
+    tint ??
+    (mode === "dark"
+      ? "systemUltraThinMaterialDark"
+      : "systemUltraThinMaterialLight");
+  const maskImage = `linear-gradient(${EDGE_TO_CSS_DIRECTION[edge]}, white 0%, white 40%, transparent 100%)`;
+  // No vibrancy boost over a caller's own textured backdrop (`tintColor:
+  // "transparent"`, e.g. the person screen's gradient) — 180% saturation
+  // there turns the blurred strip into a visibly brighter band.
+  const saturation = tintColor === "transparent" ? 100 : 180;
+  const blur = `saturate(${saturation}%) blur(${Math.min(intensity, 100) * 0.2}px)`;
   const [r, g, b, baseAlpha] = TINT_TO_WASH[resolvedTint] ?? [0, 0, 0, 0];
-  const wash = tintColor ?? `rgba(${r},${g},${b},${(intensity / 100) * baseAlpha})`;
+  const wash =
+    tintColor ?? `rgba(${r},${g},${b},${(intensity / 100) * baseAlpha})`;
 
   return (
     <View

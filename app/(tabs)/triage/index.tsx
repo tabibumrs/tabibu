@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { nav } from "@/lib/navigation";
+import { coreParamsKey, paramsKey } from "@/lib/api/utils";
 import { router } from "expo-router";
 import {
   ScreenLayoutTabs,
@@ -23,6 +25,7 @@ import { formatLabel, enumOptions } from "@/lib/forms";
 import { usePatientsStore } from "@/store/patients-store";
 import { useReferenceStore } from "@/store/reference-store";
 import type { Patient, PatientQueueEntry } from "@/types/patients";
+import type { SummaryCardConfig } from "@/types/screen-layout";
 import type { Department } from "@/types/admin";
 import type { ListOptions } from "@/types/api";
 import type { QueryParams } from "@/lib/api/http-client";
@@ -92,6 +95,14 @@ export default function TriageScreen() {
     return map;
   }, [sharedFilters, filterOverrides, priorities]);
 
+  // The summary cards read per-priority totals from the store; tabs only
+  // fetch once shown on web, so load each count directly (per_page=1).
+  const fetchQueueCounts = usePatientsStore((s) => s.fetchQueue);
+  useEffect(() => {
+    void fetchQueueCounts(countParams());
+    for (const p of priorities) void fetchQueueCounts(countParams({ priority: p }));
+  }, [fetchQueueCounts, priorities]);
+
   // Each mounted TriageQueue() instance registers its own `handleRefresh`
   // here — see patients/index.tsx's identical refreshFns/registerRefresh
   // for why (the tab view mounts every tab's body eagerly).
@@ -136,6 +147,7 @@ export default function TriageScreen() {
         })),
       ],
       filters: filtersByTab,
+      summaryCards: TRIAGE_CARDS,
     }),
     [priorities, filtersByTab, refreshIcon],
   );
@@ -189,10 +201,10 @@ interface QueueRowData {
 
 function toQueueRowData(
   entry: PatientQueueEntry,
-  patients: Patient[],
+  patient: Patient | undefined,
   departments: Department[],
 ): QueueRowData {
-  const person = patients.find((p) => p.id === entry.patient_id)?.person;
+  const person = patient?.person;
   const department = departments.find((d) => d.id === entry.department_id);
   return {
     id: entry.id,
@@ -225,6 +237,84 @@ const queueRowConfig: DataRowConfig<QueueRowData> = {
   department: { label: "Department", additional: true },
 };
 
+const EMPTY_ENTRIES: PatientQueueEntry[] = [];
+
+/** A totals-only fetch (per_page=1) gets its own cache key via `count`, so
+ * it never overwrites the full page a tab cached for the same filters. */
+function countParams(params?: QueryParams): QueryParams {
+  return { ...params, count: "1", per_page: 1 };
+}
+
+/** Total queued for one preset filter, read from whatever the matching tab
+ * last fetched — every tab mounts eagerly, so all of them are populated. */
+function useQueueTotal(params?: QueryParams) {
+  const key = coreParamsKey(countParams(params));
+  return usePatientsStore((s) => s.queues[key]?.options?.meta.total);
+}
+
+function useInQueueCard() {
+  const total = useQueueTotal();
+  return { value: total ?? "—" };
+}
+function useEmergencyCard() {
+  const total = useQueueTotal({ priority: "emergency" });
+  return { value: total ?? "—" };
+}
+function useUrgentCard() {
+  const total = useQueueTotal({ priority: "urgent" });
+  return { value: total ?? "—" };
+}
+/** Longest wait among the loaded "All" page (sorted newest first, so the
+ * oldest entry is last). */
+function useLongestWaitCard() {
+  const oldest = usePatientsStore((s) => {
+    const data = s.queues[coreParamsKey(undefined)]?.data;
+    return data?.length ? data[data.length - 1].created_at : undefined;
+  });
+  return {
+    value: oldest ? waitSince(new Date(oldest).getTime()) : "—",
+  };
+}
+
+const TRIAGE_CARDS: SummaryCardConfig[] = [
+  {
+    id: "in-queue",
+    title: "In queue",
+    value: "—",
+    icon: "person.3.fill",
+    iconColor: "primary",
+    subtitle: "Waiting now",
+    useLive: useInQueueCard,
+  },
+  {
+    id: "emergency",
+    title: "Emergency",
+    value: "—",
+    icon: "cross.case.fill",
+    iconColor: "danger",
+    subtitle: "Seen first",
+    useLive: useEmergencyCard,
+  },
+  {
+    id: "urgent",
+    title: "Urgent",
+    value: "—",
+    icon: "exclamationmark.triangle.fill",
+    iconColor: "warning",
+    subtitle: "Seen next",
+    useLive: useUrgentCard,
+  },
+  {
+    id: "longest-wait",
+    title: "Longest wait",
+    value: "—",
+    icon: "clock.fill",
+    iconColor: "info",
+    subtitle: "Oldest in queue",
+    useLive: useLongestWaitCard,
+  },
+];
+
 // Backend-wide default (`pkg/listquery.DefaultPerPage`) — matches
 // DataFooter's own PER_PAGE_OPTIONS first entry.
 const PER_PAGE = 20;
@@ -256,11 +346,14 @@ function TriageQueue({
     () => ({ ...presetParams, ...tabFilterValues }),
     [presetParams, tabFilterValues],
   );
+  // Content, not identity: re-seeding the same filters (a tab switch
+  // re-applying its preset) yields a new object with identical values,
+  // which must not refetch and tear the list down to skeletons again.
+  const filtersKey = paramsKey(appliedFilters);
   const fetchQueue = usePatientsStore((s) => s.fetchQueue);
-  // GET /patients/queue has no store-level cache (unlike fetchPatients) —
-  // each tab holds its own fetched page locally, same shape as
-  // store/patients-store.ts's own fetchQueue doc comment describes.
-  const patients = usePatientsStore((s) => s.patients);
+  // Patients come back with the queue page itself (include=patient) —
+  // never looked up in the separately fetched patients list.
+  const queuePatients = usePatientsStore((s) => s.queuePatients);
   const departments = useReferenceStore((s) => s.departments);
   const { md } = useBreakpoint();
 
@@ -274,20 +367,20 @@ function TriageQueue({
     router.setParams(routerParams);
   }
 
-  const [entries, setEntries] = useState<PatientQueueEntry[]>([]);
-  const [pageOptions, setPageOptions] = useState<ListOptions | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = usePatientsStore(
+    (s) => s.queues[coreParamsKey(appliedFilters)],
+  );
+  const entries = cached?.data ?? EMPTY_ENTRIES;
+  const pageOptions = cached?.options ?? null;
+  // A cached page renders straight away; only a cold key shows skeletons.
+  const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
 
   async function load(page = 1, per_page = PER_PAGE, showLoading = true) {
     if (showLoading) setLoading(true);
     return await fetchQueue({ ...appliedFilters, page, per_page })
       .then((res) => {
-        if (res.ok) {
-          setEntries(res.data.data);
-          setPageOptions(res.data.options);
-          onListOptions(res.data.options);
-        }
+        if (res.ok) onListOptions(res.data.options);
       })
       .finally(() => {
         if (showLoading) setLoading(false);
@@ -298,9 +391,9 @@ function TriageQueue({
   // change — deferred one microtask for the same reason
   // patients/index.tsx's Patients() defers its own `load` call.
   useEffect(() => {
-    queueMicrotask(load);
+    queueMicrotask(() => load(1, PER_PAGE, !cached));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchQueue, appliedFilters, onListOptions]);
+  }, [fetchQueue, filtersKey, onListOptions]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -337,7 +430,11 @@ function TriageQueue({
       onRefresh={handleRefresh}
       renderItem={({ item }) => {
         if (!item) return <DataSkeletonRow />;
-        const data = toQueueRowData(item, patients, departments);
+        const data = toQueueRowData(
+          item,
+          queuePatients[item.patient_id],
+          departments,
+        );
         return (
           <DataRow<QueueRowData>
             key={item.id}
@@ -345,10 +442,7 @@ function TriageQueue({
             data={data}
             config={queueRowConfig}
             onPress={() =>
-              router.push({
-                pathname: "/patients/[id]",
-                params: { id: data.patient_id, name: data.name },
-              })
+              nav.patient(data.patient_id, data.name)
             }
             actions={Actions}
           />

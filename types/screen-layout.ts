@@ -4,16 +4,66 @@ import type { ScreenModule } from "@/lib/modules";
 import type { FilterOption, SortOption } from "@/types/api";
 import type { FieldConfig, FieldOverrides } from "@/components/ui/dynamic-form";
 import type { QueryParams } from "@/lib/api/http-client";
+import type { ColorToken } from "@/hooks/use-theme-color";
+import type { LiveLinePoint } from "@/components/ui/charts";
 // ScreenModule is derived from the central registry — not defined here.
 export type { ScreenModule } from "@/lib/modules";
 
+/** A theme colour token ("primary", "danger", …) or a raw colour string. */
+export type SummaryCardColor = ColorToken | (string & {});
+
+/** The fields a summary card's `useLive` hook may override. */
+export type SummaryCardLive = Partial<
+  Omit<SummaryCardConfig, "id" | "useLive">
+>;
+
 export interface SummaryCardConfig {
   id: string;
+  /**
+   * A hook the card calls itself, merged over the static fields — for
+   * figures that change every second. The card re-renders on its own, so
+   * the screen config (and the tabs, header and layout hooks it drives)
+   * stays still. Must be a stable function (module-level), like any hook.
+   */
+  useLive?: () => SummaryCardLive;
+  /** Label beside the icon. */
   title: string;
   value: string | number;
+  /** Small suffix after the value — "ms", "k", "%", "/ 100". */
+  unit?: string;
+  /** Quiet line under the value. */
   subtitle?: string;
+  /** Change vs the previous period, in percent — shown as a badge. */
   change?: number;
+  /** A rise is bad (latency, error rate, queue length) — flips the badge's
+   * success/danger tone. */
+  invertChange?: boolean;
+  /** SF Symbol name. */
   icon?: string;
+  /** @default "primary" */
+  iconColor?: SummaryCardColor;
+  /** @default `iconColor` at ~15% opacity */
+  iconBackground?: SummaryCardColor;
+  /** Mini chart in the card's bottom-right corner — the last few periods,
+   * or (`live`) a reading streaming in, drifting left on the wall clock. */
+  chart?:
+    | {
+        type: "area" | "bar";
+        data: number[];
+        /** @default the icon colour */
+        color?: SummaryCardColor;
+      }
+    | {
+        type: "live";
+        /** Timestamped readings (ms); placed by time, not by index. */
+        data: LiveLinePoint[];
+        /** Seconds the sparkline spans. @default 60 */
+        window?: number;
+        /** Fix the y-axis (e.g. [0, 100] for a percentage). */
+        yDomain?: [number, number];
+        /** @default the icon colour */
+        color?: SummaryCardColor;
+      };
 }
 
 export interface ScreenTabConfig {
@@ -114,6 +164,10 @@ export interface ScreenLayoutConfig {
    * width-fit pass keeps consuming space at the tab strip's expense.
    * `hidden` actions don't count against the cap. @default undefined (no cap) */
   maxVisibleActions?: number;
+  /** Custom control at the trailing end of the top bar, after the
+   * actions — e.g. the dashboard's profile switcher. Kept outside the
+   * actions' overflow logic: it always shows. */
+  headerAccessory?: ReactNode;
   /** Declares a search affordance in the top bar's action area — animates an input into view on press. */
   search?: ScreenSearchConfig;
   /** Sticky content between the top bar and collapsible cards area (e.g.
@@ -121,7 +175,10 @@ export interface ScreenLayoutConfig {
   headerExtra?: ReactNode;
   /** Explicit height of headerExtra to ensure the expanded hero container does not clip it. */
   headerExtraHeight?: number;
-  summaryCards?: SummaryCardConfig[];
+  /** One list for every tab, or a list per tab keyed by tab id ("" when no
+   * tabs) — same keying as `filters`, so a screen can fill each tab's cards
+   * in as its data loads. Resolve with `resolveSummaryCards`. */
+  summaryCards?: SummaryCardConfig[] | Record<string, SummaryCardConfig[]>;
   tabs?: ScreenTabConfig[];
   /** Filter/sort schema keyed by tab id ("" when no tabs). Presence alone
    * (even an empty entry) mounts the filter BottomSheet; button visibility
@@ -129,6 +186,14 @@ export interface ScreenLayoutConfig {
   filters?: Record<string, ScreenFilterConfig>;
   /** When true, the top bar renders a blur-pill back button instead of the title. */
   showBack?: boolean;
+  /**
+   * iOS 26+ only, opt-in pilot: the title, back button and actions render as
+   * the native navigation bar (Stack.Toolbar) instead of our own top row, so
+   * Liquid Glass morphs them between screens of the same native stack. The
+   * hero below (headerExtra, summary cards, tabs) is unchanged. Ignored on
+   * every other platform and on older iOS.
+   */
+  nativeChrome?: boolean;
   /** Label for the back button. @default "Back" */
   backLabel?: string;
   /**

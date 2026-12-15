@@ -162,9 +162,34 @@ export class HttpClient {
 
   async delete<T>(path: string, opts?: RequestOpts): Promise<T> {
     return await this.request<T>(
-      { method: "delete", url: path, signal: opts?.signal },
+      {
+        method: "delete",
+        url: path + buildQueryString(opts?.params),
+        signal: opts?.signal,
+      },
       this.retryFor(opts, NO_RETRY),
     ).then((res) => res.data);
+  }
+
+  /** Multipart upload (never retried — a re-sent upload duplicates the
+   * file). `onProgress` gets 0–1 as the body goes out. The JSON default
+   * Content-Type is dropped so the runtime writes the multipart boundary. */
+  async upload<T>(
+    path: string,
+    form: FormData,
+    opts?: { signal?: AbortSignal; onProgress?: (fraction: number) => void },
+  ): Promise<T> {
+    return await this.request<T>({
+      method: "post",
+      url: path,
+      data: form,
+      signal: opts?.signal,
+      headers: { "Content-Type": "multipart/form-data" },
+      transformRequest: (data) => data,
+      onUploadProgress: (e) => {
+        if (e.total) opts?.onProgress?.(e.loaded / e.total);
+      },
+    }).then((res) => res.data);
   }
 
   /** Escape hatch for callers that need the full AxiosResponse (status, headers, data). */

@@ -81,3 +81,36 @@ export function relativeTimeFromNow(unixSeconds: number, nowMs = Date.now()): st
     minute: "2-digit",
   });
 }
+
+/** "1.2 MB", "340 KB", "812 B". */
+export function formatBytes(bytes?: number | null): string {
+  if (bytes == null || !Number.isFinite(bytes)) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
+/** "1,240", "12.4K", "1.2M" — for headline figures that must stay short. */
+export function formatCompact(value: number): string {
+  if (Math.abs(value) < 10000) return Math.round(value).toLocaleString();
+  return new Intl.NumberFormat(undefined, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+/** "2h 15m", "45m", "3d 4h" — a wait or duration in minutes. */
+export function formatMinutes(mins: number): string {
+  if (!Number.isFinite(mins) || mins <= 0) return "0m";
+  const m = Math.round(mins);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${m % 60}m`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+}

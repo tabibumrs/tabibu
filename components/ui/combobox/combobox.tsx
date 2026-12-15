@@ -91,6 +91,7 @@ import {
 import { Portal } from "@/components/ui/portal";
 import { useSheetBackground } from "@/components/ui/bottom-sheet/use-sheet-background";
 import { InsideBottomSheetProvider } from "@/components/ui/bottom-sheet/bottom-sheet-context";
+import { useLazySheet } from "@/components/ui/bottom-sheet/use-lazy-sheet";
 import { SearchField } from "@/components/ui/search-field";
 import { Text, textChildren } from "@/components/ui/text";
 import { useBackHandler } from "@/hooks/use-back-handler";
@@ -481,25 +482,9 @@ function ComboboxSheet({
   onPresented?: () => void;
   children: ReactNode;
 }) {
-  const sheetRef = useRef<TrueSheet>(null);
   const { onDetentChange: handleDetentChange, ...background } =
     useSheetBackground();
-  const presentedRef = useRef(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    if (open) setMounted(true);
-  }, [open]);
-
-  useEffect(() => {
-    if (!mounted) return;
-    if (open) {
-      sheetRef.current?.present();
-      presentedRef.current = true;
-    } else if (presentedRef.current) {
-      sheetRef.current?.dismiss();
-    }
-  }, [mounted, open]);
+  const { sheetRef, mounted, onDidDismiss } = useLazySheet(open, onClose);
 
   if (!mounted) return null;
 
@@ -511,7 +496,7 @@ function ComboboxSheet({
       scrollable
       detached
       {...background}
-      onDidDismiss={onClose}
+      onDidDismiss={onDidDismiss}
       onDidPresent={onPresented}
       onDetentChange={handleDetentChange}
     >

@@ -1,77 +1,53 @@
-import React, { useRef } from "react";
-import { View, Text } from "react-native";
-import { KeyboardAvoidingScrollView } from "@/components/ui/keyboard-avoiding-scroll-view";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import React from "react";
+import { Text, View } from "react-native";
+import { router } from "expo-router";
 import { Button } from "@/components/ui/button";
 import { AuthForm } from "@/components/auth/auth-form";
-import {
-  ProfilePicker,
-  type ProfilePickerMethods,
-} from "@/components/auth/profile-picker";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { SsoButtons } from "@/components/auth/sso-buttons";
+import { profileSheet } from "@/components/auth/profile-sheet";
 import { useSessionStore } from "@/store/session-store";
-import type { Profile } from "@/types/admin";
 
 export default function LoginScreen() {
-  const insets = useSafeAreaInsets();
-  const iconOnPrimary = useThemeColor("primary-foreground");
   const profiles = useSessionStore((s) => s.profiles);
-  const pickerRef = useRef<ProfilePickerMethods>(null);
-
-  function handleNeedsReauth(profile: Profile) {
-    useSessionStore.getState().prefillFromProfile(profile);
-    pickerRef.current?.dismiss();
-  }
-
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }} className="bg-background">
-      <KeyboardAvoidingScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <View className="w-full self-center " style={{ maxWidth: 480 }}>
-          <View className="items-center gap-2">
-            <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary border-continuous">
-              <IconSymbol
-                name="cross.case.fill"
-                size={24}
-                color={iconOnPrimary}
-              />
-            </View>
-            <Text className="text-xl font-bold text-foreground">Tabibu</Text>
-            <Text className="text-sm text-muted-foreground">
-              Hospital Information System
-            </Text>
-          </View>
-
-          <View className="overflow-hidden p-5">
-            <AuthForm onSuccess={() => {}} />
-          </View>
-
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to your facility's Tabibu."
+      panelTitle="Care, connected."
+      panelSubtitle="Patients, visits, orders and billing — one record, every department."
+      footer={
+        <View className="items-center gap-4">
           {profiles.length > 0 ? (
             <Button
               variant="link"
               size="sm"
               className="h-auto min-h-0 p-0"
               textClassName="text-sm"
-              onPress={() => pickerRef.current?.present()}
+              onPress={() => profileSheet.open()}
             >
               Select profile
             </Button>
           ) : null}
+          <View className="flex-row items-center gap-1.5">
+            <Text className="text-sm text-muted-foreground">
+              New to Tabibu?
+            </Text>
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto min-h-0 p-0"
+              textClassName="text-sm font-semibold"
+              onPress={() => router.push("/auth/signup")}
+            >
+              Create account
+            </Button>
+          </View>
         </View>
-      </KeyboardAvoidingScrollView>
-
-      <ProfilePicker
-        ref={pickerRef}
-        context="login"
-        onAdd={() => {}}
-        onNeedsReauth={handleNeedsReauth}
-      />
-    </View>
+      }
+    >
+      <SsoButtons verb="Sign in" />
+      <AuthForm onSuccess={() => {}} />
+    </AuthShell>
   );
 }

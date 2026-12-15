@@ -14,6 +14,15 @@
  * `react-native-pager-view`'s own internal scroll container instead of the
  * active tab's real content. See ScreenLayoutTabsHeader's own doc comment
  * for how that's kept correct.
+ *
+ * Only mounted while its screen is focused. Each instance is a live backdrop
+ * blur plus a full-width gradient mask — offscreen-rendered surfaces, a
+ * repeating scroll-view-search timer and scroll observers — and every
+ * ScreenLayout screen carries two. With every visited module's index screen
+ * (and each detail screen under the current one) kept mounted, that was
+ * dozens of blur surfaces nobody could see. A purely visual, stateless view,
+ * so remounting on refocus costs nothing (unlike Glass, which can't survive
+ * a remount — see glass.tsx).
  */
 import {
   ProgressiveBlurView,
@@ -21,6 +30,7 @@ import {
   type BlurTint,
 } from "expo-backdrop";
 import type { StyleProp, ViewStyle } from "react-native";
+import { useIsFocused } from "expo-router";
 import { useThemeMode } from "@/hooks/use-theme";
 
 export interface ProgressBlurViewProps {
@@ -68,11 +78,14 @@ export function ProgressBlurView({
   style,
 }: ProgressBlurViewProps) {
   const { mode } = useThemeMode();
+  const focused = useIsFocused();
   const resolvedTint: BlurTint =
     tint ??
     (mode === "dark"
       ? "systemUltraThinMaterialDark"
       : "systemUltraThinMaterialLight");
+
+  if (!focused) return null;
 
   return (
     <ProgressiveBlurView

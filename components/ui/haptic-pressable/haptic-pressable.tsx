@@ -1,7 +1,10 @@
 import * as Haptics from "expo-haptics";
 import React from "react";
 import {
+  ActivityIndicator,
   Pressable,
+  StyleSheet,
+  View,
   type GestureResponderEvent,
   type StyleProp,
   type ViewStyle,
@@ -81,6 +84,14 @@ export interface HapticPressableProps extends Omit<
   fallbackClassName?: string;
   /** Corner radius for the glass shape. Glass only. */
   radius?: GlassRadius;
+  /**
+   * Shows a spinner and refuses the press (same contract as Button's own
+   * `loading`). The children stay laid out but invisible underneath it, so
+   * the pressable keeps its size instead of collapsing to the spinner.
+   */
+  loading?: boolean;
+  /** Spinner colour token while `loading`. @default "foreground" */
+  spinnerColor?: ColorToken;
 }
 
 // forwardRef matters beyond the usual "ref access" case: anything using this
@@ -98,14 +109,55 @@ export const HapticPressable = React.forwardRef<
     backgroundColor,
     fallbackClassName = "bg-card border border-border",
     radius,
+    loading = false,
+    spinnerColor = "foreground",
     style,
     className,
     children,
+    disabled,
+    accessibilityState,
     ...props
   },
   ref,
 ) {
-  const tint = useOptionalThemeColor(backgroundColor);
+  const resolvedTint = useOptionalThemeColor(backgroundColor);
+  const spinner = useThemeColor(spinnerColor);
+  const isDisabled = !!disabled || loading;
+  const a11yState = { ...accessibilityState, disabled: isDisabled, busy: loading };
+
+  /*
+   * Disabled glass reads dimmed — but not via `opacity` on the Pressable or
+   * the Glass: iOS breaks a UIVisualEffectView's material when it or any
+   * ancestor has alpha < 1 (see Glass's own note). So the *content* dims
+   * instead, and the tint drops back to the neutral material, so a tinted
+   * primary doesn't stay fully coloured while it can't be pressed.
+   */
+  const dimGlass = glass && !!disabled;
+  const tint = dimGlass ? undefined : resolvedTint;
+
+  // Each child wrapped (not one wrapper around all of them) so the
+  // pressable's own row/gap layout still spaces them exactly as before.
+  const wrapChildren = (wrapStyle: ViewStyle) =>
+    React.Children.map(children, (child) =>
+      React.isValidElement(child) ? (
+        <View style={wrapStyle}>{child}</View>
+      ) : (
+        child
+      ),
+    );
+
+  const content = loading ? (
+    <>
+      {wrapChildren(styles.hidden)}
+      <View pointerEvents="none" style={styles.spinner}>
+        <ActivityIndicator size="small" color={spinner} />
+      </View>
+    </>
+  ) : dimGlass ? (
+    wrapChildren(styles.dimmed)
+  ) : (
+    children
+  );
 
   const onPressIn = (ev: GestureResponderEvent) => {
     if (!hapticsDisabled && process.env.EXPO_OS === "ios") {
@@ -122,14 +174,22 @@ export const HapticPressable = React.forwardRef<
         className={className}
         onPressIn={onPressIn}
         {...props}
+        disabled={isDisabled}
+        accessibilityState={a11yState}
       >
-        {children}
+        {content}
       </Pressable>
     );
   }
 
   return (
-    <Pressable ref={ref} {...props} onPressIn={onPressIn}>
+    <Pressable
+      ref={ref}
+      {...props}
+      onPressIn={onPressIn}
+      disabled={isDisabled}
+      accessibilityState={a11yState}
+    >
       <Glass
         interactive={interactive}
         tint={tint}
@@ -138,8 +198,22 @@ export const HapticPressable = React.forwardRef<
         style={style}
         className={className}
       >
-        {children}
+        {content}
       </Glass>
     </Pressable>
   );
+});
+
+const styles = StyleSheet.create({
+  hidden: { opacity: 0 },
+  dimmed: { opacity: 0.5 },
+  spinner: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

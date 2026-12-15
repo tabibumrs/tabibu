@@ -42,6 +42,9 @@ export interface DataRowFieldConfig<T = unknown> {
    * Row-only. */
   additional?: boolean;
   bold?: boolean;
+  /** Secondary text colour. DataRow defaults it on for a pinned field that
+   * follows the title and isn't bold (the row's subtitle line). */
+  muted?: boolean;
   /** Sort order among sibling fields — lower first, default 999. */
   order?: number;
   /** Declared width (px) used in the row capacity math — overrides the
@@ -220,7 +223,11 @@ export function formatFieldValue<T>(
     default:
       return (
         <Text
-          className={cn("text-sm text-foreground", boldCls)}
+          className={cn(
+            "text-sm",
+            field.muted ? "text-muted-foreground" : "text-foreground",
+            boldCls,
+          )}
           numberOfLines={1}
         >
           {String(field.value ?? "—")}

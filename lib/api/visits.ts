@@ -10,6 +10,9 @@ import type {
   EncounterDiagnosisEntry,
   CreateEncounterDiagnosisRequest,
   UpdateEncounterDiagnosisRequest,
+  Appointment,
+  CreateAppointmentRequest,
+  UpdateAppointmentRequest,
 } from "@/types/visits";
 export type { HttpClient } from "./http-client";
 
@@ -117,4 +120,52 @@ export async function voidEncounterDiagnosis(
   id: number,
 ): Promise<void> {
   return client.delete(`/v1/diagnoses/${id}`);
+}
+
+/** GET /appointments — `{from, to}` bound the calendar's visible range;
+ * `include=patient` brings each patient's demographics along. */
+export async function listAppointments(
+  client: HttpClient,
+  params?: QueryParams,
+): Promise<ListResponse<Appointment>> {
+  return client.get("/v1/appointments/", { params });
+}
+
+export async function getAppointment(
+  client: HttpClient,
+  id: number,
+): Promise<Appointment> {
+  const res = await client.get<{ data: Appointment }>(`/v1/appointments/${id}`);
+  return res.data;
+}
+
+export async function createAppointment(
+  client: HttpClient,
+  body: CreateAppointmentRequest,
+): Promise<Appointment> {
+  const res = await client.post<{ data: Appointment }>("/v1/appointments/", body);
+  return res.data;
+}
+
+/** PUT /appointments/:id — reschedule (a new scheduled_at), reassign, or
+ * close as cancelled/completed. */
+export async function updateAppointment(
+  client: HttpClient,
+  id: number,
+  body: UpdateAppointmentRequest,
+): Promise<Appointment> {
+  const res = await client.put<{ data: Appointment }>(`/v1/appointments/${id}`, body);
+  return res.data;
+}
+
+/** POST /appointments/:id/check-in — the patient arrived: the appointment
+ * goes ongoing and a visit opens (or the active one is reused). */
+export async function checkInAppointment(
+  client: HttpClient,
+  id: number,
+): Promise<{ appointment: Appointment; visit: Visit }> {
+  const res = await client.post<{ data: { appointment: Appointment; visit: Visit } }>(
+    `/v1/appointments/${id}/check-in`,
+  );
+  return res.data;
 }

@@ -28,6 +28,7 @@ import { Grid } from "@/components/ui/grid";
 import { Glass } from "@/components/ui/glass";
 import { Input } from "@/components/ui/input";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
+import { FilterStrip } from "@/components/ui/filter-strip";
 import { PILL_MARGIN } from "../floating-tab-bar";
 
 export interface CommandItem {
@@ -213,6 +214,10 @@ interface GroupPillsRowProps {
   onGroupChange: (group: string | null) => void;
 }
 
+const ALL_GROUPS = "__all__";
+
+/** The group filter — FilterStrip's segment variant, so it reads (and
+ * responds) like every other filter row in the app. */
 const GroupPillsRow = React.memo(function GroupPillsRow({
   groups,
   activeGroup,
@@ -220,67 +225,17 @@ const GroupPillsRow = React.memo(function GroupPillsRow({
 }: GroupPillsRowProps) {
   if (groups.length === 0) return null;
   return (
-    <Glass
-      interactive
-      radius={999}
-      className="h-max flex flex-row items-center relative rounded-full p-1"
-      hideBorder={!isNative}
-      disabled={!isNative}
-    >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="always"
-        style={{
-          alignSelf: "flex-start",
-          width: "100%",
-          flexGrow: 0,
-        }}
-      >
-        <HapticPressable
-          onPress={() => onGroupChange(null)}
-          className={cn(
-            "rounded-full px-4 py-2",
-            activeGroup === null && "bg-primary",
-          )}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
-          <Text
-            className={cn(
-              "text-xs font-semibold",
-              !activeGroup ? "text-primary-foreground" : "text-foreground",
-            )}
-          >
-            All
-          </Text>
-        </HapticPressable>
-        {groups.map((group) => (
-          <HapticPressable
-            key={group}
-            onPress={() => onGroupChange(activeGroup === group ? null : group)}
-            className={cn(
-              "rounded-full px-4 py-2",
-              activeGroup === group && "bg-primary",
-            )}
-            style={{ flexDirection: "row", alignItems: "center" }}
-          >
-            <Text
-              className={cn(
-                "text-xs font-semibold",
-                activeGroup === group
-                  ? "text-primary-foreground"
-                  : "text-foreground",
-              )}
-            >
-              {group}
-            </Text>
-          </HapticPressable>
-        ))}
-      </ScrollView>
-    </Glass>
+    <FilterStrip
+      variant="segment"
+      options={[
+        { value: ALL_GROUPS, label: "All" },
+        ...groups.map((g) => ({ value: g, label: g })),
+      ]}
+      value={activeGroup ?? ALL_GROUPS}
+      onChange={(v) => onGroupChange(v === ALL_GROUPS ? null : v)}
+      className="self-stretch"
+      accessibilityLabel="Filter by group"
+    />
   );
 });
 

@@ -6,7 +6,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { relativeTimeFromNow } from "@/lib/format";
 import { useDraftsStore } from "@/store/drafts-store";
-import { useUIStore } from "@/store/ui-store";
+import { forms } from "@/lib/forms/runtime";
 import type { DraftListRow } from "./flatten-drafts";
 
 interface DraftRowProps {
@@ -41,7 +41,7 @@ export function DraftRow({ row, nowMs, onResume, onDiscarded }: DraftRowProps) {
   function handleResume() {
     onResume();
     if (entry.presentation === "sheet") {
-      useUIStore.getState().openFormSheet(entry.formId, entry.context);
+      forms.open(entry.formId, entry.context);
       return;
     }
     router.push(entry.screen as Href);

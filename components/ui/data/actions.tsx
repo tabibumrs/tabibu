@@ -103,6 +103,10 @@ export function fitPrimaryActions<T>(
   data: T,
 ): FitActionsResult<T> {
   const visible = actions.filter((a) => !a.hidden);
+  // A lone action renders as its icon (see DataActions) — one icon slot.
+  if (visible.length === 1) {
+    return { fitted: visible, overflow: [], usedWidth: ELLIPSIS_WIDTH };
+  }
   const primary = visible
     .filter((a) => a.primary)
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
@@ -149,7 +153,8 @@ export interface DataActionsProps<T> {
  * Row/card-level actions: `primary` actions greedy-fit into inline text
  * links by `order`; whatever doesn't fit, plus every non-primary action,
  * collapses into a trailing ellipsis. Below `md`, everything collapses
- * regardless of fit. Not reusing screen-actions-row.tsx's private
+ * regardless of fit. A lone action is never a text link or a one-item
+ * menu — it renders as its own icon (a pencil for Edit), at every width. Not reusing screen-actions-row.tsx's private
  * IconSlot/EllipsisButton — components/ui/ must not depend on
  * components/screens/.
  */
@@ -166,9 +171,36 @@ export function DataActions<T>({
     default: useThemeColor("foreground"),
     destructive: useThemeColor("destructive"),
   };
+  const primaryColor = useThemeColor("primary");
   const visible = actions.filter((a) => !a.hidden);
 
   if (visible.length === 0) return null;
+
+  if (visible.length === 1) {
+    const a = visible[0];
+    const variant = resolveVariant(a, data);
+    return (
+      <View className={className}>
+        <HapticPressable
+          onPress={a.disabled ? undefined : () => a.onPress(data)}
+          disabled={a.disabled}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={resolveLabel(a, data)}
+          className={cn(
+            "h-9 w-9 items-center justify-center rounded-full active:opacity-60",
+            a.disabled && "opacity-50",
+          )}
+        >
+          <IconSymbol
+            name={resolveIcon(a, data) as any}
+            size={18}
+            color={variant === "destructive" ? variantColor.destructive : primaryColor}
+          />
+        </HapticPressable>
+      </View>
+    );
+  }
 
   if (!md) {
     return (

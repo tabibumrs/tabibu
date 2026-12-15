@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
+import { nav } from "@/lib/navigation";
 import { ScreenLayoutFlashList } from "@/components/screens/screen-layout-tabs";
 import {
   ScreenLayout,
@@ -18,8 +19,9 @@ import { PersonDetailContent } from "@/components/persons/person-detail-content"
 import { usePersonsStore, EMPTY_PERSONS } from "@/store/persons-store";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useTheme } from "@/hooks/use-theme";
-import { coreParamsKey } from "@/lib/api/utils";
+import { coreParamsKey, paramsKey } from "@/lib/api/utils";
 import { listName } from "@/lib/format";
+import { formatLabel } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import type { Person } from "@/types/persons";
 import type { ListOptions } from "@/types/api";
@@ -61,7 +63,7 @@ export default function PersonsScreen() {
   return (
     <PersonsListScreen
       onSelect={(id) =>
-        router.push({ pathname: "/persons/[id]", params: { id } })
+        nav.person(id)
       }
     />
   );
@@ -115,6 +117,7 @@ interface PersonRowView {
   id: string;
   avatar: { given?: string; family?: string; photoUrl?: string };
   name: string;
+  subtitle: string;
 }
 
 function toPersonRowView(person: Person): PersonRowView {
@@ -126,14 +129,22 @@ function toPersonRowView(person: Person): PersonRowView {
       photoUrl: person.photo_url,
     },
     name: listName(person.given_name, person.family_name),
+    subtitle: [
+      person.sex ? formatLabel(person.sex) : null,
+      person.primary_phone,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   };
 }
 
-// Avatar + name only, like native iOS Contacts — every other field hidden.
+// Avatar, name and a muted sex · phone line — iOS Contacts plus just
+// enough to tell two people with the same name apart.
 const personRowConfig: DataRowConfig<PersonRowView> = {
   id: { hidden: true },
   avatar: { avatar: true },
   name: { pinned: true, bold: true },
+  subtitle: { pinned: true },
 };
 
 interface PersonsProps {
@@ -150,6 +161,10 @@ function Persons({ onListOptions, onSelect, selectedId }: PersonsProps) {
     () => tabFilterValues ?? {},
     [tabFilterValues],
   );
+  // Content, not identity: re-seeding the same filters (a tab switch
+  // re-applying its preset) yields a new object with identical values,
+  // which must not refetch and tear the list down to skeletons again.
+  const filtersKey = paramsKey(appliedFilters);
 
   const fetchPersons = usePersonsStore((s) => s.fetchPersons);
   const listKey = coreParamsKey(appliedFilters);
@@ -172,9 +187,9 @@ function Persons({ onListOptions, onSelect, selectedId }: PersonsProps) {
   }
 
   useEffect(() => {
-    queueMicrotask(load);
+    queueMicrotask(() => load(1, PER_PAGE, !entry));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedFilters]);
+  }, [filtersKey]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -213,7 +228,7 @@ function Persons({ onListOptions, onSelect, selectedId }: PersonsProps) {
             variant="sm"
             avatarVariant="people"
             onPress={() => onSelect(item.id)}
-            className={cn(selectedId === item.id && "bg-primary")}
+            className={cn(selectedId === item.id && "bg-primary/15")}
           />
         ) : (
           <DataSkeletonRow avatar fields={0} />

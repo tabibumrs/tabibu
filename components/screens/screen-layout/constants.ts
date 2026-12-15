@@ -14,13 +14,32 @@ export const ACTION_GAP = 2;
 // itself (taller than ACTION_BTN_SIZE so icons have breathing room inside it).
 export const PILL_HEIGHT = 44;
 
-// Summary-card grid sizing, shared by the plain (screen-layout.tsx) and
-// tabbed (screen-layout-tabs/) header variants' cardsAreaHeight calc.
-// CARD_H derivation: padding(28) + header(24) + 2×gap(6) + value(28) +
-// footer(16) = 124 (see summary-card.tsx's own layout for the breakdown).
-export const CARD_H = 124;
+// Summary-card grid sizing, read through useSummaryCardsLayout
+// (summary-cards-layout.ts) by every header variant and the grid itself.
+// CARD_H derivation: padding(2×16) + icon row(32) + gap(10) + value(36) +
+// gap(10) + bottom row — badge / mini chart(28) = 148. SummaryCard renders
+// at exactly this height, so the expanded header always fits it.
+export const CARD_H = 148;
 export const CARD_GAP = 12;
 export const CARDS_PADDING = 16;
+// Collapsed summary cards: each shrinks into a pill (icon + figure) in one
+// horizontally scrollable row pinned under the title bar. PILL_ROW_H is the
+// height that row keeps reserved in the collapsed header; CARD_RADIUS fits
+// both shapes (a full pill at PILL_HEIGHT, near the old 24pt card corners),
+// so the glass behind a card never animates its radius.
+export const PILL_ROW_H = 52;
+// How far the collapsed pill row tucks up into the title bar: the row's
+// controls are PILL_HEIGHT tall and centred in TOP_BAR_H, so its bottom
+// strip is empty once the title has shrunk — the pills start just under
+// the buttons instead of under the whole bar.
+export const PILL_ROW_TUCK = (TOP_BAR_H - PILL_HEIGHT) / 2.5;
+export const PILL_GAP = 8;
+export const PILL_PAD_X = 6;
+export const CARD_RADIUS = 22;
+// How far the icon chip and the big figure scale down into the pill — the
+// same uniform shrink the mobile title does (MOBILE_MIN_SCALE).
+export const PILL_ICON_SCALE = 0.875;
+export const PILL_VALUE_SCALE = 0.55;
 
 // Extra breathing room the header adds above the top bar's own content
 // (below the safe-area inset) when computing expandedHeight/collapsedHeight.

@@ -1,30 +1,31 @@
-import { ScreenLayout } from "@/components/screens/screen-layout";
-import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { EmptyState } from "@/components/ui/empty-state";
+import { useMemo } from "react";
+import { OrdersWorklist } from "@/components/orders/orders-worklist";
+import { useWorklistCounts, worklistCards } from "@/components/orders/worklist-cards";
+import { useReferenceStore } from "@/store/reference-store";
 
-const CONFIG: ScreenLayoutConfig = {
-  module: "laboratory",
-  title: "Laboratory",
-  subtitle: "Test worklist",
-};
-
-/** Placeholder — this screen previously read from the mock orders-store
- * (retired now that orders has a real backend, see store/orders-store.ts).
- * Wiring this to real data (fetching this department's lab orders
- * independently via `listOrders({department_id, ...})`) is future,
- * secondary work, not this phase — same "coming soon" treatment
- * app/(tabs)/inventory/index.tsx already uses. */
+/**
+ * Laboratory — the lab's worklist: orders routed to the laboratory
+ * department(s), by status. Start a test, complete it, cancel it; a row
+ * opens the order. Shares OrdersWorklist with Orders and Pharmacy.
+ */
 export default function LaboratoryScreen() {
+  const departments = useReferenceStore((s) => s.departments);
+  const lab = departments.find(
+    (d) => !d.retired && (/lab/i.test(d.name) || /lab/i.test(d.department_group)),
+  );
+  const base = useMemo(() => (lab ? { department_id: String(lab.id) } : undefined), [lab]);
+  useWorklistCounts(base);
+  const cards = useMemo(() => worklistCards(base), [base]);
   return (
-    <ScreenLayout config={CONFIG}>
-      <EmptyState variant="card" size="sm" className="mt-2">
-        <EmptyState.Header>
-          <EmptyState.Title>Laboratory worklist</EmptyState.Title>
-          <EmptyState.Description>
-            Lab orders for this department will appear here.
-          </EmptyState.Description>
-        </EmptyState.Header>
-      </EmptyState>
-    </ScreenLayout>
+    <OrdersWorklist
+      key={lab?.id ?? "none"}
+      module="laboratory"
+      title="Laboratory"
+      subtitle={lab ? `${lab.name} worklist` : "Test worklist"}
+      basePreset={base}
+      summaryCards={cards}
+      emptyTitle="No lab orders"
+      emptyDescription="Tests ordered for this department will appear here."
+    />
   );
 }

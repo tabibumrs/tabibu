@@ -4,7 +4,11 @@
     "slug": "Tabibu",
     "version": "1.0.0",
     "orientation": "default",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "icon": "./assets/images/icon.png",
     "scheme": "tabibu",
     "userInterfaceStyle": "automatic",
@@ -52,7 +56,8 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "react-native-compressor"
     ],
     "experiments": {
       "typedRoutes": true,

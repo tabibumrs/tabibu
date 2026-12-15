@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  StyleSheet,
   View,
   type ViewProps,
   type StyleProp,
@@ -117,17 +118,30 @@ const AvatarSurface = forwardRef<
     const gradientColors = useAvatarGradientColors();
 
     if (glass) {
+      // The material is a layer *behind* the face, not its container: Text
+      // hosted inside the native GlassView gets its glyphs clipped on iOS
+      // (the initials showed only their bottom half), while a sibling
+      // drawn over the glass renders normally.
       return (
-        <Glass
-          interactive
-          radius={pixelSize / 2}
-          fallbackClassName="bg-card border border-border"
-          className={cn(rootClassName, "bg-transparent border-0")}
+        <View
+          className={cn(rootClassName, "overflow-visible bg-transparent border-0")}
           style={style}
           {...viewProps}
         >
-          {face}
-        </Glass>
+          <Glass
+            interactive
+            radius={pixelSize / 2}
+            fallbackClassName="bg-card border border-border"
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            className="items-center justify-center"
+          >
+            {face}
+          </View>
+        </View>
       );
     }
     if (showGradient) {
@@ -191,9 +205,15 @@ const AvatarRoot = forwardRef<View, AvatarProps>(
     const showGradient = variant === "people" && !showImage;
     const { style: imagePropsStyle, ...restImageProps } = imageProps ?? {};
 
+    // lineHeight travels with fontSize: the size slot's own `text-*` class
+    // also sets a (small) line height, and a 48pt glyph in a 20pt line box
+    // gets its top cut off — visibly so inside Glass on iOS.
     const fallbackStyle =
       typeof size === "number"
-        ? { fontSize: Math.round(size * 0.4) }
+        ? {
+            fontSize: Math.round(size * 0.4),
+            lineHeight: Math.round(size * 0.4 * 1.2),
+          }
         : undefined;
 
     const face = showImage ? (

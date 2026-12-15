@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   View,
   StyleSheet,
@@ -10,6 +10,9 @@ import Animated, {
   Extrapolation,
   interpolate,
   useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
   type SharedValue,
   type AnimatedStyle,
 } from "react-native-reanimated";
@@ -17,6 +20,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import {
   partialRange,
+  PILL_ROW_H,
+  PILL_ROW_TUCK,
   TOP_BAR_H,
   ACTION_BTN_SIZE,
   ROW_GAP,
@@ -35,6 +40,7 @@ import {
   ScreenSearchTakeoverWide,
 } from "./screen-search-takeover";
 import { ScreenSummaryCards } from "./screen-summary-cards";
+import { ScreenNativeChrome, useNativeChrome } from "./native-chrome";
 import { useScreenLayout } from "./screen-layout-context";
 import { toFilterQueryParams } from "@/lib/forms";
 import type {
@@ -44,6 +50,7 @@ import type {
 } from "@/types/screen-layout";
 import { Glass } from "@/components/ui/glass";
 import { MorphingContainer } from "@/components/ui/morphing-container";
+import { duration, easing } from "@/components/ui/animate";
 
 export interface ScreenHeaderRowTabsSlot {
   tabs: ScreenTabConfig[];
@@ -155,6 +162,7 @@ export function ScreenHeaderRow({
     ...(searchAction ? [searchAction] : []),
     ...(config.actions ?? []),
   ];
+  const native = useNativeChrome(config);
 
   // Fades out well before the row finishes collapsing, so headerExtra/
   // summaryCards are invisible before they'd scroll under the now-pinned row.
@@ -174,17 +182,48 @@ export function ScreenHeaderRow({
       Extrapolation.CLAMP,
     ),
   }));
+  // The cards don't fade: they shrink into the pill row, which stays —
+  // so the area closes down to that row rather than to nothing.
+  const cardsCollapsedHeight = ctx.summaryCards.shown.length > 0 ? PILL_ROW_H : 0;
   const cardsCollapsibleStyle = useAnimatedStyle(() => ({
     height: animateHeight
-      ? interpolate(collapse.value, collapseRange, [cardsAreaHeight, 0])
+      ? interpolate(
+          collapse.value,
+          collapseRange,
+          [cardsAreaHeight, cardsCollapsedHeight],
+          Extrapolation.CLAMP,
+        )
       : undefined,
-    opacity: interpolate(
-      collapse.value,
-      fadeRange,
-      [1, 0],
-      Extrapolation.CLAMP,
-    ),
+    // Tuck the pill row up into the title bar's empty bottom strip (the
+    // collapsed header is that much shorter — useSummaryCardsLayout). The
+    // tabs header slides as a block, so there the pills place themselves
+    // (summary-card.tsx) and the area stays put.
+    transform: [
+      {
+        translateY:
+          animateHeight && cardsCollapsedHeight > 0
+            ? -PILL_ROW_TUCK *
+              interpolate(collapse.value, collapseRange, [0, 1], Extrapolation.CLAMP)
+            : 0,
+      },
+    ],
   }));
+  // The card area's own height, eased toward the shown cards' height so a
+  // tab with cards and one without (or a different row count) don't snap.
+  const reducedMotion = useReducedMotion();
+  const cardsArea = useSharedValue(cardsAreaHeight);
+  useEffect(() => {
+    cardsArea.value = reducedMotion
+      ? cardsAreaHeight
+      : withTiming(cardsAreaHeight, {
+          duration: duration.slow,
+          easing: easing.easeInOut,
+        });
+  }, [cardsAreaHeight, reducedMotion, cardsArea]);
+  const cardsAreaStyle = useAnimatedStyle(() => ({
+    height: cardsArea.value,
+  }));
+
   const rowCompensateStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: compensateRowTranslateY ? -collapse.value : 0 }],
   }));
@@ -217,6 +256,9 @@ export function ScreenHeaderRow({
     }
     onSearchChange?.(searchDraft);
   }
+
+  const accessory = config.headerAccessory ?? null;
+  const summaryCards = ctx.summaryCards;
 
   const backButton = config.showBack ? (
     <BackButtonPill backLabel={config.backLabel} />
@@ -282,6 +324,13 @@ export function ScreenHeaderRow({
     <Animated.View
       style={[styles.container, { paddingTop: insets.top }, style]}
     >
+      {native ? (
+        <ScreenNativeChrome
+          config={config}
+          actions={actions}
+          activeTab={ctx.activeTab}
+        />
+      ) : null}
       <Animated.View
         style={[
           styles.row,
@@ -294,7 +343,10 @@ export function ScreenHeaderRow({
           setRowWidth((prev) => (prev === w ? prev : w));
         }}
       >
-        {md ? (
+        {/* iOS 26+ pilot: the native bar draws the title, back and
+            actions (ScreenNativeChrome); the row keeps its height so the
+            hero below sits exactly where it always does. */}
+        {native ? null : md ? (
           <>
             <View
               style={[styles.rowChild]}
@@ -335,7 +387,7 @@ export function ScreenHeaderRow({
             </View>
 
             <View
-              style={{ flexShrink: 0 }}
+              style={styles.trailing}
               onLayout={(e: LayoutChangeEvent) => {
                 const w = Math.floor(e.nativeEvent.layout.width);
                 setActionsWidth((prev) => (prev === w ? prev : w));
@@ -355,6 +407,7 @@ export function ScreenHeaderRow({
                 maxVisible={config.maxVisibleActions}
                 activeTab={ctx.activeTab}
               />
+              {accessory}
             </View>
           </>
         ) : (
@@ -391,7 +444,7 @@ export function ScreenHeaderRow({
                 </View>
 
                 <View
-                  style={{ flexShrink: 0 }}
+                  style={styles.trailing}
                   onLayout={(e: LayoutChangeEvent) => {
                     const w = Math.floor(e.nativeEvent.layout.width);
                     setActionsWidth((prev) => (prev === w ? prev : w));
@@ -411,6 +464,7 @@ export function ScreenHeaderRow({
                     maxVisible={config.maxVisibleActions}
                     activeTab={ctx.activeTab}
                   />
+                  {accessory}
                 </View>
 
                 {/* Centered on the row's full width, ignoring siblings —
@@ -452,11 +506,26 @@ export function ScreenHeaderRow({
         </Animated.View>
       ) : null}
 
-      {(config.summaryCards?.length ?? 0) > 0 ? (
+      {config.summaryCards ? (
         <Animated.View style={[styles.collapsible, cardsCollapsibleStyle]}>
-          <View style={styles.cardsContainer}>
-            <ScreenSummaryCards cards={config.summaryCards!} />
-          </View>
+          {/* Eases open/closed as the active tab gains or loses cards (or
+              changes row count), instead of snapping — the cards themselves
+              fade in after it opens and out before it closes. */}
+          <Animated.View style={[styles.collapsible, cardsAreaStyle]}>
+            {summaryCards.shown.length > 0 ? (
+              <ScreenSummaryCards
+                cards={summaryCards.shown}
+                progress={summaryCards.progress}
+                collapse={collapse}
+                collapseRange={collapseRange}
+                compensate={compensateRowTranslateY}
+                // Tabs don't collapse headerExtra's height (see
+                // animateHeight), so the pill row pins above it too.
+                extraHeight={animateHeight ? 0 : headerExtraHeight}
+                height={cardsAreaHeight}
+              />
+            ) : null}
+          </Animated.View>
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -493,6 +562,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
+  trailing: {
+    flexShrink: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   collapsible: { overflow: "hidden" },
-  cardsContainer: { paddingVertical: 8 },
 });

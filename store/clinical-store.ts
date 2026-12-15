@@ -22,6 +22,9 @@ import type {
   CreatePatientConditionRequest,
   UpdatePatientConditionRequest,
   PatientConditionEntry,
+  ClinicalDocumentEntry,
+  CreateClinicalDocumentRequest,
+  UpdateClinicalDocumentRequest,
 } from "@/types/clinical";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -41,6 +44,12 @@ function errorMessage(err: unknown): string {
 }
 
 interface ClinicalState {
+  fetchDocuments: (patientId: string, params?: QueryParams) => Promise<Result<ListResponse<ClinicalDocumentEntry>>>;
+  getDocument: (id: number) => Promise<Result<ClinicalDocumentEntry>>;
+  createDocument: (patientId: string, body: CreateClinicalDocumentRequest) => Promise<Result<ClinicalDocumentEntry>>;
+  updateDocument: (id: number, body: UpdateClinicalDocumentRequest) => Promise<Result<ClinicalDocumentEntry>>;
+  voidDocument: (id: number) => Promise<Result<void>>;
+
   /** Last-fetched GET /vitals page — always patient-scoped in practice (see
    * `fetchVitals`'s own doc comment), so unlike `patients-store.ts`'s
    * `patients` this is simply overwritten by every call, not merged. */
@@ -132,6 +141,43 @@ export const useClinicalStore = create<ClinicalState>((set) => ({
 
   allergies: [],
   allergiesOptions: null,
+
+  fetchDocuments: async (patientId, params) => {
+    try {
+      return { ok: true, data: await clinicalApi.listDocuments(getClient(), patientId, params) };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+  getDocument: async (id) => {
+    try {
+      return { ok: true, data: await clinicalApi.getDocument(getClient(), id) };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+  createDocument: async (patientId, body) => {
+    try {
+      return { ok: true, data: await clinicalApi.createDocument(getClient(), patientId, body) };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+  updateDocument: async (id, body) => {
+    try {
+      return { ok: true, data: await clinicalApi.updateDocument(getClient(), id, body) };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+  voidDocument: async (id) => {
+    try {
+      await clinicalApi.voidDocument(getClient(), id);
+      return { ok: true, data: undefined };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
 
   fetchAllergies: async (patientId, params) => {
     try {

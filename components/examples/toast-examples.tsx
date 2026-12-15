@@ -7,7 +7,7 @@ import type { ActionButtonItem } from "@/components/ui/action-button";
 
 /**
  * Reference/demo triggers for every toast variant and option — a lasting
- * home for this rather than one-off throwaway code, per design.md §9
+ * home for this rather than one-off throwaway code, per docs/design.md
  * ("check components/ui/ ... before creating from scratch": this is the
  * place a future reader checks what the toast API can do). Consumed by
  * `components/patients/workspace/patient-workspace.tsx`, which wires

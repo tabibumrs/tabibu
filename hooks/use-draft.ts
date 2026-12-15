@@ -17,7 +17,7 @@ interface UseDraftOptions<T> {
    * is "screen". */
   screen: string;
   /** The form id + context needed to resume a "sheet"-presentation draft via
-   * openFormSheet directly (a sheet form never has a route to push to). */
+   * forms.open() (a sheet form never has a route to push to). */
   formId: string;
   context: FormContext;
   presentation?: "screen" | "sheet";

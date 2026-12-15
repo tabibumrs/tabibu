@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { nav } from "@/lib/navigation";
+import { paramsKey } from "@/lib/api/utils";
 import { router } from "expo-router";
 import {
   ScreenLayoutTabs,
@@ -235,6 +237,10 @@ function Visits({
     () => ({ ...presetParams, ...tabFilterValues }),
     [presetParams, tabFilterValues],
   );
+  // Content, not identity: re-seeding the same filters (a tab switch
+  // re-applying its preset) yields a new object with identical values,
+  // which must not refetch and tear the list down to skeletons again.
+  const filtersKey = paramsKey(appliedFilters);
   const fetchVisits = useVisitsStore((s) => s.fetchVisits);
   const updateVisit = useVisitsStore((s) => s.updateVisit);
   const visitTypes = useReferenceStore((s) => s.visitTypes);
@@ -289,7 +295,7 @@ function Visits({
     // setLoading inside this effect, same reasoning as patients/index.tsx.
     queueMicrotask(load);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchVisits, appliedFilters, onListOptions]);
+  }, [fetchVisits, filtersKey, onListOptions]);
 
   function handleRefresh(): Promise<void> {
     setRefreshing(true);
@@ -371,10 +377,7 @@ function Visits({
             data={toVisitRowView(item, visitTypes, departments, patients)}
             config={visitRowConfig}
             onPress={() =>
-              router.push({
-                pathname: "/patients/[id]",
-                params: { id: item.patient_id },
-              })
+              nav.patient(item.patient_id)
             }
             actions={Actions}
           />

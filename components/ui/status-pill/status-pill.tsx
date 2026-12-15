@@ -3,7 +3,7 @@ import { View, Text } from "react-native";
 import { cn } from "@/lib/utils";
 
 /**
- * One pill for every clinical status in the app (design.md §2 & §6).
+ * One pill for every clinical status in the app (docs/design.md, Colour).
  *
  * Feed it a raw enum value from the schema (triage_priority, order_status,
  * payment_status, obs_interpretation, encounter/visit status, …) and it renders
@@ -53,6 +53,9 @@ const STATUS_TONE: Record<string, StatusTone> = {
   new: "neutral",
   incomplete: "danger",
   draft: "neutral",
+  // appointment_status_enum
+  scheduled: "info",
+  rescheduled: "warning",
   // extension status_enum
   running: "success",
   stopped: "neutral",

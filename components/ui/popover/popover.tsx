@@ -68,6 +68,7 @@ import { useBackHandler } from "@/hooks/use-back-handler";
 import { NativeHost, getSwiftUI } from "@/lib/native";
 import { useSheetBackground } from "@/components/ui/bottom-sheet/use-sheet-background";
 import { InsideBottomSheetProvider } from "@/components/ui/bottom-sheet/bottom-sheet-context";
+import { useLazySheet } from "@/components/ui/bottom-sheet/use-lazy-sheet";
 import { Text, type TextProps, textChildren } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 
@@ -847,25 +848,10 @@ function PopoverBottomSheet({
   dismissible: boolean;
   children: ReactNode;
 }) {
-  const sheetRef = useRef<TrueSheet>(null);
   const { onDetentChange: handleDetentChange, ...background } =
     useSheetBackground();
-  const presentedRef = useRef(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    if (open) setMounted(true);
-  }, [open]);
-
-  useEffect(() => {
-    if (!mounted) return;
-    if (open) {
-      sheetRef.current?.present();
-      presentedRef.current = true;
-    } else if (presentedRef.current) {
-      sheetRef.current?.dismiss();
-    }
-  }, [mounted, open]);
+  const handleClosed = useCallback(() => onOpenChange(false), [onOpenChange]);
+  const { sheetRef, mounted, onDidDismiss } = useLazySheet(open, handleClosed);
 
   if (!mounted) return null;
 
@@ -878,7 +864,7 @@ function PopoverBottomSheet({
       scrollable
       detached
       {...background}
-      onDidDismiss={() => onOpenChange(false)}
+      onDidDismiss={onDidDismiss}
       onDetentChange={handleDetentChange}
     >
       <InsideBottomSheetProvider value={true}>

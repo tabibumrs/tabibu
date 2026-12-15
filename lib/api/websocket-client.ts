@@ -12,11 +12,15 @@ export interface RealtimeClientOptions {
    * Builds the connection URL (including auth token). Called fresh on every
    * connect/reconnect attempt — never snapshot the result, since the active
    * token/profile can change between attempts (same "read live" rule as
-   * getAuthToken, design.md §7).
+   * getAuthToken, docs/architecture.md, Auth).
    */
   buildUrl: () => string;
-  /** Called with each parsed JSON message received from the server. */
+  /** Called with each parsed JSON message received from the server — or,
+   * with `raw`, the frame's text unparsed. */
   onMessage: (data: unknown) => void;
+  /** Pass frames through as plain strings instead of JSON-parsing them —
+   * for endpoints that stream raw text (the admin logs socket). */
+  raw?: boolean;
   /** Called whenever the connection status changes. */
   onStatusChange?: (status: ConnectionStatus) => void;
   /** Base backoff delay in ms before the first reconnect attempt. Default 1000. */
@@ -77,6 +81,14 @@ export class RealtimeClient {
     this.open();
   }
 
+  /** Sends a text frame if the socket is open; returns whether it was sent.
+   * Nothing is queued — a frame sent while disconnected is dropped. */
+  send(data: string): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(data);
+    return true;
+  }
+
   getStatus(): ConnectionStatus {
     return this.status;
   }
@@ -92,6 +104,10 @@ export class RealtimeClient {
     };
 
     ws.onmessage = (event) => {
+      if (this.opts.raw) {
+        this.opts.onMessage(String(event.data));
+        return;
+      }
       try {
         this.opts.onMessage(JSON.parse(event.data));
       } catch {

@@ -1,66 +1,59 @@
-import { forwardRef, useImperativeHandle, useRef } from "react";
-import { ScrollView, View, Text } from "react-native";
+import { View, Text } from "react-native";
 import { useSessionStore } from "@/store/session-store";
 import type { Profile } from "@/types/admin";
 import { Avatar } from "@/components/ui/avatar";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
-import {
-  BottomSheet,
-  type BottomSheetMethods,
-} from "@/components/ui/bottom-sheet";
 import { Alert } from "@/components/ui/alert";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useThemeColor } from "@/hooks/use-theme-color";
 
-export interface ProfilePickerMethods {
-  present: () => void;
-  dismiss: () => void;
-}
-
 interface ProfilePickerProps {
-  /**
-   * "login": self-presents in its own BottomSheet via the forwarded ref.
-   * "settings": renders the list inline (a fixed tab section, not a sheet).
-   */
-  context?: "login" | "settings";
+  /** "Add another profile" — the global profile sheet moves on to its
+   * server step. */
   onAdd: () => void;
-  /** Web always, native only if a token was cleared — route to credentials, pre-filled. */
+  /** The chosen profile has no stored token (web always, native if one was
+   * cleared) — the caller takes the user to sign in, pre-filled. */
   onNeedsReauth: (profile: Profile) => void;
+  /** A profile was switched to successfully. */
+  onSwitched?: () => void;
 }
 
 /**
- * Owns its own BottomSheet in "login" context — never nest a second
- * BottomSheet around it. Remove confirmation is a plain Alert, independent
- * of this component's sheet state.
+ * The saved-profiles list — one row per installation + account, tap to
+ * switch, trash to remove, then "Add another profile". Renders only the
+ * list; it lives inside the global profile sheet (components/auth/
+ * profile-sheet.tsx), which owns presentation. Remove confirmation is a
+ * plain Alert, independent of that sheet.
+ *
+ * The active profile is marked (and not re-selectable) only while signed
+ * in — on the login screen every saved profile is a valid choice.
  */
-export const ProfilePicker = forwardRef<
-  ProfilePickerMethods,
-  ProfilePickerProps
->(function ProfilePicker({ context = "login", onAdd, onNeedsReauth }, ref) {
+export function ProfilePicker({
+  onAdd,
+  onNeedsReauth,
+  onSwitched,
+}: ProfilePickerProps) {
   const profiles = useSessionStore((s) => s.profiles);
   const activeProfileId = useSessionStore((s) => s.activeProfileId);
+  const isAuthenticated = useSessionStore((s) => s.isAuthenticated);
   const switchProfile = useSessionStore((s) => s.switchProfile);
   const removeProfile = useSessionStore((s) => s.removeProfile);
-
-  const listSheetRef = useRef<BottomSheetMethods>(null);
   const iconPrimary = useThemeColor("primary");
 
-  useImperativeHandle(ref, () => ({
-    present: () => listSheetRef.current?.present(),
-    dismiss: () => listSheetRef.current?.dismiss(),
-  }));
+  const isActive = (profile: Profile) =>
+    isAuthenticated && profile.id === activeProfileId;
 
   async function handleSelect(profile: Profile) {
-    if (context === "settings" && profile.id === activeProfileId) return;
+    if (isActive(profile)) return;
     const result = await switchProfile(profile.id);
-    if (!result.ok) {
-      if (result.requiresReauth) {
-        onNeedsReauth(profile);
-      } else {
-        toast.error(result.error);
-      }
+    if (result.ok) {
+      onSwitched?.();
+    } else if (result.requiresReauth) {
+      onNeedsReauth(profile);
+    } else {
+      toast.error(result.error);
     }
   }
 
@@ -69,8 +62,6 @@ export const ProfilePicker = forwardRef<
     toast("Profile removed");
   }
 
-  // Alert, not a second BottomSheet — doesn't touch listSheetRef, so
-  // confirming/cancelling a remove never dismisses the profile list under it.
   function confirmRemove(profile: Profile) {
     Alert.alert(
       "Remove profile?",
@@ -86,28 +77,23 @@ export const ProfilePicker = forwardRef<
     );
   }
 
-  function handleAdd() {
-    if (context === "login") listSheetRef.current?.dismiss();
-    onAdd();
-  }
-
-  const list = (
-    <View className="flex-1 w-full mt-8 p-4">
+  return (
+    <View className="w-full gap-2">
       {profiles.map((profile) => (
         <ProfileRow
           key={profile.id}
           profile={profile}
-          active={context === "settings" && profile.id === activeProfileId}
+          active={isActive(profile)}
           onPress={() => handleSelect(profile)}
           onRemove={() => confirmRemove(profile)}
         />
       ))}
 
       <HapticPressable
-        onPress={handleAdd}
+        onPress={onAdd}
         accessibilityRole="button"
         accessibilityLabel="Add another profile"
-        className="flex-row items-center gap-3 rounded-xl border border-dashed border-border p-3.5 active:opacity-70"
+        className="flex-row items-center gap-3 rounded-2xl border border-dashed border-border p-3.5 active:opacity-70 border-continuous"
       >
         <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent">
           <IconSymbol name="person.badge.plus" size={18} color={iconPrimary} />
@@ -118,17 +104,7 @@ export const ProfilePicker = forwardRef<
       </HapticPressable>
     </View>
   );
-
-  if (context === "login") {
-    return (
-      <BottomSheet ref={listSheetRef} snapPoints={[0.6]}>
-        {list}
-      </BottomSheet>
-    );
-  }
-
-  return list;
-});
+}
 
 function ProfileRow({
   profile,
@@ -146,7 +122,7 @@ function ProfileRow({
   return (
     <View
       className={cn(
-        "flex-row items-center gap-3 rounded-xl border border-border bg-card p-3.5 border-continuous mb-2",
+        "flex-row items-center gap-3 rounded-2xl bg-background/40 p-3.5 border-continuous",
         active ? "opacity-60" : undefined,
       )}
     >
@@ -160,7 +136,7 @@ function ProfileRow({
         accessibilityLabel={`Sign in as ${profile.user.username} on ${profile.installLabel}`}
         className={cn(
           "flex-1 flex-row items-center gap-3",
-          active ? undefined : "active:opacity-80",
+          active && "active:opacity-80",
         )}
         hapticsDisabled={active}
       >

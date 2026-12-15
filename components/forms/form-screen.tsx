@@ -20,7 +20,7 @@ interface FormScreenProps<TDraft extends FormDraft> {
 /**
  * Routed modal styled to match register.tsx's card/max-w-4xl treatment.
  * Uses normal (non-modal) sidebar padding — unlike root-level modals
- * (add-profile, change-url), a modal nested inside (tabs) can't visually
+ * (e.g. new-form), a modal nested inside (tabs) can't visually
  * cover FloatingTabBar, so it should keep the sidebar visible instead.
  */
 export function FormScreen<TDraft extends FormDraft>({

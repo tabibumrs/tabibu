@@ -11,20 +11,25 @@ import type { BottomSheetMethods } from "@/components/ui/bottom-sheet/bottom-she
 /**
  * Step-orchestration machine (draft persistence, validate-save-advance,
  * back/dismiss, animation direction) shared by form-host.tsx and
- * global-form-sheet-host.tsx so both hosts behave identically.
+ * components/sheets/pages/form-page.tsx so both behave identically.
  */
 export function useFormRuntime<TDraft extends FormDraft>(
   definition: FormDefinition<TDraft>,
   context: FormContext,
   onDismiss: () => void,
   // false for the sheet host — usePreventRemove guards a route's removal,
-  // and GlobalFormSheetHost isn't a routed screen. Draft persistence is
+  // and a sheet page isn't a routed screen. Draft persistence is
   // unaffected either way; this only gates the confirm-before-dismiss prompt.
   guardUnsavedChanges = true,
   sheet = false,
   // Optional — only form-host.tsx's screen mode omits it, since
   // useUnsavedChangesGuard only reads sheetRef when `sheet` is true.
   sheetRef?: React.RefObject<BottomSheetMethods | null>,
+  // Sheet pages only (components/sheets/pages/form-page.tsx) — called with
+  // the step being moved to, after the draft is updated, so each step can
+  // be its own page on the sheet's stack (Next pushes, Back pops) while the
+  // draft stays the single source of where the form is.
+  navigateStep?: (next: number, current: number) => void,
 ) {
   const instanceId = buildInstanceId(definition.id, context);
   const initialDraft = definition.initialDraft(context);
@@ -97,6 +102,7 @@ export function useFormRuntime<TDraft extends FormDraft>(
   function handleBack() {
     if (draft.step > 0) {
       setDraft({ ...draft, step: draft.step - 1 });
+      navigateStep?.(draft.step - 1, draft.step);
     } else if (sheet) {
       // Screen mode's onDismiss (router.back()) is its own interception
       // point via usePreventRemove; sheet mode has no such automatic hook,
@@ -143,6 +149,7 @@ export function useFormRuntime<TDraft extends FormDraft>(
       savedStep: Math.max(result.draft.savedStep, draft.step),
       step: draft.step + 1,
     });
+    navigateStep?.(draft.step + 1, draft.step);
   }
 
   return {

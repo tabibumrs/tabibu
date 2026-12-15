@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ScopedTheme } from "uniwind";
 import { Linking, View } from "react-native";
-import { router } from "expo-router";
+import { nav } from "@/lib/navigation";
 import { ScreenLayout } from "@/components/screens/screen-layout";
 import type { ScreenLayoutConfig } from "@/components/screens/screen-layout";
-import { PersonGradientBackground } from "@/components/backgrounds";
+import {
+  PersonGradientBackground,
+  PersonPhotoBackground,
+} from "@/components/backgrounds";
 import { Avatar } from "@/components/ui/avatar";
+import { AvatarPicker } from "@/components/ui/files";
+import { usePrivilege } from "@/hooks/use-privilege";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Text } from "@/components/ui/text";
@@ -17,7 +23,7 @@ import { usePatientsStore } from "@/store/patients-store";
 import { useAdminStore } from "@/store/admin-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { forms } from "@/lib/forms/runtime";
-import { diff, enumOptions, stripBlank } from "@/lib/forms";
+import { diff, enumOptions, formatLabel, stripBlank } from "@/lib/forms";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { fullName } from "@/lib/format";
 import type {
@@ -108,6 +114,19 @@ export function PersonDetailContent({
     );
   }
 
+  // A stable component per photo — ScreenLayout renders `background` as a
+  // component, so a fresh inline one each render would remount the image.
+  const photoUrl = person?.photo_url;
+  const photoBackground = useMemo(
+    () =>
+      photoUrl
+        ? function PhotoBackground() {
+            return <PersonPhotoBackground uri={photoUrl} />;
+          }
+        : undefined,
+    [photoUrl],
+  );
+
   if (notFound) {
     return (
       <ScreenLayout config={{ ...NOT_FOUND_CONFIG, ignoreSidebarInset }}>
@@ -123,7 +142,7 @@ export function PersonDetailContent({
     title: person ? fullName(person.given_name, person.family_name) : "Person",
     showBack: true,
     ignoreSidebarInset,
-    background: PersonGradientBackground,
+    background: photoBackground ?? PersonGradientBackground,
     blurTintColor: "transparent",
     actions: [
       {
@@ -153,59 +172,65 @@ export function PersonDetailContent({
     // That component's native implementation renders `Tabs.ScrollView` and
     // requires a `ScreenLayoutTabs`/`Tabs.Container` ancestor, which a plain,
     // non-tabbed detail screen like this one never has.
-    <ScreenLayout config={config}>
-      <PersonHeader person={person} />
-      <View className="gap-4 px-4 pb-8">
-        {person ? (
-          <DetailsCard person={person} onSave={updatePerson} enums={enums} />
-        ) : null}
-
-        {linkedPatientId || hasUserAccount ? (
-          <View className="gap-2 rounded-2xl bg-card p-5">
-            <Text weight="semibold">Linked records</Text>
-            {linkedPatientId ? (
-              <HapticPressable
-                onPress={() =>
-                  router.push({
-                    pathname: "/patients/[id]",
-                    params: { id: linkedPatientId },
-                  })
-                }
-                className="flex-row items-center justify-between py-1"
-              >
-                <Text>Patient record</Text>
-                <IconSymbol name="chevron.right" size={16} color="#8E8E93" />
-              </HapticPressable>
-            ) : null}
-            {hasUserAccount ? (
-              <View className="flex-row items-center justify-between py-1">
-                <Text>User account</Text>
-                <Text muted size="sm">
-                  Linked
-                </Text>
-              </View>
-            ) : null}
+    // The backdrop is dark in both app themes, so everything on it — the
+    // header chrome included — renders with the dark theme's tokens.
+    <ScopedTheme theme="dark">
+      <ScreenLayout config={config}>
+        <PersonHeader
+          person={person}
+          onPhotoChange={(url) =>
+            setPerson((p) => (p ? { ...p, photo_url: url || undefined } : p))
+          }
+        />
+        <View className="gap-3 px-4 pb-8">
+          {person ? (
+            <DetailsCard person={person} onSave={updatePerson} enums={enums} />
+          ) : null}
+  
+          {linkedPatientId || hasUserAccount ? (
+            <View className="gap-2 rounded-3xl bg-white/10 p-5 border-continuous">
+              <Text weight="semibold">Linked records</Text>
+              {linkedPatientId ? (
+                <HapticPressable
+                  onPress={() =>
+                    nav.patient(linkedPatientId)
+                  }
+                  className="flex-row items-center justify-between py-1"
+                >
+                  <Text>Patient record</Text>
+                  <IconSymbol name="chevron.right" size={16} color="#8E8E93" />
+                </HapticPressable>
+              ) : null}
+              {hasUserAccount ? (
+                <View className="flex-row items-center justify-between py-1">
+                  <Text>User account</Text>
+                  <Text muted size="sm">
+                    Linked
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+  
+          <View className="gap-3 rounded-3xl bg-white/10 p-5 border-continuous">
+            <Text weight="semibold">Next of kin</Text>
+            <RelationshipChipRow
+              relationships={nextOfKin}
+              onAdd={() => {
+                forms.open("persons.create-next-of-kin", { personId: id });
+              }}
+            />
           </View>
-        ) : null}
-
-        <View className="gap-3 rounded-2xl bg-card p-5">
-          <Text weight="semibold">Next of kin</Text>
-          <RelationshipChipRow
-            relationships={nextOfKin}
-            onAdd={() => {
-              forms.open("persons.create-next-of-kin", { personId: id });
-            }}
-          />
+  
+          {kinOf.length > 0 ? (
+            <View className="gap-3 rounded-3xl bg-white/10 p-5 border-continuous">
+              <Text weight="semibold">Next of kin to</Text>
+              <RelationshipChipRow relationships={kinOf} />
+            </View>
+          ) : null}
         </View>
-
-        {kinOf.length > 0 ? (
-          <View className="gap-3 rounded-2xl bg-card p-5">
-            <Text weight="semibold">Next of kin to</Text>
-            <RelationshipChipRow relationships={kinOf} />
-          </View>
-        ) : null}
-      </View>
-    </ScreenLayout>
+      </ScreenLayout>
+    </ScopedTheme>
   );
 }
 
@@ -213,22 +238,56 @@ export function PersonDetailContent({
  * (set as the whole screen's `ScreenLayoutConfig.background`, not just this
  * header strip; see this file's `config` above). The glass avatar lets that
  * backdrop show through it, per the iOS Contacts reference. */
-function PersonHeader({ person }: { person: Person | null }) {
+function PersonHeader({
+  person,
+  onPhotoChange,
+}: {
+  person: Person | null;
+  onPhotoChange?: (url: string) => void;
+}) {
+  const canEdit = usePrivilege("persons:write");
   const primaryPhone = person?.primary_phone;
   const email = person?.email;
+  const subtitle = [person?.sex ? formatLabel(person.sex) : null, primaryPhone]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <View className="items-center gap-3 px-4 pb-8 pt-6">
-      <Avatar
-        glass
-        given={person?.given_name}
-        family={person?.family_name}
-        photoUrl={person?.photo_url}
-        size={180}
-        variant="people"
-      />
+    <View className="items-center gap-3 px-4 pb-8 pt-4">
+      {person && canEdit ? (
+        <AvatarPicker
+          table="persons"
+          id={person.id}
+          kind="avatar"
+          given={person.given_name}
+          family={person.family_name}
+          photoUrl={person.photo_url}
+          size={120}
+          onChange={onPhotoChange}
+        />
+      ) : (
+        <Avatar
+          glass
+          given={person?.given_name}
+          family={person?.family_name}
+          photoUrl={person?.photo_url}
+          size={120}
+          variant="people"
+        />
+      )}
 
-      <View className="mt-2 flex-row gap-4">
+      <View className="items-center gap-1">
+        <Text className="text-center text-3xl font-bold text-foreground">
+          {person ? fullName(person.given_name, person.family_name) : " "}
+        </Text>
+        {subtitle ? (
+          <Text muted className="text-center">
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+
+      <View className="mt-3 flex-row gap-6">
         <QuickAction
           icon="message.fill"
           label="Chat"
@@ -288,9 +347,9 @@ function QuickAction({
           color={disabled ? mutedForeground : foreground}
         />
       </HapticPressable>
-      {/*<Text size="xs" muted>
+      <Text size="xs" muted>
         {label}
-      </Text>*/}
+      </Text>
     </View>
   );
 }
@@ -371,6 +430,7 @@ function DetailsCard({
       editConfig={editConfig}
       onSave={handleSave}
       saving={saving}
+      className="rounded-3xl bg-white/10"
     />
   );
 }

@@ -1,6 +1,4 @@
-import { useRef } from "react";
 import { View, Text } from "react-native";
-import { router } from "expo-router";
 import {
   SettingsScreen,
   SettingsSection,
@@ -10,14 +8,9 @@ import {
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
-import {
-  BottomSheet,
-  type BottomSheetMethods,
-} from "@/components/ui/bottom-sheet";
-import { ProfilePicker } from "@/components/auth/profile-picker";
+import { profileSheet } from "@/components/auth/profile-sheet";
 import { useSessionStore } from "@/store/session-store";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import type { Profile } from "@/types/admin";
 
 export default function SettingsScreenHome() {
   const mutedFgColor = useThemeColor("muted-foreground");
@@ -30,11 +23,11 @@ export default function SettingsScreenHome() {
   const fullName =
     [given, family].filter(Boolean).join(" ") || profile?.user.username || "—";
 
-  const pickerSheetRef = useRef<BottomSheetMethods>(null);
-
   const CONFIG: ScreenLayoutConfig = {
     module: "settings",
     title: "Settings",
+    // iOS 26+ pilot — pairs with Appearance so the push between them morphs.
+    nativeChrome: true,
     headerExtra: (
       <SettingsProfileHeader
         given={given}
@@ -45,21 +38,10 @@ export default function SettingsScreenHome() {
     headerExtraHeight: 110,
   };
 
-  function handleAdd() {
-    pickerSheetRef.current?.dismiss();
-    router.push("/add-profile");
-  }
-
-  function handleNeedsReauth(reauthProfile: Profile) {
-    pickerSheetRef.current?.dismiss();
-    useSessionStore.getState().prefillFromProfile(reauthProfile);
-    router.push("/auth/login" as any);
-  }
-
   return (
     <SettingsScreen config={CONFIG}>
       <HapticPressable
-        onPress={() => pickerSheetRef.current?.present()}
+        onPress={() => profileSheet.open()}
         className="mb-7 items-center gap-1 py-2 active:opacity-70"
       >
         <View className="flex-row items-center gap-1">
@@ -103,13 +85,6 @@ export default function SettingsScreenHome() {
         />
       </SettingsSection>
 
-      <BottomSheet ref={pickerSheetRef} snapPoints={[0.6]}>
-        <ProfilePicker
-          context="settings"
-          onAdd={handleAdd}
-          onNeedsReauth={handleNeedsReauth}
-        />
-      </BottomSheet>
     </SettingsScreen>
   );
 }

@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { SearchModal } from "@/components/search";
 import { DraftInboxPill } from "@/components/forms/draft-inbox";
 import { FloatingTabBar } from "@/components/ui/floating-tab-bar";
+import { SheetHost } from "@/components/sheets/sheet-host";
 import { useUIStore } from "@/store/ui-store";
 
 export default function TabLayout() {
@@ -16,6 +17,7 @@ export default function TabLayout() {
         {/* patients/_layout.tsx owns a nested Stack — [id] and register push onto it */}
         <Tabs.Screen name="patients" />
         <Tabs.Screen name="triage" />
+        <Tabs.Screen name="appointments" />
         <Tabs.Screen name="visits" />
         {/* persons/_layout.tsx owns a nested Stack — [id] pushes onto it on
             phones; a wide screen renders both via ScreenLayoutSplitView
@@ -46,6 +48,9 @@ export default function TabLayout() {
       <DraftInboxPill />
       <FloatingTabBar />
       <SearchModal open={searchOpen} onOpenChange={setSearchOpen} />
+      {/* The tabs' global sheet — bills, forms, profiles opened from any tab.
+          Root detail screens pushed over the tabs mount their own. */}
+      <SheetHost />
     </>
   );
 }

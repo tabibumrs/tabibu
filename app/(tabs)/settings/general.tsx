@@ -1,4 +1,7 @@
-import { Linking } from "react-native";
+import { Linking, Text, View } from "react-native";
+import { AvatarPicker } from "@/components/ui/files";
+import { usePrivilege } from "@/hooks/use-privilege";
+import { forms } from "@/lib/forms/runtime";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as MailComposer from "expo-mail-composer";
@@ -54,14 +57,14 @@ async function openSupportEmail() {
   }
 }
 
-/** Read-only — this install's facility identity (name, location, currency)
- * is set once by an administrator (today via `tabibu admin installation
- * update`; a future admin-module screen will replace that), never editable
- * from here. Renders nothing until reference-store's fetchAll() resolves,
- * and omits any field the admin hasn't set yet rather than showing a wall
- * of blank rows. */
+/** This install's facility identity (name, location, currency) and logo.
+ * Read-only unless the viewer holds admin:installation:manage — then the
+ * logo is a picker and "Edit facility details" opens admin.installation.
+ * Renders nothing until reference-store's fetchAll() resolves, and omits
+ * any field not set yet rather than showing a wall of blank rows. */
 function FacilitySection() {
   const installation = useReferenceStore((s) => s.installation);
+  const canManage = usePrivilege("admin:installation:manage");
   if (!installation) return null;
 
   const rows: { label: string; value: string }[] = [
@@ -73,13 +76,34 @@ function FacilitySection() {
     { label: "Currency", value: installation.currency_code },
   ].filter((r): r is { label: string; value: string } => !!r.value);
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !canManage) return null;
 
   return (
     <SettingsSection title="Facility">
+      <View className="items-center gap-2 py-4">
+        <AvatarPicker
+          table="installations"
+          id={String(installation.id)}
+          kind="logo"
+          given={installation.facility_name}
+          size={88}
+          borderRadius={24}
+          editable={canManage}
+        />
+        {installation.facility_name ? (
+          <Text className="text-lg font-semibold text-foreground">{installation.facility_name}</Text>
+        ) : null}
+      </View>
       {rows.map((r) => (
         <SettingsRow key={r.label} label={r.label} rightLabel={r.value} />
       ))}
+      {canManage ? (
+        <SettingsRow
+          icon="pencil"
+          label="Edit facility details"
+          onPress={() => forms.open("admin.installation")}
+        />
+      ) : null}
     </SettingsSection>
   );
 }

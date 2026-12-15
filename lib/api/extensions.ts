@@ -60,3 +60,13 @@ export async function getExtensionToken(
 ): Promise<ExtensionTokenResponse> {
   return client.get(`/v1/extensions/${name}/token`);
 }
+
+/** POST /extensions — `source` is a registry name or a local .tabibu path. */
+export async function installExtension(client: HttpClient, source: string): Promise<unknown> {
+  return client.post("/v1/extensions/", { source });
+}
+
+/** POST /extensions/:name/update — pulls the latest version and restarts it. */
+export async function updateExtension(client: HttpClient, name: string): Promise<unknown> {
+  return client.post(`/v1/extensions/${name}/update`);
+}

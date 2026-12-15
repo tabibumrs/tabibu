@@ -29,7 +29,8 @@ export function DataSkeletonRow({
     <View
       className={cn(
         "flex-row items-center gap-3 px-4 py-3",
-        md && " border-b border-border",
+        // Matches a loaded DataRow: a card on md+, plain spacing on a phone.
+        md && "mb-2 rounded-3xl bg-card",
       )}
     >
       {avatar ? <Skeleton className="h-9 w-9 rounded-full" /> : null}

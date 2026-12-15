@@ -25,3 +25,20 @@ export function coreParamsKey(params?: QueryParams): string {
 /** The cache key for "no filters at all" — whatever wants the full,
  * unfiltered registry reads this key. */
 export const GLOBAL_LIST_KEY = coreParamsKey(undefined);
+
+/**
+ * Canonical identity of a *whole* params object — every key, including the
+ * shape params `coreParamsKey` deliberately drops (sort/order still change
+ * what a list shows). For effect dependencies: two objects with the same
+ * values produce the same string, so a fetch effect keyed on this doesn't
+ * re-run just because a params object was rebuilt with identical contents
+ * (e.g. a tab switch re-seeding a tab's preset filters). Values are
+ * stringified so `3` and `"3"` (preset vs. URL param) count as the same.
+ */
+export function paramsKey(params?: QueryParams): string {
+  const entries = Object.entries(params ?? {})
+    .filter(([, v]) => v !== undefined && v !== "")
+    .map(([k, v]) => [k, String(v)] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify(entries);
+}

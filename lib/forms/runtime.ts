@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { getForm } from "@/lib/forms/registry";
-import { useUIStore } from "@/store/ui-store";
+import { focusedSheetHost, useUIStore } from "@/store/ui-store";
 import type { FormContext } from "@/types/forms";
 
 function encodeFormParams(
@@ -19,8 +19,10 @@ function encodeFormParams(
  * whatever context it needs (e.g. patientId). The caller never knows or
  * cares whether it renders as a routed screen or a global sheet; that's
  * decided here from the form's own declared `presentation` — "sheet"
- * forms never navigate (triggered via ui-store's activeFormSheet, read by
- * components/forms/global-form-sheet-host.tsx), everything else
+ * forms never navigate: they open as pages of the focused screen's global
+ * sheet (components/sheets/pages/form-page.tsx), pushed onto it when a
+ * sheet is already open there (a bill → Record payment, Back returns to
+ * the bill), opened as the sheet otherwise. Everything else
  * (including an unregistered/unknown formId) pushes /new-form exactly as
  * before, still landing on the honest "Unknown form" fallback there.
  * `context` values round-trip through router params, so they're coerced
@@ -30,7 +32,13 @@ export const forms = {
   open(formId: string, context: FormContext = {}) {
     const definition = getForm(formId);
     if (definition?.presentation === "sheet") {
-      useUIStore.getState().openFormSheet(formId, context);
+      const host = focusedSheetHost();
+      if (!host) return;
+      const store = useUIStore.getState();
+      const depth = store.sheetStacks[host]?.length ?? 0;
+      const params = { ...context, formId, formBase: String(depth + 1) };
+      if (depth > 0) store.pushSheet(host, "form", params);
+      else store.openSheet(host, "form", params);
       return;
     }
     router.push({

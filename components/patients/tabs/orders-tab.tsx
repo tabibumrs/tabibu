@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { router } from "expo-router";
+import { nav } from "@/lib/navigation";
 import { ScreenLayoutFlashList } from "@/components/screens/screen-layout-tabs";
 import { useScreenLayout } from "@/components/screens/screen-layout";
 import {
@@ -122,7 +122,7 @@ export function OrdersTab({ patient, onListOptions, onRegisterRefresh }: OrdersT
         icon: "info.circle",
         primary: true,
         onPress: (data) =>
-          router.push({ pathname: "/orders/[id]", params: { id: data.id } }),
+          nav.order(data.id),
       },
     ];
     if (view.status !== "completed" && view.status !== "cancelled") {

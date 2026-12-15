@@ -33,8 +33,8 @@ interface ReferenceState {
   fetchAll: () => Promise<void>;
 }
 
-// Same pattern as every other domain store (design.md's "Store API client
-// pattern") — copied verbatim, not reinvented.
+// Same pattern as every other domain store (docs/architecture.md, "Stores")
+// — copied verbatim, not reinvented.
 function getClient() {
   const { activeProfileId, profiles } = useSessionStore.getState();
   const profile = profiles.find((p) => p.id === activeProfileId);

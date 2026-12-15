@@ -33,7 +33,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TagsInput } from "@/components/ui/tags-input";
 import { Collapsible } from "@/components/ui/collapsible";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Price } from "@/components/ui/price";
+import { StatusPill } from "@/components/ui/status-pill";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import { formatDate } from "@/lib/format";
 import { useInsideBottomSheet } from "@/components/ui/bottom-sheet/bottom-sheet-context";
+import { toast } from "@/components/ui/toast";
 
 /**
  * DynamicForm — one config-driven form engine, two ways to get a field list:
@@ -73,7 +78,11 @@ export type FieldType =
   | "toggle-group"
   | "tags"
   | "list"
-  | "object";
+  | "object"
+  /** read-only only — a pressable navigation row ("See all 15
+   * transactions ›", "Get help ›"): label in the foreground, a chevron,
+   * `onPress` on the whole row. */
+  | "link";
 
 /** Known format validators a field's `parser` override can select — see
  * `validateFields`. `"other"` opts into a caller-supplied `pattern` regex
@@ -154,6 +163,53 @@ export interface FieldOverride {
    * matching option in the last-fetched page) would show blank instead of
    * its name. */
   selectedLabel?: string;
+  /** Renders the field as a display row (label left, formatted value
+   * right) instead of a control — see `DynamicForm`'s own `readOnly` prop,
+   * which sets this for every field at once. Booleans keep a live Switch. */
+  readOnly?: boolean;
+  /** read-only only — a grouping key: consecutive fields sharing it render
+   * together on one rounded box. Never shown — boxes are untitled unless
+   * the run's first field sets `sectionTitle`. */
+  section?: string;
+  /** read-only only — a heading above this field's box ("Price"). Only
+   * read from the first field of a run; most boxes need none. */
+  sectionTitle?: string;
+  /** read-only only — renders an ⓘ after `sectionTitle`; pressing it
+   * calls this (explain what the numbers mean). */
+  sectionHint?: () => void;
+  /** read-only only — `inline` (label left, value right) or `stacked`
+   * (label above value). Defaults to inline, stacked for long values,
+   * textareas, and fields with a trailing copy/edit action. */
+  layout?: "inline" | "stacked";
+  /** read-only only — a trailing copy glyph that copies `copyValue` (or
+   * the displayed text) and confirms with a toast. The value is tinted. */
+  copyable?: boolean;
+  copyValue?: string;
+  /** read-only only — a trailing pencil; the caller opens the editor. */
+  onEdit?: () => void;
+  /** read-only only — a glyph before a plain value (calendar, person). */
+  valueIcon?: string;
+  /** read-only only — shown struck-through before the value (a price
+   * before its discount). Formatted like the value. */
+  previousValue?: unknown;
+  /** read-only only, `type: "link"` — what pressing the row does. */
+  onPress?: () => void;
+  /** read-only only — an avatar, flag or card image before the value. */
+  media?: ReactNode;
+  /** read-only only — how the value is displayed. Defaults from the field
+   * type (`select` shows its option label, `date` a formatted date). */
+  format?: "currency" | "datetime" | "date" | "status" | "number";
+  /** read-only only, `format: "currency"` — ISO 4217 override. */
+  currency?: string;
+  /** read-only only — muted second line under the row, e.g. "2 × KES 500". */
+  caption?: string;
+  /** read-only only — makes the value a tinted, pressable link (Revolut's
+   * "Download", a copy-to-clipboard icon). Shows `label` when the field
+   * has no value of its own. */
+  action?: { label: string; icon?: string; onPress: () => void };
+  /** read-only only — renders the value in the row's emphasis weight (a
+   * total line). */
+  emphasis?: boolean;
 }
 
 export type FieldOverrides<T extends object = Record<string, unknown>> =
@@ -185,7 +241,9 @@ export interface DynamicFormHandle<T> {
 interface DynamicFormFieldsProps {
   fields: FieldConfig[];
   values: FormValues;
-  onChange: (key: string, value: unknown) => void;
+  onChange?: (key: string, value: unknown) => void;
+  /** Every field renders as a display row — see `FieldOverride.readOnly`. */
+  readOnly?: boolean;
   /** @default "screen", or "sheet" when useInsideBottomSheet() is true */
   presentation?: FormPresentation;
 }
@@ -194,6 +252,8 @@ interface DynamicFormModelProps<T extends object> {
   model: T;
   config?: FieldOverrides<T>;
   onChange?: (model: T) => void;
+  /** Every field renders as a display row — see `FieldOverride.readOnly`. */
+  readOnly?: boolean;
   /** @default "screen", or "sheet" when useInsideBottomSheet() is true */
   presentation?: FormPresentation;
 }
@@ -858,9 +918,11 @@ function FieldRenderer({
 function FieldList({
   fields,
   onFieldChange,
+  readOnly,
 }: {
   fields: ResolvedField[];
   onFieldChange: (key: string, value: unknown) => void;
+  readOnly?: boolean;
 }) {
   const { md } = useBreakpoint();
   const sorted = useMemo(() => {
@@ -878,19 +940,355 @@ function FieldList({
       .map(({ f }) => f);
   }, [fields]);
 
+  // Read-only fields are gathered into runs (consecutive fields sharing a
+  // `section`), each run one card; editable fields stay individual blocks.
+  const blocks = useMemo(() => {
+    const out: (
+      | { kind: "field"; field: ResolvedField }
+      | { kind: "section"; key: string; title?: string; fields: ResolvedField[] }
+    )[] = [];
+    for (const field of sorted) {
+      if (!(readOnly || field.readOnly)) {
+        out.push({ kind: "field", field });
+        continue;
+      }
+      const last = out[out.length - 1];
+      if (last?.kind === "section" && last.title === field.section) {
+        last.fields.push(field);
+      } else {
+        out.push({
+          kind: "section",
+          key: `section-${field.key}`,
+          title: field.section,
+          fields: [field],
+        });
+      }
+    }
+    return out;
+  }, [sorted, readOnly]);
+
   return (
     <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-      {sorted.map((field) => (
-        <View
-          key={field.key}
-          style={{ width: field.half && md ? "48%" : "100%" }}
-        >
-          <FieldRenderer
+      {blocks.map((block) =>
+        block.kind === "section" ? (
+          <View key={block.key} style={{ width: "100%" }}>
+            <ReadOnlySection
+              fields={block.fields}
+              onFieldChange={onFieldChange}
+            />
+          </View>
+        ) : (
+          <View
+            key={block.field.key}
+            style={{ width: block.field.half && md ? "48%" : "100%" }}
+          >
+            <FieldRenderer
+              field={block.field}
+              onChange={(v) => onFieldChange(block.field.key, v)}
+            />
+          </View>
+        ),
+      )}
+    </View>
+  );
+}
+
+// ─── Read-only rows ───────────────────────────────────────────────────────
+
+function ReadOnlySection({
+  fields,
+  onFieldChange,
+}: {
+  fields: ResolvedField[];
+  onFieldChange: (key: string, value: unknown) => void;
+}) {
+  const muted = useThemeColor("muted-foreground");
+  const { sectionTitle: title, sectionHint: hint } = fields[0] ?? {};
+  return (
+    <View className="gap-2">
+      {title ? (
+        <View className="flex-row items-center gap-1.5 px-1 pt-2">
+          <Text className="text-lg font-semibold text-foreground">{title}</Text>
+          {hint ? (
+            <Pressable
+              onPress={hint}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`About ${title}`}
+            >
+              <IconSymbol name="info.circle" size={18} color={muted} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {/* Revolut's grouped detail box — one surface per run, rows
+          unseparated: the box's rounding and each row's padding do the
+          grouping, never a line. */}
+      <View className="rounded-3xl bg-muted/80 px-4 py-1 border-continuous">
+        {fields.map((field) => (
+          <ReadOnlyRow
+            key={field.key}
             field={field}
             onChange={(v) => onFieldChange(field.key, v)}
           />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Values longer than this stack under their label instead of sharing its
+ * line — Revolut's "Reference / Sent from Revolut". */
+const READ_ONLY_INLINE_MAX = 32;
+
+function formatReadOnly(
+  field: ResolvedField,
+  type: FieldType,
+  v: unknown,
+): string | null {
+  if (v == null || v === "") return null;
+  if (field.format === "date" || type === "date") {
+    return formatDate(v instanceof Date ? v.toISOString() : String(v));
+  }
+  if (field.format === "datetime") {
+    const d = v instanceof Date ? v : new Date(String(v));
+    if (Number.isNaN(d.getTime())) return String(v);
+    return d.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  if (type === "select" || type === "radio-group" || type === "toggle-group") {
+    return field.options?.find((o) => o.value === String(v))?.label ?? String(v);
+  }
+  if (Array.isArray(v)) return v.map(String).join(", ");
+  if (typeof v === "number") return v.toLocaleString("en-US");
+  return String(v);
+}
+
+function readOnlyText(field: ResolvedField, type: FieldType): string | null {
+  return formatReadOnly(field, type, field.value);
+}
+
+/** A 36pt glyph button at a row's trailing edge (copy, edit). */
+function RowIconButton({
+  icon,
+  label,
+  onPress,
+  color,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  color: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className="h-9 w-9 items-center justify-center active:opacity-60"
+    >
+      <IconSymbol name={icon as never} size={20} color={color} />
+    </Pressable>
+  );
+}
+
+function ReadOnlyRow({
+  field,
+  onChange,
+}: {
+  field: ResolvedField;
+  onChange: (value: unknown) => void;
+}) {
+  const type = field.type ?? inferType(field.value);
+  const label = field.label ?? formatLabel(field.key);
+  const primary = useThemeColor("primary");
+  const muted = useThemeColor("muted-foreground");
+  const fg = useThemeColor("foreground");
+
+  if (type === "boolean" || type === "checkbox") {
+    return (
+      <View className="flex-row items-center justify-between gap-4 py-3.5">
+        <Text className="flex-1 text-base text-muted-foreground">{label}</Text>
+        <Switch
+          value={!!field.value}
+          onValueChange={onChange}
+          disabled={field.disabled}
+        />
+      </View>
+    );
+  }
+
+  if (type === "link") {
+    return (
+      <Pressable
+        onPress={field.onPress}
+        disabled={field.disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        className="flex-row items-center justify-between gap-4 py-3.5 active:opacity-60"
+      >
+        <Text className="flex-1 text-base font-medium text-foreground">
+          {label}
+        </Text>
+        <IconSymbol name="chevron.right" size={16} color={muted} />
+      </Pressable>
+    );
+  }
+
+  const text = readOnlyText(field, type);
+  const tinted = !!field.copyable || !!field.action;
+  const valueClassName = cn(
+    "text-base",
+    tinted ? "text-primary" : "text-foreground",
+    field.emphasis ? "font-semibold" : "font-normal",
+  );
+
+  let valueNode: ReactNode;
+  if (field.format === "status" && text) {
+    valueNode = <StatusPill status={text} size="sm" />;
+  } else if (field.format === "currency" && typeof field.value === "number") {
+    valueNode = (
+      <Price
+        amount={field.value}
+        currency={field.currency}
+        textClassName={valueClassName}
+      />
+    );
+  } else {
+    valueNode = (
+      <Text className={cn(valueClassName, !text && "text-muted-foreground")}>
+        {text ?? (field.action ? field.action.label : "—")}
+      </Text>
+    );
+  }
+
+  // Leading pieces of the value: media, a glyph, a struck-through
+  // previous value ("Ft 47,081 Ft 30,400").
+  const valueIcon = field.action?.icon ?? field.valueIcon;
+  const previousText =
+    field.previousValue != null
+      ? field.format === "currency" && typeof field.previousValue === "number"
+        ? null
+        : formatReadOnly(field, type, field.previousValue)
+      : null;
+  valueNode = (
+    <View className="flex-row flex-wrap items-center justify-end gap-2">
+      {field.media}
+      {valueIcon ? (
+        <IconSymbol
+          name={valueIcon as never}
+          size={18}
+          color={tinted ? primary : fg}
+        />
+      ) : null}
+      {field.previousValue != null ? (
+        field.format === "currency" && typeof field.previousValue === "number" ? (
+          <Price
+            amount={field.previousValue}
+            currency={field.currency}
+            strikethrough
+            textClassName="text-base text-muted-foreground"
+          />
+        ) : previousText ? (
+          <Text className="text-base text-muted-foreground line-through">
+            {previousText}
+          </Text>
+        ) : null
+      ) : null}
+      {valueNode}
+    </View>
+  );
+
+  if (field.action) {
+    const { action } = field;
+    valueNode = (
+      <Pressable
+        onPress={action.onPress}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={action.label}
+        className="active:opacity-60"
+      >
+        {valueNode}
+      </Pressable>
+    );
+  }
+
+  const copy = field.copyable
+    ? async () => {
+        // Loaded on demand: expo-clipboard resolves its native module on
+        // import, so a top-level import would crash any build that predates
+        // it — not just this button.
+        try {
+          const Clipboard = await import("expo-clipboard");
+          await Clipboard.setStringAsync(field.copyValue ?? text ?? "");
+          toast("Copied", { description: label });
+        } catch {
+          toast.error("Copy isn't available in this build");
+        }
+      }
+    : undefined;
+  const trailing = (
+    <>
+      {copy ? (
+        <RowIconButton icon="doc.on.doc" label={`Copy ${label}`} onPress={copy} color={primary} />
+      ) : null}
+      {field.onEdit ? (
+        <RowIconButton icon="pencil" label={`Edit ${label}`} onPress={field.onEdit} color={primary} />
+      ) : null}
+    </>
+  );
+  const hasTrailing = !!copy || !!field.onEdit;
+
+  const stacked =
+    field.layout === "stacked" ||
+    (field.layout !== "inline" &&
+      (type === "textarea" ||
+        hasTrailing ||
+        (text?.length ?? 0) > READ_ONLY_INLINE_MAX));
+
+  const caption = field.caption ? (
+    <Text
+      className={cn(
+        "mt-0.5 text-sm text-muted-foreground",
+        !stacked && "text-right",
+      )}
+    >
+      {field.caption}
+    </Text>
+  ) : null;
+
+  if (stacked) {
+    // Label over value; a copy/edit glyph sits at the trailing edge — beside
+    // the label for an edit (Revolut's profile), centred on the value for a
+    // copy (bank details).
+    return (
+      <View className="py-3.5">
+        <View className="flex-row items-center gap-3">
+          <View className="min-w-0 flex-1 gap-1">
+            <Text className="text-sm text-muted-foreground">{label}</Text>
+            <View className="items-start">{valueNode}</View>
+            {caption}
+          </View>
+          {hasTrailing ? <View className="flex-row">{trailing}</View> : null}
         </View>
-      ))}
+      </View>
+    );
+  }
+
+  return (
+    <View className="py-3.5">
+      <View className="flex-row items-center justify-between gap-4">
+        <Text className="shrink text-base text-muted-foreground">{label}</Text>
+        <View className="shrink-0 items-end">{valueNode}</View>
+      </View>
+      {caption}
     </View>
   );
 }
@@ -901,12 +1299,19 @@ function FieldsDynamicForm({
   fields,
   values,
   onChange,
+  readOnly,
 }: DynamicFormFieldsProps) {
   const withValues = useMemo(
     () => fields.map((f) => ({ ...f, value: values[f.key] })),
     [fields, values],
   );
-  return <FieldList fields={withValues} onFieldChange={onChange} />;
+  return (
+    <FieldList
+      fields={withValues}
+      onFieldChange={(key, value) => onChange?.(key, value)}
+      readOnly={readOnly}
+    />
+  );
 }
 
 // ─── Model mode ───────────────────────────────────────────────────────────
@@ -915,6 +1320,7 @@ function ModelDynamicForm<T extends object>({
   model,
   config,
   onChange,
+  readOnly,
   formRef,
 }: DynamicFormModelProps<T> & { formRef: Ref<DynamicFormHandle<T>> }) {
   // Clones on init so this component's own state is never the same object
@@ -939,7 +1345,13 @@ function ModelDynamicForm<T extends object>({
     onChange?.(updated);
   }
 
-  return <FieldList fields={fields} onFieldChange={handleFieldChange} />;
+  return (
+    <FieldList
+      fields={fields}
+      onFieldChange={handleFieldChange}
+      readOnly={readOnly}
+    />
+  );
 }
 
 // ─── Dispatcher ───────────────────────────────────────────────────────────
@@ -957,6 +1369,7 @@ function DynamicFormInner<T extends object>(
         model={props.model}
         config={props.config}
         onChange={props.onChange}
+        readOnly={props.readOnly}
         formRef={ref}
       />
     ) : (
@@ -964,6 +1377,7 @@ function DynamicFormInner<T extends object>(
         fields={props.fields}
         values={props.values}
         onChange={props.onChange}
+        readOnly={props.readOnly}
       />
     );
 

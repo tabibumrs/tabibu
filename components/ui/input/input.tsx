@@ -74,7 +74,7 @@ const inputVariants = tv({
       outline: { field: "bg-background" },
       filled: { field: "bg-muted" },
       // Tabibu additions (not upstream PanelUI): `card` sits on a bg-card
-      // surface where `outline`'s border would read as a seam (see design.md's
+      // surface where `outline`'s border would read as a seam (see docs/design.md's
       // "card" convention); `ghost` drops the border for a toolbar-embedded
       // field. Resting border colour for both is handled below via the
       // animated shared value, not this class.

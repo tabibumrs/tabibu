@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { paramsKey } from "@/lib/api/utils";
 import { router } from "expo-router";
 import {
   ScreenLayoutTabs,
@@ -19,6 +20,7 @@ import {
   DataAction,
 } from "@/components/ui/data";
 import { forms } from "@/lib/forms/runtime";
+import { billSheet } from "@/components/billing/bill-sheet";
 import { useBillingStore } from "@/store/billing-store";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useTheme } from "@/hooks/use-theme";
@@ -104,15 +106,6 @@ export default function BillingScreen() {
         onPress: () => forms.open("billing.generate-bill"),
       },
     ],
-    summaryCards: BILL_STATUSES.map((s) => ({
-      id: s,
-      title: formatLabel(s),
-      value: summary
-        ? s === "cancelled"
-          ? String(summary.cancelled)
-          : `KES ${summary[s].toLocaleString()}`
-        : "—",
-    })),
     tabs: BILL_STATUSES.map((s) => ({
       id: s,
       label: formatLabel(s),
@@ -189,6 +182,10 @@ function Bills({
     () => ({ ...presetParams, ...tabFilterValues }),
     [presetParams, tabFilterValues],
   );
+  // Content, not identity: re-seeding the same filters (a tab switch
+  // re-applying its preset) yields a new object with identical values,
+  // which must not refetch and tear the list down to skeletons again.
+  const filtersKey = paramsKey(appliedFilters);
   const fetchBills = useBillingStore((s) => s.fetchBills);
 
   const filtersApplied = Object.keys(tabFilterValues ?? {}).length > 0;
@@ -224,7 +221,7 @@ function Bills({
   useEffect(() => {
     queueMicrotask(load);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedFilters]);
+  }, [filtersKey]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -251,10 +248,7 @@ function Bills({
         variant: view.status === "cancelled" ? "destructive" : "default",
         onPress: (data) =>
           settled
-            ? router.push({
-                pathname: "/billing/[id]",
-                params: { id: data.id },
-              })
+            ? billSheet.open(data.id)
             : forms.open("billing.record-payment", {
                 billId: data.id,
                 amountDue: String(data.total_amount - data.paid_amount),
@@ -263,8 +257,7 @@ function Bills({
       {
         label: "View details",
         icon: "info.circle",
-        onPress: (data) =>
-          router.push({ pathname: "/billing/[id]", params: { id: data.id } }),
+        onPress: (data) => billSheet.open(data.id),
       },
     ];
   };
@@ -285,6 +278,7 @@ function Bills({
             data={view}
             config={billRowConfig}
             actions={buildActions(view)}
+            onPress={() => billSheet.open(view.id)}
           />
         );
       }}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
+import { nav } from "@/lib/navigation";
 import {
   ScreenLayoutTabs,
   ScreenTabs,
@@ -23,7 +24,7 @@ import { useInventoryStore } from "@/store/inventory-store";
 import { useReferenceStore } from "@/store/reference-store";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useTheme } from "@/hooks/use-theme";
-import { coreParamsKey } from "@/lib/api/utils";
+import { coreParamsKey, paramsKey } from "@/lib/api/utils";
 import type { InventoryItem } from "@/types/inventory";
 import type { ListOptions } from "@/types/api";
 
@@ -141,6 +142,7 @@ export default function InventoryScreen() {
 
 interface InventoryItemRowView {
   id: string;
+  photo: { given?: string; photoUrl?: string };
   item_name: string;
   item_code: string;
   current_quantity: number;
@@ -159,9 +161,13 @@ function isLowStock(item: InventoryItem): boolean {
   );
 }
 
-function toInventoryItemRowView(item: InventoryItem): InventoryItemRowView {
+function toInventoryItemRowView(
+  item: InventoryItem,
+  photoUrl: string | undefined,
+): InventoryItemRowView {
   return {
     id: item.id,
+    photo: { given: item.item_name, photoUrl },
     item_name: isLowStock(item) ? `⚠ ${item.item_name}` : item.item_name,
     item_code: item.item_code,
     current_quantity: item.current_quantity,
@@ -172,6 +178,7 @@ function toInventoryItemRowView(item: InventoryItem): InventoryItemRowView {
 
 const inventoryItemRowConfig: DataRowConfig<InventoryItemRowView> = {
   id: { hidden: true },
+  photo: { avatar: true },
   item_name: { pinned: true, bold: true },
   item_code: { pinned: true },
   current_quantity: { type: "number", label: "Quantity", order: 1 },
@@ -199,7 +206,12 @@ function InventoryItems({
     () => ({ ...presetParams, ...tabFilterValues }),
     [presetParams, tabFilterValues],
   );
+  // Content, not identity: re-seeding the same filters (a tab switch
+  // re-applying its preset) yields a new object with identical values,
+  // which must not refetch and tear the list down to skeletons again.
+  const filtersKey = paramsKey(appliedFilters);
   const fetchInventoryItems = useInventoryStore((s) => s.fetchInventoryItems);
+  const coverPhotos = useInventoryStore((s) => s.coverPhotos);
 
   const filtersApplied = Object.keys(tabFilterValues ?? {}).length > 0;
   function clearFilters() {
@@ -231,9 +243,9 @@ function InventoryItems({
   }
 
   useEffect(() => {
-    queueMicrotask(load);
+    queueMicrotask(() => load(1, PER_PAGE, !entry));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedFilters]);
+  }, [filtersKey]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -268,7 +280,7 @@ function InventoryItems({
       icon: "info.circle",
       primary: true,
       onPress: (data) =>
-        router.push({ pathname: "/inventory/[id]", params: { id: data.id } }),
+        nav.inventoryItem(data.id),
     },
   ];
 
@@ -283,13 +295,10 @@ function InventoryItems({
           <DataRow<InventoryItemRowView>
             key={item.id}
             id={item.id}
-            data={toInventoryItemRowView(item)}
+            data={toInventoryItemRowView(item, coverPhotos[item.id])}
             config={inventoryItemRowConfig}
             onPress={() =>
-              router.push({
-                pathname: "/inventory/[id]",
-                params: { id: item.id },
-              })
+              nav.inventoryItem(item.id)
             }
             actions={Actions}
           />

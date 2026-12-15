@@ -103,9 +103,11 @@ export const layout = {
     .reduceMotion(ReduceMotion.Never),
 };
 
-
 // ── Duration Presets (ms) ─────────────────────────────────────
 export const duration = {
+  /** Near-instant: a control toggled constantly (DataRow's expand), where
+   * any longer gets felt on every tap. */
+  instant: 50,
   fast: 150,
   /** Shell transitions: sidebar width, content padding shift. */
   ui: 180,

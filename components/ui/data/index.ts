@@ -28,3 +28,9 @@ export type {
   DataEmptyStateProps,
   DataEmptyStateAction,
 } from "./data-empty-state";
+export {
+  DataDetailList,
+  DataDetailRow,
+  fieldDetailItems,
+  type DataDetailItem,
+} from "./data-detail-list";

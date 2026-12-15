@@ -1,8 +1,8 @@
 /**
  * Visits store — real backend calls for journey §1d/§2a (start of visit,
  * optional triage encounter). Mirrors store/patients-store.ts's
- * getClient()/errorMessage() pattern exactly (design.md's "Store API
- * client pattern") — kept as its own store since visits is a distinct
+ * getClient()/errorMessage() pattern exactly (docs/architecture.md,
+ * "Stores") — kept as its own store since visits is a distinct
  * backend module, not folded into patients-store.
  */
 import { create } from "zustand";
@@ -10,7 +10,9 @@ import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
 import { SDKError, type QueryParams } from "@/lib/api/http-client";
 import * as visitsApi from "@/lib/api/visits";
-import type { ListResponse } from "@/types/api";
+import type { ListOptions, ListResponse } from "@/types/api";
+import type { Patient } from "@/types/patients";
+import { coreParamsKey } from "@/lib/api/utils";
 import type {
   Visit,
   CreateVisitRequest,
@@ -21,6 +23,9 @@ import type {
   EncounterDiagnosisEntry,
   CreateEncounterDiagnosisRequest,
   UpdateEncounterDiagnosisRequest,
+  Appointment,
+  CreateAppointmentRequest,
+  UpdateAppointmentRequest,
 } from "@/types/visits";
 import type { Result } from "@/store/patients-store";
 
@@ -74,9 +79,100 @@ interface VisitsState {
     body: UpdateEncounterDiagnosisRequest,
   ) => Promise<Result<EncounterDiagnosisEntry>>;
   voidEncounterDiagnosis: (id: number) => Promise<Result<void>>;
+
+  /** Every `fetchAppointments(...)` result this session, keyed by
+   * coreParamsKey (a calendar range + filters is one key), so flipping
+   * back to a week already seen renders instantly while it refreshes. */
+  appointmentLists: Record<string, { data: Appointment[]; options: ListOptions | null }>;
+  /** Patients resolved by `include=patient`, by id. */
+  appointmentPatients: Record<string, Patient>;
+  /** GET /appointments — always `include=patient`. */
+  fetchAppointments: (params?: QueryParams) => Promise<Result<ListResponse<Appointment>>>;
+  getAppointment: (id: number) => Promise<Result<Appointment>>;
+  createAppointment: (body: CreateAppointmentRequest) => Promise<Result<Appointment>>;
+  updateAppointment: (id: number, body: UpdateAppointmentRequest) => Promise<Result<Appointment>>;
+  checkInAppointment: (id: number) => Promise<Result<{ appointment: Appointment; visit: Visit }>>;
 }
 
-export const useVisitsStore = create<VisitsState>(() => ({
+/** Patches one appointment into every cached list that holds it. */
+function patchAppointment(
+  lists: VisitsState["appointmentLists"],
+  appt: Appointment,
+): VisitsState["appointmentLists"] {
+  const out: VisitsState["appointmentLists"] = {};
+  for (const [key, entry] of Object.entries(lists)) {
+    out[key] = {
+      ...entry,
+      data: entry.data.map((a) => (a.id === appt.id ? appt : a)),
+    };
+  }
+  return out;
+}
+
+export const useVisitsStore = create<VisitsState>((set) => ({
+  appointmentLists: {},
+  appointmentPatients: {},
+
+  fetchAppointments: async (params) => {
+    try {
+      const page = await visitsApi.listAppointments(getClient(), {
+        ...params,
+        include: "patient",
+      });
+      const patients = (page.included?.patient ?? {}) as Record<string, Patient>;
+      set((s) => ({
+        appointmentLists: {
+          ...s.appointmentLists,
+          [coreParamsKey(params)]: { data: page.data, options: page.options },
+        },
+        appointmentPatients: { ...s.appointmentPatients, ...patients },
+      }));
+      return { ok: true, data: page };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  getAppointment: async (id) => {
+    try {
+      const appt = await visitsApi.getAppointment(getClient(), id);
+      return { ok: true, data: appt };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  createAppointment: async (body) => {
+    try {
+      const appt = await visitsApi.createAppointment(getClient(), body);
+      return { ok: true, data: appt };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  updateAppointment: async (id, body) => {
+    try {
+      const appt = await visitsApi.updateAppointment(getClient(), id, body);
+      set((s) => ({ appointmentLists: patchAppointment(s.appointmentLists, appt) }));
+      return { ok: true, data: appt };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
+  checkInAppointment: async (id) => {
+    try {
+      const res = await visitsApi.checkInAppointment(getClient(), id);
+      set((s) => ({
+        appointmentLists: patchAppointment(s.appointmentLists, res.appointment),
+      }));
+      return { ok: true, data: res };
+    } catch (err) {
+      return { ok: false, error: errorMessage(err) };
+    }
+  },
+
   fetchVisits: async (params) => {
     try {
       const page = await visitsApi.listVisits(getClient(), params);

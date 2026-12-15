@@ -13,3 +13,4 @@ import "./inventory/create-batch";
 import "./inventory/adjust-stock";
 import "./inventory/create-drug";
 import "./inventory/create-orderable";
+import "./admin";

@@ -143,9 +143,7 @@ function toRecentEncounterRow(
   encounter: Encounter,
   encounterTypes: { id: number; name: string }[],
 ): RecentEncounterRow {
-  const type = encounterTypes.find(
-    (t) => t.id === encounter.encounter_type_id,
-  );
+  const type = encounterTypes.find((t) => t.id === encounter.encounter_type_id);
   return {
     id: String(encounter.id),
     encounter_type: type?.name ?? "Encounter",
@@ -266,6 +264,7 @@ export function SummaryTab({
     birthdate: { type: "date", half: true, order: 6, max: new Date() },
     birthdate_estimated: {
       type: "checkbox",
+      half: true,
       order: 7,
       label: "Date of birth is estimated",
     },

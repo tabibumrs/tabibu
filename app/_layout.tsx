@@ -18,12 +18,14 @@ import {
   PortalProvider,
   PortalHost as PanelPortalHost,
   OverlayHost,
+  TopLayer,
 } from "@/components/ui/portal";
 import { Toaster } from "@/components/ui/toast";
 import { AlertHost } from "@/components/ui/alert";
-import { GlobalFormSheetHost } from "@/components/forms/global-form-sheet-host";
 import { RefreshIndicatorHost } from "@/components/ui/morphing-activity-indicator";
 import "@/lib/forms/index";
+// Sheet pages register themselves (lib/sheets/registry.ts) on import.
+import "@/components/sheets/pages";
 import { Uniwind } from "uniwind";
 import {
   configureReanimatedLogger,
@@ -53,9 +55,16 @@ export default function RootLayout() {
   const activeScheme =
     prefScheme === "system" ? (deviceScheme ?? "light") : prefScheme;
 
+  // "system" must reach Uniwind as "system", not as the scheme it currently
+  // resolves to. On native, setTheme("light"/"dark") also calls
+  // Appearance.setColorScheme() with that value, which pins the app's own
+  // appearance — from then on useColorScheme() reports the pinned value
+  // instead of the OS, so a later OS light/dark switch never arrives and
+  // "system" silently freezes on whatever it last resolved to. "system"
+  // resets Appearance to "unspecified" and makes Uniwind follow the OS.
   useEffect(() => {
-    Uniwind.setTheme(activeScheme);
-  }, [activeScheme]);
+    Uniwind.setTheme(prefScheme === "system" ? "system" : prefScheme);
+  }, [prefScheme]);
 
   useEffect(() => {
     const vars = ACCENT_VARS[accentTheme];
@@ -119,6 +128,7 @@ export default function RootLayout() {
                 screenOptions={{
                   fullScreenGestureEnabled: true,
                   gestureDirection: "horizontal",
+                  animation: "slide_from_right",
                   headerShown: false,
                 }}
               >
@@ -131,26 +141,23 @@ export default function RootLayout() {
                     name="new-form"
                     options={{ presentation: "modal", headerShown: false }}
                   />
+                  {/* Cross-module detail screens live on the root stack, so a
+                      patient opened from Visits, Triage or a bill sheet is
+                      pushed over wherever the user is — Back returns there.
+                      Same URLs as before (/patients/[id] …). */}
+                  <Stack.Screen name="patients/[id]" />
+                  <Stack.Screen name="persons/[id]" />
+                  <Stack.Screen name="billing/[id]" />
+                  <Stack.Screen name="orders/[id]" />
+                  <Stack.Screen name="inventory/[id]" />
+                  <Stack.Screen name="admin/roles/[id]" />
                 </Stack.Protected>
 
                 <Stack.Protected guard={!isAuthenticated}>
                   <Stack.Screen name="auth" options={{ headerShown: false }} />
                 </Stack.Protected>
-
-                <Stack.Screen
-                  name="add-profile"
-                  options={{ presentation: "modal", headerShown: false }}
-                />
-                <Stack.Screen
-                  name="change-url"
-                  options={{ presentation: "modal", headerShown: false }}
-                />
               </Stack>
               <StatusBar style="auto" />
-              <RefreshIndicatorHost />
-              <Toaster />
-              <GlobalFormSheetHost />
-              <AlertHost />
             </ThemeProvider>
             <PortalHost />
 
@@ -159,6 +166,14 @@ export default function RootLayout() {
             <OverlayHost>
               <PanelPortalHost />
             </OverlayHost>
+
+            {/* Toasts, alerts and the refresh pill draw above every screen's
+                global sheet (native sheets present above the React root). */}
+            <TopLayer>
+              <RefreshIndicatorHost />
+              <Toaster />
+              <AlertHost />
+            </TopLayer>
           </PortalProvider>
         </SafeAreaProvider>
       </TrueSheetProvider>

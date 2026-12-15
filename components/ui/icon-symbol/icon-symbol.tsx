@@ -25,6 +25,22 @@ type IconSymbolName = BaseIconSymbolName | `spin.${BaseIconSymbolName}`;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
+  hourglass: "hourglass-empty",
+  "macwindow": "web-asset",
+  "arrow.uturn.backward": "undo",
+  "lock.open": "lock-open",
+  "pause.circle": "pause-circle-outline",
+  "text.book.closed": "menu-book",
+  "checkmark.shield": "verified-user",
+  "square.and.arrow.down": "file-download",
+  "bell.badge.fill": "notifications-active",
+  "tray.full": "inbox",
+  "photo": "image",
+  "photo.on.rectangle": "photo-library",
+  "camera": "photo-camera",
+  "paperclip": "attach-file",
+  "doc.richtext": "picture-as-pdf",
+  "tablecells": "table-chart",
   // MaterialIcons has no outline home in this font, so Android/web falls
   // back to the filled one.
   house: "home",
@@ -134,6 +150,54 @@ const MAPPING = {
   circle: "radio-button-unchecked",
   "circle.fill": "circle",
   minus: "remove",
+  // Previously unmapped — rendered nothing on Android/web.
+  "doc.badge.plus": "note-add",
+  creditcard: "credit-card",
+  "checkmark.circle": "check-circle-outline",
+  gearshape: "settings",
+  "message.fill": "chat",
+  "square.3.layers.3d": "layers",
+  "wrench.and.screwdriver": "handyman",
+  // Bill sheet
+  "xmark.octagon.fill": "dangerous",
+  "arrow.up.left.and.arrow.down.right": "open-in-full",
+  "person.crop.circle": "account-circle",
+  // Auth
+  "person.badge.key.fill": "key",
+  envelope: "mail-outline",
+  at: "alternate-email",
+  // Dashboards
+  clock: "schedule",
+  "clock.fill": "schedule",
+  "person.2": "group",
+  "flask.fill": "science",
+  "banknote": "payments",
+  "server.rack": "dns",
+  "cylinder.split.1x2": "storage",
+  "externaldrive.fill": "storage",
+  "bolt.fill": "bolt",
+  "gauge.with.needle": "speed",
+  "exclamationmark.triangle": "warning-amber",
+  network: "hub",
+  "arrow.triangle.2.circlepath": "sync",
+  "bubble.left.fill": "sms",
+  "list.bullet.rectangle": "list-alt",
+  "chart.line.uptrend.xyaxis": "trending-up",
+  "sun.max.fill": "wb-sunny",
+  "bed.double.fill": "hotel",
+  // Vitals tiles
+  "heart.fill": "favorite",
+  "drop.fill": "water-drop",
+  "thermometer.medium": "device-thermostat",
+  "lungs.fill": "air",
+  "scalemass.fill": "monitor-weight",
+  "list.bullet": "list",
+  "rectangle.portrait.and.arrow.right": "logout",
+  // Admin → Resources cards
+  cpu: "memory",
+  memorychip: "memory",
+  internaldrive: "storage",
+  "phone.badge.waveform.fill": "phone-in-talk",
 } as IconMapping;
 
 /**

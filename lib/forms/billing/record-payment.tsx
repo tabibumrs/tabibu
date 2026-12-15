@@ -27,9 +27,12 @@ function Fields({
   const [providers, setProviders] = useState<PaymentProvider[]>([]);
 
   useEffect(() => {
-    useBillingStore.getState().fetchProviders().then((res) => {
-      if (res.ok) setProviders(res.data);
-    });
+    useBillingStore
+      .getState()
+      .fetchProviders()
+      .then((res) => {
+        if (res.ok) setProviders(res.data);
+      });
   }, []);
 
   // Only cash is selectable this phase — the backend already accepts any
@@ -60,7 +63,7 @@ function Fields({
         key: "amount",
         label: "Amount",
         type: "number",
-        half: true,
+        half: false,
         unit: "KES",
       },
       {
@@ -82,8 +85,8 @@ function Fields({
       />
       {otherProviders.length > 0 ? (
         <Text className="mt-2 text-xs text-muted-foreground">
-          {otherProviders.map((p) => p.display_name).join(", ")} — coming soon, not yet
-          configured.
+          {otherProviders.map((p) => p.display_name).join(", ")} — coming soon,
+          not yet configured.
         </Text>
       ) : null}
     </>
@@ -119,7 +122,11 @@ const recordPaymentForm: FormDefinition<RecordPaymentDraft> = {
       save: async (draft, _setDraft, context) => {
         const billId = Number(context.billId);
         if (!billId) {
-          return { ok: false, draft, error: "Bill not found — go back and try again." };
+          return {
+            ok: false,
+            draft,
+            error: "Bill not found — go back and try again.",
+          };
         }
         const res = await useBillingStore.getState().recordPayment(billId, {
           provider: draft.provider,
@@ -127,11 +134,16 @@ const recordPaymentForm: FormDefinition<RecordPaymentDraft> = {
           notes: draft.notes.trim() || undefined,
         });
         if (!res.ok) {
-          toast.error("Couldn't record the payment", { description: res.error, duration: 8000 });
+          toast.error("Couldn't record the payment", {
+            description: res.error,
+            duration: 8000,
+          });
           return { ok: false, draft, error: res.error };
         }
         if (res.data.payment) {
-          toast.success("Payment recorded", { description: `KES ${draft.amount}` });
+          toast.success("Payment recorded", {
+            description: `KES ${draft.amount}`,
+          });
         } else {
           toast("Payment initiated", {
             description: "Awaiting confirmation from the payment provider.",

@@ -66,7 +66,19 @@ export function parseHsl(value: string): Hsl {
 }
 
 export function hsl(h: number, s: number, l: number, a = 1): string {
+  // Legacy comma `hsla()` for the alpha form: React Native's colour parser
+  // (web included) drops the modern `hsl(h s l / a)` syntax silently.
   return a < 1
-    ? `hsl(${h} ${s}% ${l}% / ${a})`
+    ? `hsla(${h}, ${s}%, ${l}%, ${a})`
     : `hsl(${h} ${s}% ${Math.max(0, Math.min(100, l))}%)`;
+}
+
+/**
+ * `color` at `alpha` (0–1). Theme tokens resolve to hex on web but
+ * `hsl(...)` on native, so appending a hex alpha (`${color}26`) only works on
+ * web — this goes through HSL and works for both.
+ */
+export function withAlpha(color: string, alpha: number): string {
+  const { h, s, l } = parseHsl(color);
+  return hsl(h, s, l, alpha);
 }

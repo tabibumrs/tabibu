@@ -237,11 +237,7 @@ export function MobileBar() {
               accessibilityLabel="Search"
               className="items-center justify-center"
             >
-              <IconSymbol
-                name="magnifyingglass"
-                size={22}
-                color={c.labelMuted}
-              />
+              <IconSymbol name="magnifyingglass" size={22} color={c.label} />
             </HapticPressable>
           </Glass>
         </GlassContainer>

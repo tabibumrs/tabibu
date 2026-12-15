@@ -36,6 +36,13 @@ export interface CollapseProps extends Omit<ViewProps, 'children'> {
   /** Classes on the measured content, not on the clipping frame. */
   className?: string;
   duration?: number;
+  /**
+   * Unmount the body once it has finished closing, and mount it again on
+   * open — instead of keeping it rendered (and measured) while closed. Loses
+   * any state inside, so only for stateless bodies; worth it in long lists
+   * (DataRow), where every closed row otherwise keeps its whole body alive.
+   */
+  unmountOnClose?: boolean;
   children?: ReactNode;
 }
 
@@ -43,6 +50,7 @@ export function Collapse({
   open,
   className,
   duration = COLLAPSE_DURATION,
+  unmountOnClose = false,
   children,
   ...props
 }: CollapseProps) {
@@ -51,6 +59,11 @@ export function Collapse({
   const [animating, setAnimating] = useState(false);
   const progress = useSharedValue(open ? 1 : 0);
   const mounted = useRef(false);
+  // Whether the body is in the tree (unmountOnClose only). Set during render
+  // on open, so the content exists on the same commit to be measured; only
+  // cleared once a close has finished animating.
+  const [rendered, setRendered] = useState(open);
+  if (open && !rendered) setRendered(true);
 
   useEffect(() => {
     // The first pass is not a transition — a body that starts open should be
@@ -63,11 +76,14 @@ export function Collapse({
     if (reducedMotion) {
       progress.value = open ? 1 : 0;
       setAnimating(false);
+      if (!open) setRendered(false);
       return;
     }
     setAnimating(true);
     progress.value = withTiming(open ? 1 : 0, { duration }, (finished) => {
-      if (finished) runOnJS(setAnimating)(false);
+      if (!finished) return;
+      runOnJS(setAnimating)(false);
+      if (!open) runOnJS(setRendered)(false);
     });
   }, [open, reducedMotion, duration, progress]);
 
@@ -100,7 +116,7 @@ export function Collapse({
         className={cn(className)}
         {...props}
       >
-        {children}
+        {!unmountOnClose || rendered ? children : null}
       </View>
     </Animated.View>
   );

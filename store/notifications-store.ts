@@ -1,6 +1,6 @@
 /**
  * Notifications store — persisted channel prefs, plus the realtime
- * WebSocket connection (design.md §15), owned here because the backend
+ * WebSocket connection (docs/architecture.md, Realtime), owned here because the backend
  * route it talks to is registered by the notifications module (one store
  * per backend module). Data-handling only — connect/parse/expose via
  * subscribeToUpdates; no screen renders from it yet.
@@ -15,6 +15,11 @@ import {
 import { useSessionStore } from "@/store/session-store";
 import { SDKError } from "@/lib/api/http-client";
 import { toast } from "@/components/ui/toast";
+import * as notificationsApi from "@/lib/api/notifications";
+import type { QueryParams } from "@/lib/api/http-client";
+import type { ListMeta } from "@/types/api";
+import type { InboxItem } from "@/types/notifications";
+import type { Result } from "@/store/patients-store";
 import type {
   Envelope,
   NotificationPayload,
@@ -74,7 +79,7 @@ declare global {
 }
 
 /** Builds the WS URL fresh on every (re)connect — never snapshot this; the
- * active profile/token can change between attempts (design.md §7's "read
+ * active profile/token can change between attempts (docs/architecture.md's "read
  * live" rule). */
 function buildRealtimeUrl(): string {
   const { activeProfileId, profiles, activeToken } = useSessionStore.getState();
@@ -129,6 +134,17 @@ interface NotificationsState {
   setNotificationPref: (key: keyof NotificationPrefs, value: boolean) => void;
   status: ConnectionStatus;
   notifications: NotificationPayload[];
+
+  /** The signed-in person's inbox (GET /notifications), newest first —
+   * what the Notifications screen and the dashboard card render. Refetched
+   * whenever a realtime notification arrives. */
+  inbox: InboxItem[];
+  inboxMeta: ListMeta | null;
+  unread: number;
+  fetchInbox: (params?: QueryParams) => Promise<Result<InboxItem[]>>;
+  fetchUnread: () => Promise<void>;
+  markRead: (id: string) => Promise<void>;
+  markAllRead: () => Promise<void>;
   connect: () => void;
   disconnect: () => void;
   /** Reconnect now rather than waiting out the current backoff — call from
@@ -169,6 +185,7 @@ export const useNotificationsStore = create<NotificationsState>()((
           MAX_STORED_NOTIFICATIONS,
         );
         set({ notifications: next });
+        void get().fetchInbox();
         break;
       }
       case "update": {
@@ -176,7 +193,7 @@ export const useNotificationsStore = create<NotificationsState>()((
         break;
       }
       case "audit_log":
-        // Reserved — no backend writer publishes this yet (design.md §15 item 4).
+        // Reserved — no backend writer publishes this yet (docs/architecture.md, Realtime).
         break;
       default:
         break; // unrecognized type — ignore rather than throw, matching server tolerance
@@ -264,6 +281,49 @@ export const useNotificationsStore = create<NotificationsState>()((
     },
     status: client.getStatus(),
     notifications: [],
+
+    inbox: [],
+    inboxMeta: null,
+    unread: 0,
+    fetchInbox: async (params) => {
+      try {
+        const page = await notificationsApi.listInbox(getClient(), { per_page: 50, ...params });
+        set({ inbox: page.data ?? [], inboxMeta: page.options.meta });
+        void get().fetchUnread();
+        return { ok: true, data: page.data ?? [] };
+      } catch (err) {
+        return { ok: false, error: errorMessage(err) };
+      }
+    },
+    fetchUnread: async () => {
+      try {
+        set({ unread: await notificationsApi.unreadCount(getClient()) });
+      } catch {
+        // Badge stays as it was — not worth surfacing.
+      }
+    },
+    markRead: async (id) => {
+      const item = get().inbox.find((n) => n.id === id);
+      if (!item || item.isRead) return;
+      set((s) => ({
+        inbox: s.inbox.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+        unread: Math.max(0, s.unread - 1),
+      }));
+      try {
+        await notificationsApi.markRead(getClient(), id);
+      } catch {
+        void get().fetchInbox();
+      }
+    },
+    markAllRead: async () => {
+      set((s) => ({ inbox: s.inbox.map((n) => ({ ...n, isRead: true })), unread: 0 }));
+      try {
+        await notificationsApi.markAllRead(getClient());
+      } catch (err) {
+        toast.error("Couldn't mark notifications read", { description: errorMessage(err) });
+        void get().fetchInbox();
+      }
+    },
     // `disconnect()` doesn't close the socket immediately — it debounces by
     // one tick, because `_layout.tsx`'s connect/disconnect effect lives on
     // RootLayout, and Fast Refresh of a widely-imported non-component module

@@ -1,4 +1,9 @@
 import { useState, useEffect, useRef, type ReactElement } from "react";
+import {
+  resolveSummaryCards,
+  useSummaryCardsLayout,
+  useSummaryCardsTransition,
+} from "@/components/screens/screen-layout/summary-cards-layout";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -13,9 +18,6 @@ import { useUIStore } from "@/store/ui-store";
 import { duration } from "@/components/ui/animate";
 import {
   TOP_BAR_H,
-  CARD_H,
-  CARD_GAP,
-  CARDS_PADDING,
   HEADER_TOP_EXTRA,
   TAB_STRIP_H,
 } from "@/components/screens/screen-layout/constants";
@@ -41,7 +43,7 @@ interface ScreenLayoutTabsProps {
 }
 
 export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
-  const { select, md } = useBreakpoint();
+  const { md } = useBreakpoint();
   const insets = useSafeAreaInsets();
   const pinned = useUIStore((s) => s.sidebarPinned);
   const themeBackground = useThemeColor("background");
@@ -107,13 +109,13 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     handleTabChange(tabName);
   };
 
-  const cardCount = config.summaryCards?.length ?? 0;
-  const columns = select({ xs: 2, md: 4 }) ?? 2;
-  const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
-  const cardsAreaHeight =
-    cardRows > 0
-      ? CARDS_PADDING + cardRows * CARD_H + (cardRows - 1) * CARD_GAP
-      : 0;
+  // The active tab's cards — `summaryCards` can differ per tab — sized by
+  // the same hook the grid renders with, so the header always fits them.
+  const summaryCards = useSummaryCardsTransition(
+    resolveSummaryCards(config, activeTabName),
+  );
+  const { height: cardsAreaHeight, collapsedHeight: cardsCollapsedHeight } =
+    useSummaryCardsLayout(summaryCards.shown);
 
   // Full header height (expanded) and minimum (collapsed = just the top bar).
   // The library drives the translateY from expandedHeight down to collapsedHeight;
@@ -124,7 +126,12 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
     insets.top +
     HEADER_TOP_EXTRA +
     (config.headerExtraHeight ?? 0);
-  const collapsedHeight = TOP_BAR_H + insets.top;
+  // With cards, collapsed keeps the pill row they shrink into, pinned under
+  // the title row (plus the header's top breathing room it sits after).
+  const collapsedHeight =
+    TOP_BAR_H +
+    insets.top +
+    (cardsCollapsedHeight > 0 ? HEADER_TOP_EXTRA + cardsCollapsedHeight : 0);
 
   const targetPaddingLeft = config.ignoreSidebarInset
     ? 0
@@ -144,6 +151,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
   }));
 
   const ctx: ScreenLayoutContextValue = {
+    summaryCards,
     activeTab: activeTabName,
     onTabChange: handleTabChange,
     searchQuery,
@@ -177,6 +185,9 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
           headerHeight={expandedHeight}
           minHeaderHeight={collapsedHeight}
           allowHeaderOverscroll
+          // Mount each inner tab on first visit, not all up front — a patient
+          // detail screen has 16 tabs, and every push used to mount them all.
+          lazy
           onTabChange={({ tabName }) => handleLibraryTabChange(tabName)}
           headerContainerStyle={{
             backgroundColor: "transparent",
@@ -188,6 +199,7 @@ export function ScreenLayoutTabs({ config, children }: ScreenLayoutTabsProps) {
             <ProgressBlurView
               edge="top"
               tintColor={config.blurTintColor ?? themeBackground}
+              intensity={50}
               style={StyleSheet.absoluteFill}
             />
           )}

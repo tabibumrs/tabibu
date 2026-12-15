@@ -1,4 +1,9 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import {
+  resolveSummaryCards,
+  useSummaryCardsLayout,
+  useSummaryCardsTransition,
+} from "./summary-cards-layout";
 import { StyleSheet, View } from "react-native";
 import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
 import ParallaxScrollView from "@/components/ui/parallax-scroll-view/parallax-scroll-view";
@@ -23,9 +28,6 @@ import Animated, {
 } from "react-native-reanimated";
 import {
   TOP_BAR_H,
-  CARD_H,
-  CARD_GAP,
-  CARDS_PADDING,
   HEADER_TOP_EXTRA,
 } from "./constants";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -53,7 +55,7 @@ export function ScreenLayout({
   children,
   scrollable = true,
 }: ScreenLayoutProps) {
-  const { select, md } = useBreakpoint();
+  const { md } = useBreakpoint();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedOption, setSelectedOption] = useState("");
@@ -68,14 +70,13 @@ export function ScreenLayout({
   const pinned = useUIStore((s) => s.sidebarPinned);
   const backgroundColor = useThemeColor("background");
 
-  const cardCount = config.summaryCards?.length ?? 0;
-  const columns = select({ xs: 2, md: 4 }) ?? 2;
-  const cardRows = cardCount > 0 ? Math.ceil(cardCount / columns) : 0;
-
-  const cardsAreaHeight =
-    cardRows > 0
-      ? CARDS_PADDING + cardRows * CARD_H + (cardRows - 1) * CARD_GAP
-      : 0;
+  // The active tab's cards — `summaryCards` can differ per tab — sized by
+  // the same hook the grid renders with, so the header always fits them.
+  const summaryCards = useSummaryCardsTransition(
+    resolveSummaryCards(config, ""),
+  );
+  const { height: cardsAreaHeight, collapsedHeight: cardsCollapsedHeight } =
+    useSummaryCardsLayout(summaryCards.shown);
 
   const expandedHeight =
     TOP_BAR_H +
@@ -83,7 +84,9 @@ export function ScreenLayout({
     insets.top +
     HEADER_TOP_EXTRA +
     (config.headerExtraHeight ?? 0);
-  const collapsedHeight = TOP_BAR_H + insets.top + HEADER_TOP_EXTRA;
+  // Collapsed keeps the pill row the summary cards shrink into.
+  const collapsedHeight =
+    TOP_BAR_H + insets.top + HEADER_TOP_EXTRA + cardsCollapsedHeight;
 
   const targetPaddingLeft = config.ignoreSidebarInset
     ? 0
@@ -104,6 +107,7 @@ export function ScreenLayout({
   }));
 
   const ctx: ScreenLayoutContextValue = {
+    summaryCards,
     activeTab: "",
     onTabChange: () => {},
     searchQuery,

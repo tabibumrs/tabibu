@@ -7,7 +7,7 @@
  * module-level only; fine-grained permissions are enforced by the backend.
  *
  * Adding a module means adding one entry here — ScreenModule, CASL subjects,
- * icons, and quick actions are all derived from it. See design.md §2, §8.
+ * icons, and quick actions are all derived from it. See docs/architecture.md, Layout.
  *
  * Visibility is `requiredPrivilege` (can this user see it) AND, for
  * `departmentGated` modules, `hasMatchingDepartment` (does this hospital run
@@ -43,6 +43,7 @@ export type ModuleEntry = {
    * Backend privilege string that grants access to this module (e.g.
    * "patients:read"). Modules with "always" are visible to every signed-in
    * user (dashboard, settings) — they don't require a specific privilege.
+   * A trailing ":*" ("admin:*") matches any privilege under that prefix.
    */
   readonly requiredPrivilege: string | "always";
   /** Heading this module sits under in the expanded sidebar rail. */
@@ -96,6 +97,15 @@ export const MODULE_REGISTRY = {
       sfSymbol: "heart.text.square",
       needsPatient: true,
     },
+  },
+  appointments: {
+    id: "appointments",
+    label: "Appointments",
+    caslSubject: "Appointments",
+    sfSymbol: "calendar",
+    requiredPrivilege: "visits:read",
+    group: "Clinical",
+    quickAction: { label: "Book Appointment", sfSymbol: "calendar.badge.plus" },
   },
   visits: {
     id: "visits",
@@ -167,9 +177,11 @@ export const MODULE_REGISTRY = {
     label: "Reports",
     caslSubject: "Reports",
     sfSymbol: "chart.xyaxis.line",
-    requiredPrivilege: "reports:read",
+    // No backend reports:* privilege exists — the screen is built from
+    // GET /dashboard, which already gates each section by role, so every
+    // signed-in user sees the reports their role allows.
+    requiredPrivilege: "always",
     group: "Insights",
-    departmentGated: true,
   },
   inventory: {
     id: "inventory",
@@ -192,7 +204,8 @@ export const MODULE_REGISTRY = {
     label: "Admin",
     caslSubject: "Admin",
     sfSymbol: "shield.fill",
-    requiredPrivilege: "admin:users:manage",
+    // Any admin:* privilege — each tab checks its own (users, roles, …).
+    requiredPrivilege: "admin:*",
     group: "Administration",
   },
   settings: {

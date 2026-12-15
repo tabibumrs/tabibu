@@ -115,3 +115,12 @@ export async function listQueue(
 ): Promise<ListResponse<PatientQueueEntry>> {
   return client.get("/v1/patients/queue", { params });
 }
+
+/** DELETE /patients/:id?reason= — soft delete (void). */
+export async function voidPatient(
+  client: HttpClient,
+  id: string,
+  reason?: string,
+): Promise<void> {
+  await client.delete(`/v1/patients/${id}`, { params: { reason } });
+}

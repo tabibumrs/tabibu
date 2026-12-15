@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter, useSegments } from "expo-router";
 import {
   MODULE_REGISTRY,
   activeModuleFromPathname,
@@ -20,6 +20,7 @@ const lastPathByTab: Partial<Record<string, string>> = {};
  */
 export function useModuleNav() {
   const pathname = usePathname();
+  const segments = useSegments();
   const router = useRouter();
   const starred = useUIStore((st) => st.starred);
   const toggleStar = useUIStore((st) => st.toggleStar);
@@ -57,10 +58,14 @@ export function useModuleNav() {
   }, [accessible]);
 
   // Keeps lastPathByTab current — read at press time inside navigate(), see
-  // below.
+  // below. Only paths inside the tabs shell count: a root detail screen
+  // (/patients/[id] opened from Visits) shares its module's URL prefix but
+  // isn't part of that tab — remembering it would send the Patients tab
+  // back to whichever patient was last opened from anywhere.
+  const inTabs = segments[0] === "(tabs)";
   useEffect(() => {
-    lastPathByTab[activeTab] = pathname;
-  }, [activeTab, pathname]);
+    if (inTabs) lastPathByTab[activeTab] = pathname;
+  }, [activeTab, pathname, inTabs]);
 
   // Navigating to a tab's bare root (e.g. "/patients") resets its stack to
   // index, discarding e.g. /patients/[id] — TabRouter never touches nested

@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { profileSheet } from "@/components/auth/profile-sheet";
 import { SettingsScreen, SettingsSection, SettingsRow } from "@/components/settings";
 import type { ScreenLayoutConfig } from "@/types/screen-layout";
 import { Alert } from "@/components/ui/alert";
@@ -41,7 +42,7 @@ export default function AccountScreen() {
       <SettingsSection>
         <SettingsRow
           label="Add account"
-          onPress={() => router.push("/add-profile")}
+          onPress={() => profileSheet.open({ step: "server" })}
         />
       </SettingsSection>
 

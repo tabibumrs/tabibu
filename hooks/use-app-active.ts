@@ -3,7 +3,7 @@ import { AppState, type AppStateStatus } from "react-native";
 
 /**
  * Calls onActive whenever the app returns to the foreground — for a realtime
- * reconnect check (design.md §15), since a backgrounded app's socket can be
+ * reconnect check (docs/architecture.md, Realtime), since a backgrounded app's socket can be
  * dropped by the OS with no close event ever firing.
  *
  * `onActive` is always called fresh (via ref), so it never needs memoizing.

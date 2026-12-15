@@ -12,16 +12,20 @@ import { Switch } from "@/components/ui/switch";
 import { useExtensionsStore } from "@/store/extensions-store";
 import type { Extension } from "@/types/extensions";
 import { Spinner } from "@/components/ui/spinner";
+import { forms } from "@/lib/forms/runtime";
 
 const CONFIG: ScreenLayoutConfig = {
   module: "extensions",
   title: "Extensions",
   subtitle: "Manage integrations and add-ons",
   summaryCards: [
-    { id: "installed", title: "Installed", value: "—", subtitle: "Total installed" },
-    { id: "enabled", title: "Enabled", value: "—", subtitle: "Currently running" },
-    { id: "disabled", title: "Disabled", value: "—", subtitle: "Stopped" },
-    { id: "updates", title: "Updates", value: "—", subtitle: "Available" },
+    { id: "installed", title: "Installed", value: "—", subtitle: "Total installed", icon: "puzzlepiece.extension.fill", useLive: () => ({ value: useExtensionsStore((s) => s.extensions.length) }) },
+    { id: "running", title: "Running", value: "—", subtitle: "Up right now", icon: "play.circle", iconColor: "success", useLive: () => ({ value: useExtensionsStore((s) => s.extensions.filter((e) => e.status === "running").length) }) },
+    { id: "stopped", title: "Stopped", value: "—", subtitle: "Disabled or crashed", icon: "pause.circle", iconColor: "neutral", useLive: () => ({ value: useExtensionsStore((s) => s.extensions.filter((e) => e.status !== "running").length) }) },
+    { id: "with-ui", title: "With a UI", value: "—", subtitle: "Embedded screens", icon: "macwindow", iconColor: "info", useLive: () => ({ value: useExtensionsStore((s) => s.extensions.filter((e) => e.has_ui).length) }) },
+  ],
+  actions: [
+    { label: "Install extension", icon: "plus", primary: true, onPress: () => forms.open("extensions.install") },
   ],
   tabs: [
     { id: "installed", label: "Installed" },
@@ -77,7 +81,7 @@ function InstalledList() {
 
   if (extensions.length === 0) {
     return (
-      <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
+      <View className="items-center rounded-3xl bg-card px-4 py-12 mt-2 border-continuous">
         <Text className="text-sm font-medium text-foreground">No extensions installed</Text>
         <Text className="mt-1 text-sm text-muted-foreground">
           Install an extension from the Marketplace tab.
@@ -88,12 +92,12 @@ function InstalledList() {
 
   return (
     <View className="gap-2 pt-2">
-      <View className="overflow-hidden rounded-2xl border border-border bg-card border-continuous">
-        {extensions.map((ext, i) => (
+      {/* One grouped surface; rows part by spacing, never a line. */}
+      <View className="overflow-hidden rounded-3xl bg-card py-1 border-continuous">
+        {extensions.map((ext) => (
           <ExtensionRow
             key={ext.id}
             ext={ext}
-            last={i === extensions.length - 1}
             onToggle={(enabled) =>
               enabled ? enableExtension(ext.name) : disableExtension(ext.name)
             }
@@ -107,18 +111,16 @@ function InstalledList() {
 
 function ExtensionRow({
   ext,
-  last,
   onToggle,
   onPress,
 }: {
   ext: Extension;
-  last: boolean;
   onToggle: (enabled: boolean) => void;
   onPress: () => void;
 }) {
   return (
     <Pressable
-      className={`flex-row items-center gap-3 px-4 py-3.5 active:opacity-70 ${last ? "" : "border-b border-border"}`}
+      className="flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
       onPress={onPress}
     >
       <View className="flex-1 min-w-0 gap-1">
@@ -140,7 +142,7 @@ function ExtensionRow({
 
 function Marketplace() {
   return (
-    <View className="items-center rounded-2xl border border-border bg-card px-4 py-12 mt-2 border-continuous">
+    <View className="items-center rounded-3xl bg-card px-4 py-12 mt-2 border-continuous">
       <Text className="text-sm font-medium text-foreground">Coming soon</Text>
       <Text className="mt-1 text-sm text-muted-foreground">
         The extension marketplace is not yet available.

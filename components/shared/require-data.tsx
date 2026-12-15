@@ -53,7 +53,9 @@ export function RequireData<T>({ data, children }: RequireDataProps<T>) {
         animation="fade-in"
         className="p-0"
       >
-        <MorphingContainer.Item value="loading">
+        {/* No Glass in the loader, so it can unmount once hidden — otherwise
+            its spinner keeps animating off-screen after the data arrives. */}
+        <MorphingContainer.Item value="loading" unmountWhenHidden>
           <View style={size}>
             <FullScreenLoader />
           </View>

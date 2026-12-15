@@ -4,8 +4,8 @@
  * attributes) live in `store/persons-store.ts` instead — see its own doc
  * comment for why.
  */
+import { nav } from "@/lib/navigation";
 import { create } from "zustand";
-import { router } from "expo-router";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
 import {
@@ -118,13 +118,25 @@ interface PatientsState {
     queueId: number,
     body: UpdateQueueEntryRequest,
   ) => Promise<Result<PatientQueueEntry>>;
-  /** GET /patients/queue — stateless passthrough (no store-level caching,
-   * same shape as `visits-store.ts`'s `fetchVisits`) since each caller
-   * (triage/visits/clinical screens, the chart's own queue lookup) holds
-   * its own fetched page rather than sharing one global list. */
+  /** DELETE /patients/:id — void (soft delete). */
+  voidPatient: (id: string, reason?: string) => Promise<Result<void>>;
+  /** GET /patients/queue — always asks for `include=patient`, so every
+   * entry's patient (name, photo, demographics) comes back with the page
+   * itself rather than being looked up in the separately fetched `patients`
+   * list. Caches each result into `queues[coreParamsKey(params)]` (same
+   * keying as `lists`) and merges the resolved patients into
+   * `queuePatients`. */
   fetchQueue: (
     params?: QueryParams,
   ) => Promise<Result<ListResponse<PatientQueueEntry>>>;
+  /** Every `fetchQueue(...)` result this session, keyed like `lists`. */
+  queues: Record<
+    string,
+    { data: PatientQueueEntry[]; options: ListOptions | null }
+  >;
+  /** Patients resolved by the queue's `include=patient`, by patient id —
+   * realtime-patched alongside `lists` by handlePatientsUpdate. */
+  queuePatients: Record<string, Patient>;
 }
 
 type SetPatientsState = (
@@ -175,9 +187,22 @@ function handlePatientsUpdate(set: SetPatientsState) {
         lists[key] = { ...entry, data };
       }
       const global = lists[GLOBAL_LIST_KEY];
+      // A queued patient's row reads from queuePatients — keep it current
+      // (and drop it on void) without refetching the queue.
+      let queuePatients = s.queuePatients;
+      if (patient.id in queuePatients) {
+        queuePatients = { ...queuePatients };
+        if (update.action === "voided") delete queuePatients[patient.id];
+        else queuePatients[patient.id] = patient;
+      }
       return global
-        ? { lists, patients: global.data, listOptions: global.options }
-        : { lists };
+        ? {
+            lists,
+            queuePatients,
+            patients: global.data,
+            listOptions: global.options,
+          }
+        : { lists, queuePatients };
     });
 
     const onPatientsScreen =
@@ -201,10 +226,7 @@ function handlePatientsUpdate(set: SetPatientsState) {
           label: "View",
           showButton: false,
           onClick: () =>
-            router.push({
-              pathname: "/patients/[id]",
-              params: { id: patient.id, name },
-            }),
+            nav.patient(patient.id, name),
         },
       },
     );
@@ -219,6 +241,8 @@ export const usePatientsStore = create<PatientsState>((set) => {
     listOptions: null,
     lists: { [GLOBAL_LIST_KEY]: { data: [], options: null } },
     patientMeta: null,
+    queues: {},
+    queuePatients: {},
 
     fetchPatients: async (params) => {
       try {
@@ -321,9 +345,32 @@ export const usePatientsStore = create<PatientsState>((set) => {
       }
     },
 
+    voidPatient: async (id, reason) => {
+      try {
+        await patientsApi.voidPatient(getClient(), id, reason);
+        return { ok: true, data: undefined };
+      } catch (err) {
+        return { ok: false, error: errorMessage(err) };
+      }
+    },
+
     fetchQueue: async (params) => {
       try {
-        const page = await patientsApi.listQueue(getClient(), params);
+        const page = await patientsApi.listQueue(getClient(), {
+          ...params,
+          include: "patient",
+        });
+        const resolved = (page.included?.patient ?? {}) as Record<
+          string,
+          Patient
+        >;
+        set((s) => ({
+          queues: {
+            ...s.queues,
+            [coreParamsKey(params)]: { data: page.data, options: page.options },
+          },
+          queuePatients: { ...s.queuePatients, ...resolved },
+        }));
         return { ok: true, data: page };
       } catch (err) {
         return { ok: false, error: errorMessage(err) };

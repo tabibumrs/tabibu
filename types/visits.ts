@@ -135,3 +135,43 @@ export interface EncounterDiagnosisEntry {
   diagnosed_at: string;
   created_at: string;
 }
+
+export type AppointmentStatus =
+  | "scheduled"
+  | "rescheduled"
+  | "ongoing"
+  | "completed"
+  | "cancelled";
+
+/** Mirrors `visits/models.Appointment` — one booking in a department's
+ * diary. Derived from the visits module (backend has no separate
+ * appointments module); check-in opens the visit. */
+export interface Appointment {
+  id: number;
+  patient_id: string;
+  department_id: number;
+  staff_id?: string;
+  scheduled_at: string;
+  duration_mins: number;
+  status: AppointmentStatus;
+  booking_origin?: string;
+  created_at: string;
+  created_by?: string;
+}
+
+export interface CreateAppointmentRequest {
+  patient_id: string;
+  department_id: number;
+  staff_id?: string;
+  scheduled_at: string;
+  duration_mins?: number;
+  booking_origin?: string;
+}
+
+export interface UpdateAppointmentRequest {
+  department_id?: number;
+  staff_id?: string;
+  scheduled_at?: string;
+  duration_mins?: number;
+  status?: "cancelled" | "completed";
+}

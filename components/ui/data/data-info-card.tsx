@@ -2,17 +2,13 @@ import { useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Button } from "@/components/ui/button";
-import { Grid } from "@/components/ui/grid";
 import { DynamicForm, type FieldOverrides } from "@/components/ui/dynamic-form";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { cn } from "@/lib/utils";
 import { DataActions, type DataAction } from "./actions";
-import {
-  DataGridCell,
-  resolveFields,
-  type DataRowConfig,
-} from "./field-format";
+import { resolveFields, type DataRowConfig } from "./field-format";
+import { DataDetailList, fieldDetailItems } from "./data-detail-list";
 import { useDebouncedWidth } from "./use-debounced-width";
 
 /**
@@ -26,10 +22,7 @@ import { useDebouncedWidth } from "./use-debounced-width";
  */
 
 export type DataInfoCardActionPlacement =
-  | "top-left"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-right";
+  "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 export interface DataInfoCardProps<T extends object> {
   title: string;
@@ -39,7 +32,7 @@ export interface DataInfoCardProps<T extends object> {
   /** View-mode field rendering — reuses DataRowFieldConfig, the same
    * field-resolution engine DataRow renders its own overflow Grid through. */
   config?: DataRowConfig<T>;
-  /** Grid columns for view-mode fields. @default 2 */
+  /** Max key–value columns for view-mode fields (fewer when narrow). @default 2 */
   columns?: number;
   actions?: DataAction<T>[];
   /** @default "top-right" */
@@ -75,7 +68,7 @@ export function DataInfoCard<T extends object>({
   className,
   children,
 }: DataInfoCardProps<T>) {
-  const primaryColor = useThemeColor("primary");
+  const foreground = useThemeColor("foreground");
   const { md } = useBreakpoint();
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [draft, setDraft] = useState<T>(data);
@@ -116,9 +109,12 @@ export function DataInfoCard<T extends object>({
       : undefined;
 
   const titleNode = (
-    <View className="flex-row items-center gap-2" onLayout={onTitleLayout}>
+    <View
+      className={cn("flex-row items-center gap-2", !isTop && "px-1")}
+      onLayout={onTitleLayout}
+    >
       {icon ? (
-        <IconSymbol name={icon as any} size={16} color={primaryColor} />
+        <IconSymbol name={icon as any} size={18} color={foreground} />
       ) : null}
       <Text className="text-lg font-semibold text-foreground">{title}</Text>
     </View>
@@ -127,11 +123,13 @@ export function DataInfoCard<T extends object>({
   const fields = resolveFields(data, config);
 
   return (
-    <View className={cn("gap-3 rounded-2xl bg-card p-5", className)}>
+    // The heading sits above the surface (Revolut's grouped sections); the
+    // box holds only the record's rows.
+    <View className={cn("gap-2", className)}>
       {isTop ? (
         <View
           className={cn(
-            "flex-row items-center justify-between gap-3",
+            "flex-row items-center justify-between gap-3 px-1",
             isLeft && "flex-row-reverse",
           )}
           onLayout={onHeaderLayout}
@@ -150,51 +148,54 @@ export function DataInfoCard<T extends object>({
         titleNode
       )}
 
-      {mode === "edit" ? (
-        <DynamicForm<T> model={draft} config={editConfig} onChange={setDraft} />
-      ) : children != null ? (
-        children
-      ) : (
-        <Grid
-          columns={columns}
-          data={fields}
-          keyExtractor={(f) => f.key}
-          renderItem={({ item }) => <DataGridCell field={item} data={data} />}
-          scrollEnabled={false}
-        />
-      )}
+      <View className="gap-3 rounded-3xl bg-card p-5 border-continuous">
+        {mode === "edit" ? (
+          <DynamicForm<T>
+            model={draft}
+            config={editConfig}
+            onChange={setDraft}
+          />
+        ) : children != null ? (
+          children
+        ) : (
+          <DataDetailList
+            items={fieldDetailItems(fields, data)}
+            maxColumns={columns}
+          />
+        )}
 
-      {mode === "edit" ? (
-        <View className="flex-row justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onPress={cancelEdit}
-            className="h-9 min-h-0 rounded-full px-4"
-            textClassName="text-sm"
+        {mode === "edit" ? (
+          <View className="flex-row justify-end gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onPress={cancelEdit}
+              className="h-9 min-h-0 rounded-full px-4"
+              textClassName="text-sm"
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onPress={save}
+              loading={saving}
+              className="h-9 min-h-0 rounded-full px-4"
+              textClassName="text-sm"
+            >
+              Save
+            </Button>
+          </View>
+        ) : !isTop && allActions.length > 0 ? (
+          <View
+            className={cn(
+              "flex-row items-center",
+              isLeft ? "justify-start" : "justify-end",
+            )}
           >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onPress={save}
-            loading={saving}
-            className="h-9 min-h-0 rounded-full px-4"
-            textClassName="text-sm"
-          >
-            Save
-          </Button>
-        </View>
-      ) : !isTop && allActions.length > 0 ? (
-        <View
-          className={cn(
-            "flex-row items-center",
-            isLeft ? "justify-start" : "justify-end",
-          )}
-        >
-          <DataActions actions={allActions} data={data} md={md} />
-        </View>
-      ) : null}
+            <DataActions actions={allActions} data={data} md={md} />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -68,7 +68,11 @@ export function rulesFromPrivileges(
     const mod = MODULES[moduleId];
     if (
       mod.requiredPrivilege === "always" ||
-      privilegeSet.has(mod.requiredPrivilege)
+      privilegeSet.has(mod.requiredPrivilege) ||
+      // "admin:*" — any privilege under that prefix (an admin screen whose
+      // tabs are each gated by their own privilege).
+      (mod.requiredPrivilege.endsWith(":*") &&
+        privileges.some((p) => p.startsWith(mod.requiredPrivilege.slice(0, -1))))
     ) {
       rules.push({ action: "view", subject: mod.caslSubject });
     }

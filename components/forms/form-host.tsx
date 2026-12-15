@@ -13,7 +13,7 @@ import { useFormRuntime } from "./use-form-runtime";
  * is the only presentation this routed path ever renders; a
  * "sheet"-presentation form is intercepted by lib/forms/runtime.ts's
  * forms.open() before it ever navigates here (see
- * components/forms/global-form-sheet-host.tsx). The registry is empty
+ * components/sheets/pages/form-page.tsx). The registry is empty
  * until lib/forms/patients (etc.) is imported for its registerForm() side
  * effect — until then every open resolves to the "Unknown form" fallback
  * below, which is expected/by-design, not a crash.

@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { View, Text } from "react-native";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { HapticPressable } from "@/components/ui/haptic-pressable";
 import { normalizeBackendUrl } from "@/lib/auth/profile";
@@ -96,9 +95,18 @@ export function BackendUrlStep({
         />
       </View>
 
-      <Button onPress={connect} loading={checking} className="w-full" size="md" haptic>
-        Connect
-      </Button>
+      <HapticPressable
+        glass
+        interactive
+        hapticsDisabled={false}
+        onPress={connect}
+        loading={checking}
+        className="w-full rounded-md h-11 flex flex-row items-center justify-center gap-2"
+        backgroundColor="primary"
+        radius={12}
+      >
+        <Text className="text-white font-semibold text-base">Connect</Text>
+      </HapticPressable>
     </View>
   );
 }

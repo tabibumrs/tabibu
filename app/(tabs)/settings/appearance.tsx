@@ -18,6 +18,8 @@ const CONFIG: ScreenLayoutConfig = {
   module: "settings",
   title: "Appearance",
   showBack: true,
+  // iOS 26+ pilot — the bar's back button and title morph from Settings.
+  nativeChrome: true,
 };
 
 const ACCENTS: AccentOption[] = [

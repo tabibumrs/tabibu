@@ -55,3 +55,24 @@ export function useAvatarGradientTint(shifted = false): string {
   const [, deep] = useAvatarGradientColors(shifted);
   return deep;
 }
+
+/**
+ * A deep, three-stop vertical gradient from the theme's primary hue — the
+ * backdrop for full-bleed identity surfaces (the person detail screen, the
+ * auth panel), after iOS Contacts' poster. Deliberately dark in *both*
+ * themes: a full screen of the light-mode avatar gradient is glare, and
+ * content on it is always drawn with the dark theme (ScopedTheme).
+ */
+export function useDeepGradientColors(): [string, string, string] {
+  const primary = useThemeColor("primary");
+  return useMemo(() => {
+    const { h, s } = parseHsl(primary);
+    const sat = Math.min(s, 45);
+    const hue = (shift: number) => (((h + shift) % 360) + 360) % 360;
+    return [
+      hsl(hue(8), sat, 32),
+      hsl(hue(0), sat, 18),
+      hsl(hue(-6), Math.min(sat, 30), 7),
+    ];
+  }, [primary]);
+}

@@ -1,1 +1,4 @@
-export { PersonGradientBackground } from "./person-gradient-background";
+export {
+  PersonGradientBackground,
+  PersonPhotoBackground,
+} from "./person-gradient-background";

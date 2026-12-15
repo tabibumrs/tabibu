@@ -45,13 +45,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { tv } from 'tailwind-variants';
 import { ChevronDownIcon } from '@/components/ui/icons';
-import { Collapse } from '@/components/ui/collapse';
+import { Collapse, COLLAPSE_DURATION } from '@/components/ui/collapse';
 import { Text, type TextProps, textChildren } from '@/components/ui/text';
 
 export type CollapsibleVariant = 'default' | 'surface' | 'ghost';
 
-/** Matches the chevron in `Accordion`, so the two read as the same control. */
-const INDICATOR_DURATION = 200;
 
 const collapsibleVariants = tv({
   slots: {
@@ -83,6 +81,7 @@ interface CollapsibleContextValue {
   toggle: () => void;
   isDisabled: boolean;
   variant: CollapsibleVariant;
+  duration: number;
 }
 
 const CollapsibleContext = createContext<CollapsibleContextValue | null>(null);
@@ -102,6 +101,13 @@ export interface CollapsibleProps extends ViewProps {
   onOpenChange?: (open: boolean) => void;
   /** Stops the trigger opening or closing it, and marks it disabled to a screen reader. */
   isDisabled?: boolean;
+  /**
+   * Open/close animation length in ms — the body's height and the chevron's
+   * rotation both follow it, so they stay in step. Lower it for a
+   * collapsible the user toggles constantly (e.g. DataRow), where the
+   * default would be felt over and over. @default COLLAPSE_DURATION (200)
+   */
+  duration?: number;
   children?: ReactNode;
 }
 
@@ -114,6 +120,7 @@ const CollapsibleRoot = forwardRef<View, CollapsibleProps>(
       defaultOpen = false,
       onOpenChange,
       isDisabled = false,
+      duration = COLLAPSE_DURATION,
       children,
       ...props
     },
@@ -130,8 +137,8 @@ const CollapsibleRoot = forwardRef<View, CollapsibleProps>(
     }, [isOpen, isControlled, onOpenChange]);
 
     const context = useMemo(
-      () => ({ open: isOpen, toggle, isDisabled, variant }),
-      [isOpen, toggle, isDisabled, variant]
+      () => ({ open: isOpen, toggle, isDisabled, variant, duration }),
+      [isOpen, toggle, isDisabled, variant, duration]
     );
 
     const { root } = collapsibleVariants({ variant });
@@ -196,7 +203,7 @@ export interface CollapsibleIndicatorProps extends ViewProps {
 /** Chevron that rotates 180° while the body is open. */
 const CollapsibleIndicator = forwardRef<View, CollapsibleIndicatorProps>(
   ({ className, children, ...props }, ref) => {
-    const { open, variant } = useCollapsible('Collapsible.Indicator');
+    const { open, variant, duration } = useCollapsible('Collapsible.Indicator');
     const { indicator } = collapsibleVariants({ variant });
     const reducedMotion = useReducedMotion();
     const progress = useSharedValue(open ? 1 : 0);
@@ -206,8 +213,8 @@ const CollapsibleIndicator = forwardRef<View, CollapsibleIndicatorProps>(
         ? open
           ? 1
           : 0
-        : withTiming(open ? 1 : 0, { duration: INDICATOR_DURATION });
-    }, [open, reducedMotion, progress]);
+        : withTiming(open ? 1 : 0, { duration });
+    }, [open, reducedMotion, progress, duration]);
 
     const style = useAnimatedStyle(() => ({
       transform: [{ rotate: `${progress.value * 180}deg` }],
@@ -226,6 +233,8 @@ CollapsibleIndicator.displayName = 'Collapsible.Indicator';
 
 export interface CollapsibleContentProps extends ViewProps {
   className?: string;
+  /** See Collapse's own `unmountOnClose` — drops the body while closed. */
+  unmountOnClose?: boolean;
   children?: ReactNode;
 }
 
@@ -235,12 +244,17 @@ export interface CollapsibleContentProps extends ViewProps {
  * while closed, not just visually.
  */
 const CollapsibleContent = forwardRef<View, CollapsibleContentProps>(
-  ({ className, children, ...props }, ref) => {
-    const { open, variant } = useCollapsible('Collapsible.Content');
+  ({ className, unmountOnClose, children, ...props }, ref) => {
+    const { open, variant, duration } = useCollapsible('Collapsible.Content');
     const { content, contentText } = collapsibleVariants({ variant });
 
     return (
-      <Collapse open={open} className={content({ className })}>
+      <Collapse
+        open={open}
+        duration={duration}
+        unmountOnClose={unmountOnClose}
+        className={content({ className })}
+      >
         <View
           ref={ref}
           accessibilityElementsHidden={!open}

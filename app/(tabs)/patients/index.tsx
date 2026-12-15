@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, type LayoutChangeEvent } from "react-native";
 import { router } from "expo-router";
+import { nav } from "@/lib/navigation";
 import {
   ScreenLayoutTabs,
   ScreenTabs,
   ScreenLayoutFlashList,
 } from "@/components/screens/screen-layout-tabs";
-import { MorphingContainer } from "@/components/ui/morphing-container";
 import {
   useScreenLayout,
   type ScreenLayoutConfig,
@@ -30,7 +29,7 @@ import type { Patient } from "@/types/patients";
 import type { Visit } from "@/types/visits";
 import type { ListOptions } from "@/types/api";
 import type { QueryParams } from "@/lib/api/http-client";
-import { coreParamsKey } from "@/lib/api/utils";
+import { coreParamsKey, paramsKey } from "@/lib/api/utils";
 import { ageFromBirthdate, listName } from "@/lib/format";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { useThemeMode } from "@/hooks/use-theme";
@@ -275,30 +274,13 @@ interface PatientListRowProps {
 }
 
 /**
- * Cross-fades a row's skeleton↔real-data swap via MorphingContainer instead
- * of the abrupt pop a plain `item ? <DataRow/> : <DataSkeletonRow/>` ternary
- * gives — FlashList v2 recycles (not remounts) each cell's own mounted tree
- * across a data change, so this component instance genuinely persists
- * across that swap and gets a real transition, not just a first-paint snap.
- *
- * MorphingContainer sizes each Item off its own intrinsic content, measured
- * from an *unconstrained* absolute box — fine for height (a row's height
- * legitimately differs skeleton vs. real, and should animate), but a list
- * row's *width* needs to span the full row (for truncation, trailing
- * content, and the tap target), which an unconstrained box can't resolve on
- * its own. So width is measured here, on the outer (normally-flowed, full
- * width) wrapper, and handed down explicitly to both Items instead.
+ * Plain skeleton↔row swap, no transition. A MorphingContainer here kept both
+ * the skeleton (with its infinite pulse) and the real row mounted in every
+ * FlashList cell of every tab, forever — far too much for a list row.
  */
 function PatientListRow({ item, onPress, actions }: PatientListRowProps) {
-  const [width, setWidth] = useState<number | null>(null);
-
-  function handleLayout(e: LayoutChangeEvent) {
-    const w = e.nativeEvent.layout.width;
-    setWidth((prev) => (prev === w ? prev : w));
-  }
-
-  const skeletonRow = <DataSkeletonRow />;
-  const dataRow = item ? (
+  if (!item) return <DataSkeletonRow />;
+  return (
     <DataRow<PatientRowData>
       key={item.id}
       id={item.id}
@@ -308,38 +290,15 @@ function PatientListRow({ item, onPress, actions }: PatientListRowProps) {
       actions={actions}
       avatarVariant="people"
     />
-  ) : null;
-
-  // Nothing to morph between yet — first layout pass, or width somehow
-  // never resolves (shouldn't happen inside a FlashList row, but falling
-  // back to the plain row rather than rendering nothing is the safe choice).
-  if (width == null) {
-    return <View onLayout={handleLayout}>{item ? dataRow : skeletonRow}</View>;
-  }
-
-  return (
-    <View onLayout={handleLayout}>
-      <MorphingContainer
-        value={item ? "data" : "skeleton"}
-        animation="fade-in"
-        className="p-0"
-      >
-        <MorphingContainer.Item value="skeleton">
-          <View style={{ width }}>{skeletonRow}</View>
-        </MorphingContainer.Item>
-        <MorphingContainer.Item value="data">
-          <View style={{ width }}>{dataRow}</View>
-        </MorphingContainer.Item>
-      </MorphingContainer>
-    </View>
   );
 }
 
 interface PatientsProps {
   tabId: string;
   /** Fixed baseline params for this tab, passed directly rather than via
-   * ctx.filterValues[tabId] — every tab mounts eagerly, so a visit-type tab
-   * can fetch before it's ever selected. */
+   * ctx.filterValues[tabId] — a tab can mount (and fetch) before its
+   * ctx.filterValues entry has been seeded by a tab switch, e.g. when a
+   * shared link lands directly on it. */
   presetParams?: QueryParams;
   /** Reports this tab's fetched catalog up to PatientsScreen, which builds
    * config.filters from whichever tab resolves first. */
@@ -366,6 +325,10 @@ function Patients({
     () => ({ ...presetParams, ...tabFilterValues }),
     [presetParams, tabFilterValues],
   );
+  // Content, not identity: re-seeding the same filters (a tab switch
+  // re-applying its preset) yields a new object with identical values,
+  // which must not refetch and tear the list down to skeletons again.
+  const filtersKey = paramsKey(appliedFilters);
   const fetchPatients = usePatientsStore((s) => s.fetchPatients);
   const { md } = useBreakpoint();
 
@@ -445,9 +408,9 @@ function Patients({
     // Deferred via microtask because load's first line synchronously calls
     // setLoading inside this effect — moves it outside the effect's own
     // synchronous body without any observable delay.
-    queueMicrotask(load);
+    queueMicrotask(() => load(1, PER_PAGE, !entry));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchPatients, appliedFilters, onListOptions]);
+  }, [fetchPatients, filtersKey, onListOptions]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -534,13 +497,10 @@ function Patients({
           item={item}
           onPress={() => {
             if (!item) return;
-            router.push({
-              pathname: "/patients/[id]",
-              params: {
-                id: item.id,
-                name: `${item.person.given_name} ${item.person.family_name}`,
-              },
-            });
+            nav.patient(
+              item.id,
+              `${item.person.given_name} ${item.person.family_name}`,
+            );
           }}
           actions={Actions}
         />

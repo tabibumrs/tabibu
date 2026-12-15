@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useFileSource } from "@/lib/media/source";
 import { Avatar as PanelAvatar, type AvatarSize } from "./panelui-avatar";
 
 export interface AvatarProps {
@@ -27,7 +27,7 @@ export interface AvatarProps {
   glass?: boolean;
 }
 
-/** Initials avatar on a muted circle (design.md §7), swapping to `photoUrl`
+/** Initials avatar on a muted circle (docs/design.md), swapping to `photoUrl`
  * once it's confirmed loadable. Resolves its own fallback text from
  * `given`/`family` — callers never compute initials themselves. */
 export function Avatar({
@@ -43,16 +43,13 @@ export function Avatar({
   const a = given?.trim()?.[0] ?? "";
   const b = family?.trim()?.[0] ?? "";
   const fallback = (a + b).toUpperCase() || "?";
-  // A new `{ uri }` object every render — even with `photoUrl` unchanged —
-  // reads to expo-image as a new source on native, canceling and
-  // restarting the fetch; a caller re-rendering faster than the image can
-  // finish loading (e.g. a toast pushing frequent progress updates) then
-  // never gets a load window long enough to complete. Memoized so the
-  // object reference only changes when `photoUrl` itself does.
-  const source = useMemo(
-    () => (photoUrl ? { uri: photoUrl } : undefined),
-    [photoUrl],
-  );
+  // Resolves a server-relative photo_url (`/v1/files/:id/content`) against
+  // the active backend and attaches auth on native. Memoized inside the
+  // hook: a new `{ uri }` object every render reads to expo-image as a new
+  // source on native, canceling and restarting the fetch — a caller
+  // re-rendering faster than the image can load (e.g. a toast pushing
+  // progress updates) would never see it finish.
+  const source = useFileSource(photoUrl);
 
   return (
     <PanelAvatar

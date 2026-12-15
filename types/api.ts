@@ -1,5 +1,5 @@
 /** Mirrors the backend's generic list-response envelope
- * (`pkg/listquery.Page[T]`, design.md §21) — every `List*` endpoint returns
+ * (`pkg/listquery.Page[T]`, tabibu-server/design.md §21) — every `List*` endpoint returns
  * this shape (see `ListResponse<T>` below), never a bare array; `options`
  * self-describes sort/filter support even before a screen has pagination
  * UI for it. */

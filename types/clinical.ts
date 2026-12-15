@@ -149,3 +149,42 @@ export interface PatientConditionEntry {
   created_at: string;
   created_by?: string;
 }
+
+export type DocumentStatus = "preliminary" | "final" | "amended" | "cancelled";
+
+/** Mirrors `clinical/models.ClinicalDocumentEntry` — a report, note or
+ * summary on the patient's chart; its type is a concept (resolved name
+ * included). Attachments live in the files store
+ * (resource_table "clinical_documents", kind "attachment"). */
+export interface ClinicalDocumentEntry {
+  id: number;
+  patient_id: string;
+  encounter_id?: number;
+  order_id?: number;
+  department_id?: number;
+  author_id: string;
+  concept_type_uuid: string;
+  concept_type_name?: string;
+  title?: string;
+  body: string;
+  recommendation?: string;
+  status: DocumentStatus;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CreateClinicalDocumentRequest {
+  concept_type_uuid: string;
+  body: string;
+  title?: string;
+  recommendation?: string;
+  encounter_id?: number;
+  department_id?: number;
+}
+
+export interface UpdateClinicalDocumentRequest {
+  title?: string;
+  body?: string;
+  recommendation?: string;
+  status?: DocumentStatus;
+}

@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { asyncStorage } from "@/lib/async-storage";
 import type { UISettings, RailPosition } from "@/types/ui-settings";
 import type { ScreenModule } from "@/lib/modules";
-import type { FormContext } from "@/types/forms";
 
 const BASE_MODULES: readonly ScreenModule[] = ["dashboard", "settings"];
 const STORAGE_PREFIX = "tabibu-ui-settings:";
@@ -98,13 +97,6 @@ interface UIState extends UISettings {
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
 
-  /** Set by lib/forms/runtime.ts's forms.open() for a "sheet"-presentation
-   * form — read by components/forms/global-form-sheet-host.tsx, mounted
-   * once at the app root, so a sheet-mode form can be triggered from
-   * anywhere without navigating (no URL change, no back-stack entry). */
-  activeFormSheet: { formId: string; context: FormContext } | null;
-  openFormSheet: (formId: string, context: FormContext) => void;
-  closeFormSheet: () => void;
 
   /**
    * Background operations in flight (pull-to-refresh, etc.) — a registry,
@@ -122,7 +114,58 @@ interface UIState extends UISettings {
   operations: RefreshOperation[];
   showRefreshOperation: (id: string, label?: string) => void;
   hideRefreshOperation: (id: string) => void;
+
+  /**
+   * The global sheet's page stacks — one per mounted SheetHost; the last
+   * entry is on screen. Pure state: SheetHost
+   * (components/sheets/sheet-host.tsx) presents/dismisses the native sheet
+   * from it, and lib/sheets/runtime.ts is the calling API. Ephemeral on
+   * purpose: a stack never outlives its screen, and multi-step forms keep
+   * their data in draft-store, not here.
+   */
+  sheetStacks: Record<string, SheetEntry[]>;
+  /** Which way the last change moved — drives the page slide direction. */
+  sheetDirection: Record<string, "forward" | "back">;
+  /** Mounted hosts, most recently focused last. `sheets.open` targets the
+   * last one — the screen the user is looking at. */
+  sheetHosts: string[];
+
+  registerSheetHost: (hostId: string) => void;
+  unregisterSheetHost: (hostId: string) => void;
+  focusSheetHost: (hostId: string) => void;
+  /** Replaces the host's stack with a single page. */
+  openSheet: (hostId: string, id: string, params?: SheetParams) => void;
+  pushSheet: (hostId: string, id: string, params?: SheetParams) => void;
+  /** Swaps the top page in place (a multi-step form resumed mid-way going
+   * back past where it was opened). */
+  replaceSheet: (
+    hostId: string,
+    id: string,
+    params?: SheetParams,
+    direction?: "forward" | "back",
+  ) => void;
+  popSheet: (hostId: string) => void;
+  /** Pops until `depth` pages remain (≥ 1). */
+  popSheetTo: (hostId: string, depth: number) => void;
+  clearSheet: (hostId: string) => void;
 }
+
+export type SheetParams = Record<string, string | undefined>;
+
+export interface SheetEntry {
+  /** Unique per push — the same page pushed twice is two entries. */
+  key: string;
+  /** A registered sheet page id (lib/sheets/registry.ts). */
+  id: string;
+  params: SheetParams;
+}
+
+let nextSheetKey = 0;
+const sheetEntry = (id: string, params: SheetParams = {}): SheetEntry => ({
+  key: `${id}#${nextSheetKey++}`,
+  id,
+  params,
+});
 
 export interface RefreshOperation {
   id: string;
@@ -247,9 +290,6 @@ export const useUIStore = create<UIState>()((set, get) => ({
 
   setSearchOpen: (open) => set({ searchOpen: open }),
 
-  activeFormSheet: null,
-  openFormSheet: (formId, context) => set({ activeFormSheet: { formId, context } }),
-  closeFormSheet: () => set({ activeFormSheet: null }),
 
   operations: [],
   showRefreshOperation: (id, label = "Refreshing") =>
@@ -258,4 +298,78 @@ export const useUIStore = create<UIState>()((set, get) => ({
     })),
   hideRefreshOperation: (id) =>
     set((s) => ({ operations: s.operations.filter((op) => op.id !== id) })),
+
+  sheetStacks: {},
+  sheetDirection: {},
+  sheetHosts: [],
+
+  registerSheetHost: (hostId) =>
+    set((s) => ({
+      sheetHosts: [...s.sheetHosts.filter((h) => h !== hostId), hostId],
+    })),
+  unregisterSheetHost: (hostId) =>
+    set((s) => {
+      const { [hostId]: _gone, ...sheetStacks } = s.sheetStacks;
+      return {
+        sheetHosts: s.sheetHosts.filter((h) => h !== hostId),
+        sheetStacks,
+      };
+    }),
+  focusSheetHost: (hostId) =>
+    set((s) =>
+      s.sheetHosts[s.sheetHosts.length - 1] === hostId
+        ? s
+        : { sheetHosts: [...s.sheetHosts.filter((h) => h !== hostId), hostId] },
+    ),
+  openSheet: (hostId, id, params) =>
+    set((s) => ({
+      sheetStacks: { ...s.sheetStacks, [hostId]: [sheetEntry(id, params)] },
+      sheetDirection: { ...s.sheetDirection, [hostId]: "forward" },
+    })),
+  pushSheet: (hostId, id, params) =>
+    set((s) => ({
+      sheetStacks: {
+        ...s.sheetStacks,
+        [hostId]: [...(s.sheetStacks[hostId] ?? []), sheetEntry(id, params)],
+      },
+      sheetDirection: { ...s.sheetDirection, [hostId]: "forward" },
+    })),
+  replaceSheet: (hostId, id, params, direction = "forward") =>
+    set((s) => {
+      const stack = s.sheetStacks[hostId] ?? [];
+      return {
+        sheetStacks: {
+          ...s.sheetStacks,
+          [hostId]: [...stack.slice(0, -1), sheetEntry(id, params)],
+        },
+        sheetDirection: { ...s.sheetDirection, [hostId]: direction },
+      };
+    }),
+  popSheet: (hostId) =>
+    set((s) => {
+      const stack = s.sheetStacks[hostId] ?? [];
+      if (stack.length <= 1) return s;
+      return {
+        sheetStacks: { ...s.sheetStacks, [hostId]: stack.slice(0, -1) },
+        sheetDirection: { ...s.sheetDirection, [hostId]: "back" },
+      };
+    }),
+  popSheetTo: (hostId, depth) =>
+    set((s) => {
+      const stack = s.sheetStacks[hostId] ?? [];
+      const keep = Math.max(1, depth);
+      if (stack.length <= keep) return s;
+      return {
+        sheetStacks: { ...s.sheetStacks, [hostId]: stack.slice(0, keep) },
+        sheetDirection: { ...s.sheetDirection, [hostId]: "back" },
+      };
+    }),
+  clearSheet: (hostId) =>
+    set((s) => ({ sheetStacks: { ...s.sheetStacks, [hostId]: [] } })),
 }));
+
+/** The host `sheets.open` would target right now. */
+export function focusedSheetHost(): string | undefined {
+  const { sheetHosts } = useUIStore.getState();
+  return sheetHosts[sheetHosts.length - 1];
+}

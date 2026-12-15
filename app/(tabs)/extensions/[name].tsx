@@ -19,10 +19,14 @@ import { ExtensionWebView } from "@/components/extension/ExtensionWebView";
 import { useExtensionsStore } from "@/store/extensions-store";
 import type { Extension } from "@/types/extensions";
 import { formatDate } from "@/lib/format";
+import { ExtensionLogs } from "@/components/extension/extension-logs";
+import { toast } from "@/components/ui/toast";
+import { useThemeColor } from "@/hooks/use-theme-color";
 
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "config", label: "Config" },
+  { id: "logs", label: "Logs" },
   { id: "ui", label: "UI" },
 ];
 
@@ -72,6 +76,8 @@ function Body({ ext }: { ext: Extension }) {
       return <ConfigTab ext={ext} />;
     case "ui":
       return <UITab ext={ext} />;
+    case "logs":
+      return <ExtensionLogs name={ext.name} running={ext.status === "running"} />;
     default:
       return <OverviewTab ext={ext} />;
   }
@@ -139,6 +145,7 @@ function OverviewTab({ ext }: { ext: Extension }) {
     }
   };
 
+  const primary = useThemeColor("primary");
   const handleReload = async () => {
     setReloading(true);
     try {
@@ -148,6 +155,15 @@ function OverviewTab({ ext }: { ext: Extension }) {
     } finally {
       setReloading(false);
     }
+  };
+
+  const [updating, setUpdating] = useState(false);
+  const handleUpdate = async () => {
+    setUpdating(true);
+    const res = await useExtensionsStore.getState().updateExtension(ext.name);
+    setUpdating(false);
+    if (!res.ok) toast.error("Update failed", { description: res.error });
+    else toast.success(`${ext.name} is up to date`);
   };
 
   const handleRemove = async () => {
@@ -208,10 +224,20 @@ function OverviewTab({ ext }: { ext: Extension }) {
             onPress={handleReload}
             disabled={reloading}
             icon={
-              <IconSymbol name="arrow.clockwise" size={15} color="#7C3AED" />
+              <IconSymbol name="arrow.clockwise" size={15} color={primary} />
             }
           >
             {reloading ? "Reloading…" : "Reload"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full px-4"
+            onPress={handleUpdate}
+            disabled={updating}
+            icon={<IconSymbol name="square.and.arrow.down" size={15} color={primary} />}
+          >
+            {updating ? "Updating…" : "Update"}
           </Button>
           <Button
             variant="outline"

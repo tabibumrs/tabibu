@@ -20,6 +20,9 @@ interface SingleStepFormOptions<TValues extends FormValues> {
   describeContext?: (context: FormContext) => string;
   /** "screen" (default) or "sheet" — see FormDefinition's own doc comment. */
   presentation?: "screen" | "sheet";
+  /** Prefill — an edit form reads the record it was opened for (by an id
+   * in `context`) out of its store. Synchronous, like `initialDraft`. */
+  initialValues?: (context: FormContext) => Partial<TValues>;
 }
 
 interface SingleStepDraft extends FormDraft, FormValues {}
@@ -74,7 +77,8 @@ export function singleStepForm<TValues extends FormValues>(
     label: opts.label,
     presentation: opts.presentation,
     describeContext: opts.describeContext,
-    initialDraft: () => ({ step: 0, savedStep: -1 }) as SingleStepDraft,
+    initialDraft: (context) =>
+      ({ step: 0, savedStep: -1, ...opts.initialValues?.(context) }) as SingleStepDraft,
     steps: [
       {
         id: "fields",

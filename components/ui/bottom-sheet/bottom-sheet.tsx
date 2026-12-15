@@ -5,16 +5,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import {
   TrueSheet,
   type SheetDetent,
   BackgroundBlur,
 } from "@lodev09/react-native-true-sheet";
-import { HapticPressable } from "@/components/ui/haptic-pressable";
-import { IconSymbol } from "@/components/ui/icon-symbol";
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { SheetHeaderChrome, type SheetMenuItem } from "./sheet-header-chrome";
 import { InsideBottomSheetProvider } from "./bottom-sheet-context";
 import {
   SheetActions,
@@ -22,6 +19,7 @@ import {
   type SheetAction,
 } from "./sheet-actions";
 import { useSheetScroll } from "./use-sheet-scroll";
+import { useLazyContent } from "./use-lazy-sheet";
 import { useSheetBackground } from "./use-sheet-background";
 
 export interface BottomSheetMethods {
@@ -66,6 +64,17 @@ export interface BottomSheetProps {
    * Meaningless (never rendered) when `dismissable` isn't `false`.
    */
   onRequestClose?: () => void;
+  /** Centred title in the sheet's top bar, between the X and the menu. */
+  title?: string;
+  /**
+   * Secondary actions, behind a glass ellipsis in the top-right corner —
+   * opened as the platform's own menu (SwiftUI on iOS, Compose on Android,
+   * the styled panel on web). For verbs that don't earn a footer action.
+   */
+  menu?: SheetMenuItem[];
+  /** Back chevron in the top-left slot, for a sheet that steps through its
+   * own content — the sheet stays open; the caller decides what "back" is. */
+  onBack?: () => void;
 }
 
 /**
@@ -102,24 +111,28 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
       onDismiss,
       dismissable = true,
       onRequestClose,
+      title,
+      menu,
+      onBack,
     },
     ref,
   ) {
     const { onDetentChange: handleDetentChange, ...background } =
       useSheetBackground();
-    const foreground = useThemeColor("foreground");
 
     const sheetRef = useRef<TrueSheet>(null);
+
+    const lazy = useLazyContent(sheetRef);
     const scroll = useSheetScroll();
     const hasActions = !!actions?.length;
 
     useImperativeHandle(
       ref,
       () => ({
-        present: () => sheetRef.current?.present() ?? Promise.resolve(),
+        present: lazy.present,
         dismiss: () => sheetRef.current?.dismiss() ?? Promise.resolve(),
       }),
-      [],
+      [lazy.present],
     );
 
     function handleClosePress() {
@@ -130,44 +143,23 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
       void sheetRef.current?.dismiss();
     }
 
-    const resolvedHeader =
-      dismissable === false ? (
-        // minHeight is unconditional, not `header ? undefined : 56` — this
-        // View's own height is what TrueSheetHeaderViewNativeComponent
-        // measures and sizes its native container to (see
-        // TrueSheetHeaderView.mm/.kt: `headerViewDidChangeSize`), and a
-        // child positioned via `position: absolute` doesn't contribute to
-        // that measurement at all. Leaving this `undefined` whenever a real
-        // `header` is passed let the button's own bounds (top:12 + 40 tall
-        // = 52px) extend past a short header's actual measured height —
-        // past the header's real native bounds, the tap never reaches our
-        // Pressable; it lands on the sheet's own chrome/backdrop instead,
-        // which is why the X looked pressable but silently did nothing.
-        <View style={{ minHeight: 56 }}>
-          {header}
-          <View
-            pointerEvents="box-none"
-            style={{ position: "absolute", top: 12, left: 16, zIndex: 10 }}
-          >
-            <HapticPressable
-              glass
-              interactive
-              radius={20}
-              onPress={handleClosePress}
-              style={{
-                width: 40,
-                height: 40,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <IconSymbol name="xmark" size={16} color={foreground} />
-            </HapticPressable>
-          </View>
-        </View>
-      ) : (
-        header
-      );
+    const resolvedHeader = (
+      <SheetHeaderChrome
+        header={header}
+        title={title}
+        showClose={dismissable === false}
+        onClose={handleClosePress}
+        onBack={onBack}
+        menu={menu}
+      />
+    );
+
+    // No shell at all until present() is called — see useLazyContent. A
+    // mounted TrueSheet allocates a native view controller and is held in the
+    // library's own (strong) native view registry, so a screen that merely
+    // *has* a sheet — every ScreenLayoutTabs screen's filter sheet, pushed
+    // again on every detail screen — used to pin one per push.
+    if (!lazy.active) return null;
 
     return (
       <TrueSheet
@@ -186,7 +178,10 @@ export const BottomSheet = forwardRef<BottomSheetMethods, BottomSheetProps>(
           ) : undefined
         }
         {...background}
-        onDidDismiss={onDismiss}
+        onDidDismiss={() => {
+          lazy.onDidDismiss();
+          onDismiss?.();
+        }}
         onDetentChange={handleDetentChange}
       >
         <InsideBottomSheetProvider value={true}>

@@ -22,7 +22,7 @@
 @layer theme {
     :root {
         @variant light {
-            --color-background: hsl(240, 18.519%, 94.706%);
+            --color-background: hsl(60, 5.882%, 96.667%);
             --color-foreground: hsl(240 10% 3.9%);
             --color-card: hsl(0 0% 100%);
             --color-card-foreground: hsl(240 10% 3.9%);

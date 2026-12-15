@@ -1,7 +1,7 @@
 /**
  * RefreshIndicatorHost — mounted once at the app root, immediately before
  * `<Toaster/>` so it paints on top (render order is stacking order, same as
- * `GlobalFormSheetHost`/`AlertHost`). See `store/ui-store.ts`'s comment on
+ * `SheetHost`/`AlertHost`). See `store/ui-store.ts`'s comment on
  * `operations` for why this must live here rather than in each scroll view.
  *
  * Always mounted, never gated on `operations.length` — its presence scrubs

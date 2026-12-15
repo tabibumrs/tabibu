@@ -69,7 +69,15 @@ export function ScreenLayoutTabsHeader({
 
   return (
     <>
-      <Animated.View style={[contentStyle, { zIndex: 3 }]}>
+      {/* Exactly expandedHeight tall: the collapsible-tab-view slides the
+          header by its *measured* height minus minHeaderHeight, so content
+          shorter than expandedHeight (it doesn't draw HEADER_TOP_EXTRA)
+          stopped the slide short of collapseRange — the summary cards never
+          finished shrinking into one pill row, and sat low enough for the
+          tab strip below to cover them. */}
+      <Animated.View
+        style={[contentStyle, { zIndex: 3, height: expandedHeight }]}
+      >
         <ScreenHeaderRow
           config={config}
           collapse={top}

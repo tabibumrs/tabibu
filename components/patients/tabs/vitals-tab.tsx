@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { ScreenLayoutScrollView } from "@/components/screens/screen-layout-tabs";
 import {
-  DataInfoCard,
   DataRow,
   DataFlashList,
   DataFooter,
@@ -12,6 +11,7 @@ import {
 import { EmptyTab } from "@/components/shared/empty-tab";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClinicalStore } from "@/store/clinical-store";
+import { VitalsSummary } from "./vitals-summary";
 import type { Patient } from "@/types/patients";
 import type { VitalsEntry, VitalObservation } from "@/types/clinical";
 
@@ -58,47 +58,6 @@ const vitalsRowConfig: DataRowConfig<VitalsRowView> = {
     columns: 2,
   },
 };
-
-function obsTone(v: VitalObservation): "danger" | "warning" | undefined {
-  if (v.is_critical) return "danger";
-  if (v.interpretation && v.interpretation !== "normal") return "warning";
-  return undefined;
-}
-
-function StatBox({
-  label,
-  value,
-  unit,
-  tone,
-}: {
-  label: string;
-  value: string;
-  unit?: string;
-  tone?: "danger" | "warning";
-}) {
-  const box =
-    tone === "danger"
-      ? "border-danger bg-danger-soft"
-      : tone === "warning"
-        ? "border-warning bg-warning-soft"
-        : "border-transparent";
-  return (
-    <View
-      className={`min-w-24 gap-0.5 rounded-2xl border-continuous border px-3 py-2 ${box}`}
-    >
-      <Text className="text-xs text-muted-foreground">{label}</Text>
-      <Text className="text-base font-bold tabular-nums text-foreground">
-        {value}
-        {unit ? (
-          <Text className="text-xs font-normal text-muted-foreground">
-            {" "}
-            {unit}
-          </Text>
-        ) : null}
-      </Text>
-    </View>
-  );
-}
 
 interface VitalsTabProps {
   patient: Patient;
@@ -148,66 +107,54 @@ export function VitalsTab({ patient, onRegisterRefresh }: VitalsTabProps) {
   return (
     <ScreenLayoutScrollView refreshing={refreshing} onRefresh={handleRefresh}>
       <View className="gap-4">
-        <DataInfoCard<VitalsEntry>
-          title="Latest Reading"
-          icon="waveform.path.ecg"
-          data={latest ?? ({} as VitalsEntry)}
-        >
-          {loading ? (
-            <View className="flex-row flex-wrap gap-2">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-12 min-w-24 rounded-2xl" />
-              ))}
-            </View>
-          ) : !latest || latest.vitals.length === 0 ? (
-            <Text className="text-sm text-muted-foreground">
-              No vitals recorded.
-            </Text>
-          ) : (
-            <View className="flex-row flex-wrap gap-2">
-              {latest.vitals.map((v) => (
-                <StatBox
-                  key={v.concept_uuid}
-                  label={v.name}
-                  value={String(v.value_numeric)}
-                  unit={v.units}
-                  tone={obsTone(v)}
-                />
-              ))}
-            </View>
-          )}
-        </DataInfoCard>
+        {loading ? (
+          <View className="gap-3">
+            {[0, 1].map((r) => (
+              <View key={r} className="flex-row gap-3">
+                <Skeleton className="h-[150px] flex-1 rounded-3xl" />
+                <Skeleton className="h-[150px] flex-1 rounded-3xl" />
+              </View>
+            ))}
+          </View>
+        ) : latest && latest.vitals.length > 0 ? (
+          <VitalsSummary entry={latest} />
+        ) : null}
 
         {!loading && rows.length === 0 ? (
           <EmptyTab label="Vitals" />
         ) : (
-          <View className="overflow-hidden rounded-2xl bg-card">
-            <DataFlashList<VitalsRowView | null>
-              data={listData}
-              keyExtractor={(r, i) => (r ? r.id : `skeleton-${i}`)}
-              scrollEnabled={false}
-              renderItem={({ item }) =>
-                item ? (
-                  <DataRow<VitalsRowView>
-                    key={item.id}
-                    id={item.id}
-                    data={item}
-                    config={vitalsRowConfig}
+          <View className="gap-2">
+            <Text className="px-1 text-lg font-semibold text-foreground">
+              History
+            </Text>
+            <View className="overflow-hidden rounded-3xl bg-card border-continuous">
+              <DataFlashList<VitalsRowView | null>
+                data={listData}
+                keyExtractor={(r, i) => (r ? r.id : `skeleton-${i}`)}
+                scrollEnabled={false}
+                renderItem={({ item }) =>
+                  item ? (
+                    <DataRow<VitalsRowView>
+                      key={item.id}
+                      id={item.id}
+                      data={item}
+                      config={vitalsRowConfig}
+                    />
+                  ) : (
+                    <DataSkeletonRow />
+                  )
+                }
+                ListFooterComponent={
+                  <DataFooter
+                    meta={vitalsOptions?.meta}
+                    onPageChange={(page) =>
+                      load(page, vitalsOptions?.meta.per_page ?? PER_PAGE)
+                    }
+                    onPerPageChange={(perPage) => load(1, perPage)}
                   />
-                ) : (
-                  <DataSkeletonRow />
-                )
-              }
-              ListFooterComponent={
-                <DataFooter
-                  meta={vitalsOptions?.meta}
-                  onPageChange={(page) =>
-                    load(page, vitalsOptions?.meta.per_page ?? PER_PAGE)
-                  }
-                  onPerPageChange={(perPage) => load(1, perPage)}
-                />
-              }
-            />
+                }
+              />
+            </View>
           </View>
         )}
       </View>

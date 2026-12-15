@@ -1,6 +1,8 @@
 import { createContext, useContext, type RefObject } from "react";
+import type { SharedValue } from "react-native-reanimated";
 import type { QueryParams } from "@/lib/api/http-client";
 import type { BottomSheetMethods } from "@/components/ui/bottom-sheet";
+import type { SummaryCardsTransition } from "./summary-cards-layout";
 
 export interface ScreenLayoutContextValue {
   /** Currently active tab id. Empty string when the screen has no tabs. */
@@ -51,6 +53,23 @@ export interface ScreenLayoutContextValue {
    * provider, read by every downstream `targetPaddingLeft` computation. */
   ignoreSidebarInset: boolean;
   blurTintColor?: string;
+  /** The summary cards on screen and their enter/exit progress — owned by
+   * the layout (it sizes the header from `shown`), rendered by the header
+   * row. See useSummaryCardsTransition. */
+  summaryCards: SummaryCardsTransition;
+  /**
+   * Web tabs only (screen-layout-tabs.web.tsx): the active tab body's scroll
+   * offset, which collapses the header — written by
+   * ScreenLayoutScrollView/ScreenLayoutFlashList (web) as they scroll. Native
+   * tabs get theirs from react-native-collapsible-tab-view instead.
+   */
+  scrollY?: SharedValue<number>;
+  /**
+   * Web tabs only: the header overlays the body, so a tab body's scroll
+   * content starts this far down (the expanded header's height) and scrolls
+   * up under it.
+   */
+  contentInsetTop?: number;
 }
 
 export const ScreenLayoutContext =

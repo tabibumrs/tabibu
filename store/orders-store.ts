@@ -1,6 +1,6 @@
 /**
  * Orders store — real backend calls for `modules/orders`. Replaces the old
- * in-memory `ClinicalOrder` prototype (design.md §13 demo state).
+ * in-memory `ClinicalOrder` prototype (prototype demo state).
  *
  * Follows `store/patients-store.ts`'s cache shape (`lists`/coreParamsKey),
  * not `store/visits-store.ts`'s stateless-passthrough shape — orders get
@@ -14,6 +14,7 @@
  * orders are static once created (their price/instructions/drug detail
  * never change), so there's no freshness problem a cache would solve.
  */
+import type { Patient } from "@/types/patients";
 import { create } from "zustand";
 import { getSessionClient } from "@/lib/api/session-client";
 import { useSessionStore } from "@/store/session-store";
@@ -49,6 +50,8 @@ interface OrdersState {
    * `coreParamsKey(params)` — one entry per distinct filter (a patient's
    * orders tab, a department/status-filtered queue tab, ...). */
   lists: Record<string, { data: Order[]; options: ListOptions | null }>;
+  /** Patients resolved by the list's own `include=patient`, by id. */
+  orderPatients: Record<string, Patient>;
 
   fetchOrders: (params?: QueryParams) => Promise<Result<ListResponse<Order>>>;
   getOrder: (id: number) => Promise<Result<Order>>;
@@ -61,19 +64,25 @@ export const useOrdersStore = create<OrdersState>((set) => ({
   orders: [],
   listOptions: null,
   lists: { [GLOBAL_LIST_KEY]: { data: [], options: null } },
+  orderPatients: {},
 
   fetchOrders: async (params) => {
     try {
-      const page = await ordersApi.listOrders(getClient(), params);
+      const page = await ordersApi.listOrders(getClient(), {
+        ...params,
+        include: "patient",
+      });
       const key = coreParamsKey(params);
+      const resolved = (page.included?.patient ?? {}) as Record<string, Patient>;
       set((s) => {
         const lists = {
           ...s.lists,
           [key]: { data: page.data, options: page.options },
         };
+        const orderPatients = { ...s.orderPatients, ...resolved };
         return key === GLOBAL_LIST_KEY
-          ? { lists, orders: page.data, listOptions: page.options }
-          : { lists };
+          ? { lists, orderPatients, orders: page.data, listOptions: page.options }
+          : { lists, orderPatients };
       });
       return { ok: true, data: page };
     } catch (err) {

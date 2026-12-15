@@ -10,6 +10,9 @@ import type {
   CreatePatientConditionRequest,
   UpdatePatientConditionRequest,
   PatientConditionEntry,
+  ClinicalDocumentEntry,
+  CreateClinicalDocumentRequest,
+  UpdateClinicalDocumentRequest,
 } from "@/types/clinical";
 export type { HttpClient } from "./http-client";
 
@@ -112,4 +115,41 @@ export async function voidCondition(
   id: number,
 ): Promise<void> {
   return client.delete(`/v1/conditions/${id}`);
+}
+
+// ── Clinical documents ──
+
+export async function listDocuments(
+  client: HttpClient,
+  patientId: string,
+  params?: QueryParams,
+): Promise<ListResponse<ClinicalDocumentEntry>> {
+  return client.get(`/v1/patients/${patientId}/documents`, { params });
+}
+
+export async function getDocument(client: HttpClient, id: number): Promise<ClinicalDocumentEntry> {
+  const res = await client.get<{ data: ClinicalDocumentEntry }>(`/v1/documents/${id}`);
+  return res.data;
+}
+
+/** POST /patients/:id/documents — returns the bare entry (201). */
+export async function createDocument(
+  client: HttpClient,
+  patientId: string,
+  body: CreateClinicalDocumentRequest,
+): Promise<ClinicalDocumentEntry> {
+  return client.post(`/v1/patients/${patientId}/documents`, body);
+}
+
+export async function updateDocument(
+  client: HttpClient,
+  id: number,
+  body: UpdateClinicalDocumentRequest,
+): Promise<ClinicalDocumentEntry> {
+  const res = await client.put<{ data: ClinicalDocumentEntry }>(`/v1/documents/${id}`, body);
+  return res.data;
+}
+
+export async function voidDocument(client: HttpClient, id: number, reason?: string): Promise<void> {
+  await client.delete(`/v1/documents/${id}`, { params: { reason } });
 }

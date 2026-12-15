@@ -128,11 +128,55 @@ export function ScreenLayoutFlashList<T>({
   }
 
   return (
-    <Animated.View style={chrome.wrapStyle} className={wrapperClass}>
-      {header}
+    <TabsFlashList
+      {...(props as any)}
+      chrome={chrome}
+      header={header}
+      wrapperClass={wrapperClass}
+    />
+  );
+}
+
+/**
+ * Inside web tabs: the header overlays the list (screen-layout-tabs.web.tsx),
+ * so the list starts below it — a spacer inside the scroll content, plus the
+ * caller's own header — and reports its offset, which collapses that header.
+ */
+function TabsFlashList<T>({
+  chrome,
+  header,
+  wrapperClass,
+  ...props
+}: Props<T> & {
+  chrome: Chrome;
+  header: ReactNode;
+  wrapperClass?: string;
+}) {
+  const { scrollY, contentInsetTop = 0 } = useScreenLayout();
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (scrollY) scrollY.value = e.nativeEvent.contentOffset.y;
+  };
+
+  return (
+    <Animated.View
+      style={[chrome.wrapStyle, contentInsetTop > 0 && { marginTop: 0 }]}
+      className={wrapperClass}
+    >
       <FlashList
         {...(props as any)}
         style={{ flex: 1 }}
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+        ListHeaderComponent={
+          contentInsetTop > 0 ? (
+            <>
+              <View style={{ height: contentInsetTop + 16 }} />
+              {header}
+            </>
+          ) : (
+            header
+          )
+        }
         contentContainerStyle={{
           padding: chrome.md && 16,
           borderRadius: chrome.radius,
